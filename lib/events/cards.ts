@@ -1,6 +1,6 @@
 // Pure text for the events list cards (no database, no React).
 import { CLUB_TIME_ZONE, rosterName } from "./format";
-import type { EventRec, Registration, RosterStyle, Slot } from "./types";
+import type { EventRec, PlayerRole, Registration, RosterStyle, Slot } from "./types";
 
 // "28 of 36 teams" / "42 of 60 spots" / "42 signed up".
 export function fillLabel(
@@ -54,26 +54,24 @@ export function dateBoxParts(
   return null;
 }
 
-// Public tournament roster lines, "<member> & <guest>". Confirmed teams only,
-// names only: nothing else from a registration is ever read here.
+// Public tournament roster lines: each team's players in seat order with their
+// role. Confirmed teams only, names only: nothing else from a registration is
+// ever read here.
 export function teamLines(
   regs: Pick<Registration, "status" | "name" | "players">[],
   style: RosterStyle,
 ): TeamLine[] {
   return regs
     .filter((r) => r.status === "confirmed")
-    .map((r) => {
-      const member = r.players?.find((p) => p.role === "member")?.name ?? r.name;
-      const guest = r.players?.find((p) => p.role === "guest")?.name;
-      return {
-        member: rosterName(member, style),
-        guest: guest ? rosterName(guest, style) : null,
-      };
-    });
+    .map((r) => ({
+      players: (r.players?.length ? r.players : [{ name: r.name, role: "member" as const }]).map((p) => ({
+        name: rosterName(p.name, style),
+        role: p.role,
+      })),
+    }));
 }
 
 /** One team on the public list: display names only, never contact details. */
 export interface TeamLine {
-  member: string;
-  guest: string | null;
+  players: { name: string; role: PlayerRole }[];
 }

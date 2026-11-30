@@ -115,7 +115,14 @@ export function sampleEmail(event: EventRec, pageUrl: string | null): Mail {
     });
     return teamEmails(
       event,
-      [player("member", "Pat Member"), player("guest", "Sam Guest")],
+      event.rules?.teamFormat === "foursome"
+        ? [
+            player("member", "Pat Member"),
+            player("member", "Lee Member"),
+            player("guest", "Sam Guest"),
+            player("guest", "Kim Guest"),
+          ]
+        : [player("member", "Pat Member"), player("guest", "Sam Guest")],
       answers,
       "confirmed",
       pageUrl,

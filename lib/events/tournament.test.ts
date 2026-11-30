@@ -11,6 +11,8 @@ import {
   needsDuplicateCheck,
   normalizeGhin,
   validateTeam,
+  playerLabel,
+  teamSize,
   type TeamInput,
 } from "./tournament";
 import type { CustomField, EventRec, Player, Registration } from "./types";
@@ -252,5 +254,68 @@ describe("cleanTeam", () => {
     expect(out.players[0].answers).toEqual({ shirt: "L" });
     expect(out.players[1].answers).toEqual({ shirt: ["a", "b"] });
     expect(out.teamAnswers).toEqual({ tn: "Aces" });
+  });
+});
+
+describe("foursomes", () => {
+  const four = { customFields: [], rules: { teamFormat: "foursome" } } as unknown as EventRec;
+  const p = (role: Player["role"], n: number, over: Partial<Player> = {}): Player => ({
+    role,
+    name: `Player ${n}`,
+    email: `p${n}@x.com`,
+    ghin: `${n}${n}${n}${n}${n}${n}${n}`,
+    answers: {},
+    ...over,
+  });
+  const foursome = (roles: Player["role"][], over: Partial<Player>[] = []): TeamInput => ({
+    players: roles.map((r, i) => p(r, i + 1, over[i])),
+    teamAnswers: {},
+  });
+  const opts = { enforceRequired: true };
+
+  it("an event's team size comes from its rules", () => {
+    expect(teamSize(four)).toBe(4);
+    expect(teamSize({ rules: null } as unknown as EventRec)).toBe(2);
+  });
+  it("labels the players: the entering member, then Player 2–4", () => {
+    expect([0, 1, 2, 3].map((i) => playerLabel(4, i))).toEqual(["Member", "Player 2", "Player 3", "Player 4"]);
+    expect([0, 1].map((i) => playerLabel(2, i))).toEqual(["Member", "Guest"]);
+  });
+  it("coerces four players: the first is always a member, the rest keep their role (guest by default)", () => {
+    const t = coerceTeam({ players: [{ role: "guest" }, { role: "member" }, {}, { role: "x" }, {}] }, 4);
+    expect(t.players.map((x) => x.role)).toEqual(["member", "member", "guest", "guest"]);
+  });
+  it("cleans all four and keeps their roles", () => {
+    const t = cleanTeam(foursome(["member", "member", "guest", "guest"], [{}, { email: " P2@X.com " }]), []);
+    expect(t.players).toHaveLength(4);
+    expect(t.players[1]).toMatchObject({ role: "member", email: "p2@x.com" });
+  });
+  it("two members and two guests, or one member and three guests", () => {
+    expect(validateTeam(four, foursome(["member", "member", "guest", "guest"]), opts)).toBeNull();
+    expect(validateTeam(four, foursome(["member", "guest", "guest", "guest"]), opts)).toBeNull();
+    expect(validateTeam(four, foursome(["member", "member", "member", "guest"]), opts)).toBe(
+      "A team is two members and two guests, or one member and three guests.",
+    );
+  });
+  it("names the player with a problem", () => {
+    expect(validateTeam(four, foursome(["member", "guest", "guest", "guest"], [{}, {}, { name: "" }]), opts)).toBe(
+      "Player 3: please enter a name.",
+    );
+  });
+  it("no one on the team twice", () => {
+    const t = foursome(["member", "guest", "guest", "guest"], [{}, {}, {}, { ghin: "1111111" }]);
+    expect(validateTeam(four, t, opts)).toBe("Player 4 is already on this team. Each player can only be entered once.");
+  });
+  it("needs all four players", () => {
+    expect(validateTeam(four, foursome(["member", "guest"]), opts)).toBe("Player 3: please enter a name.");
+  });
+  it("finds a guest in any seat already on another team", () => {
+    const other = {
+      id: "r9",
+      status: "confirmed",
+      players: [p("member", 8), p("guest", 9, { email: "taken@x.com" })],
+    } as unknown as Registration;
+    const t = foursome(["member", "member", "guest", "guest"], [{}, {}, {}, { email: "taken@x.com" }]);
+    expect(findDuplicate([other], t)).toBe("guest");
   });
 });

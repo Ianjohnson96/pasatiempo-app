@@ -104,7 +104,7 @@ export function tournamentRows(event: EventRec, regs: Registration[]): string[][
         p.name,
         p.email,
         p.ghin,
-        p.role === "member" ? r.phone : "",
+        p === players[0] ? r.phone : "", // the entering member's phone
         ...playerFields.map((f) => answerText(p.answers[f.id])),
         ...teamFields.map((f) => answerText(r.answers[f.id])),
         r.status,
@@ -178,7 +178,7 @@ export function golfGeniusRows(event: EventRec, regs: Registration[]): string[][
           normalizeGhin(p.ghin),
           String(nums.get(r.id) ?? ""),
           p.role === "member" ? "Member" : "Guest",
-          p.role === "member" ? r.phone : "",
+          p === r.players![0] ? r.phone : "",
           ...playerFields.map((f) => answerText(p.answers[f.id])),
           ...teamFields.map((f) => answerText(r.answers[f.id])),
         ]);

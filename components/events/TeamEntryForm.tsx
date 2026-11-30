@@ -11,8 +11,12 @@ import {
   isAnswered,
   isValidGhin,
   normalizeGhin,
+  playerLabel,
+  startRoles,
+  teamSize,
   validateTeam,
   type TeamInput,
+  type TeamSize,
 } from "@/lib/events/tournament";
 import QuestionInput from "@/components/events/QuestionInput";
 import type { SeatInfo } from "@/components/events/RegistrationForm";
@@ -28,15 +32,11 @@ type Mode = "public" | "preview" | "admin";
 type Step = "form" | "review" | "done";
 type Errs = Record<string, string>;
 
-const ROLES: PlayerRole[] = ["member", "guest"];
-const ROLE_LABEL: Record<PlayerRole, string> = {
-  member: "Member",
-  guest: "Guest",
-};
-const ROLE_SUB: Record<PlayerRole, string> = {
-  member: "The club member entering the team",
-  guest: "Your partner for the event",
-};
+// What each seat's card says under its name.
+function seatSub(size: TeamSize, i: number): string {
+  if (i === 0) return "The club member entering the team";
+  return size === 2 ? "Your partner for the event" : "A member or a guest";
+}
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const GENERIC_ERROR = "Something went wrong. Please try again.";
 
@@ -44,13 +44,13 @@ function blankPlayer(role: PlayerRole): Player {
   return { role, name: "", email: "", ghin: "", answers: {} };
 }
 
-function startTeam(initial?: TeamInput): TeamInput {
+function startTeam(size: TeamSize, initial?: TeamInput): TeamInput {
   return {
-    players: ROLES.map((role, i) => {
+    players: startRoles(size).map((role, i) => {
       const p = initial?.players[i];
-      return p
-        ? { ...p, role, answers: { ...p.answers } }
-        : blankPlayer(role);
+      // a foursome keeps each saved player's member/guest choice
+      const r = size === 4 && i > 0 && p ? p.role : role;
+      return p ? { ...p, role: r, answers: { ...p.answers } } : blankPlayer(role);
     }),
     teamAnswers: { ...(initial?.teamAnswers ?? {}) },
   };
@@ -65,7 +65,7 @@ function fieldErrors(
 ): Errs {
   const errs: Errs = {};
   team.players.forEach((p, i) => {
-    const role = ROLES[i];
+    const role = `p${i}`;
     if (!p.name.trim()) errs[`${role}.name`] = "Enter a name";
     if (!EMAIL_RE.test(p.email.trim()))
       errs[`${role}.email`] = "Enter an email address like name@example.com";
@@ -89,18 +89,19 @@ function fieldErrors(
   return errs;
 }
 
-// "Member: please enter a name." → { role: "member", text: "Please enter a name." }
-function splitRoleError(
+// "Player 3: please enter a name." → { seat: 2, text: "Please enter a name." }
+function splitSeatError(
   msg: string,
-): { role: PlayerRole | null; text: string } {
-  for (const role of ROLES) {
-    const prefix = `${ROLE_LABEL[role]}: `;
+  size: TeamSize,
+): { seat: number | null; text: string } {
+  for (let i = 0; i < size; i++) {
+    const prefix = `${playerLabel(size, i)}: `;
     if (msg.startsWith(prefix)) {
       const rest = msg.slice(prefix.length);
-      return { role, text: rest.charAt(0).toUpperCase() + rest.slice(1) };
+      return { seat: i, text: rest.charAt(0).toUpperCase() + rest.slice(1) };
     }
   }
-  return { role: null, text: msg };
+  return { seat: null, text: msg };
 }
 
 export default function TeamEntryForm({
@@ -128,15 +129,15 @@ export default function TeamEntryForm({
   const playerFields = event.customFields.filter((f) => f.scope === "player");
   const teamFields = event.customFields.filter((f) => f.scope === "team");
 
-  const [team, setTeam] = useState<TeamInput>(() => startTeam(initial?.team));
+  const size = teamSize(event);
+  const roleGroup = useId();
+  const [team, setTeam] = useState<TeamInput>(() => startTeam(size, initial?.team));
   const [phone, setPhone] = useState(initial?.phone ?? "");
   const [sendEmails, setSendEmails] = useState(true);
   const [step, setStep] = useState<Step>("form");
   const [attempt, setAttempt] = useState(0);
   const [serverTries, setServerTries] = useState(0);
-  const [cardErr, setCardErr] = useState<Partial<Record<PlayerRole, string>>>(
-    {},
-  );
+  const [cardErr, setCardErr] = useState<Record<number, string | undefined>>({});
   const [formErr, setFormErr] = useState("");
   const { phase, busy: submitting, run } = useSubmit();
   const [doneStatus, setDoneStatus] = useState<"confirmed" | "waitlist">(
@@ -173,8 +174,7 @@ export default function TeamEntryForm({
       ...t,
       players: t.players.map((p, j) => (j === i ? { ...p, ...patch } : p)),
     }));
-    const role = ROLES[i];
-    if (cardErr[role]) setCardErr((c) => ({ ...c, [role]: undefined }));
+    if (cardErr[i]) setCardErr((c) => ({ ...c, [i]: undefined }));
   }
   function setPlayerAnswer(i: number, id: string, v: Answer) {
     setTeam((t) => ({
@@ -191,9 +191,9 @@ export default function TeamEntryForm({
   // Route an error to the card it belongs to, or to the form as a whole.
   function showError(msg: string) {
     setServerTries((n) => n + 1);
-    const { role, text } = splitRoleError(msg);
-    if (role) {
-      setCardErr({ [role]: text });
+    const { seat, text } = splitSeatError(msg, size);
+    if (seat !== null) {
+      setCardErr({ [seat]: text });
       setFormErr("");
     } else {
       setCardErr({});
@@ -250,7 +250,7 @@ export default function TeamEntryForm({
     );
     if (err) {
       // Player-specific problems go back to the form, on the right card.
-      if (splitRoleError(err).role && step === "review") setStep("form");
+      if (splitSeatError(err, size).seat !== null && step === "review") setStep("form");
       showError(err);
       return;
     }
@@ -268,6 +268,8 @@ export default function TeamEntryForm({
   }
 
   const member = team.players[0];
+  const everyone = size === 2 ? "both players" : "all four players";
+  const members = team.players.filter((p) => p.role === "member").length;
 
   // ---- Confirmation -------------------------------------------------------
   if (step === "done") {
@@ -299,14 +301,14 @@ export default function TeamEntryForm({
                 <h2>You&apos;re on the waitlist</h2>
                 <p className="muted">
                   Your team is on the waitlist. A confirmation email has been
-                  sent to both players.
+                  sent to {everyone}.
                 </p>
               </>
             ) : (
               <>
                 <h2>Your team is entered</h2>
                 <p className="muted">
-                  A confirmation email has been sent to both players.
+                  A confirmation email has been sent to {everyone}.
                 </p>
               </>
             )}
@@ -320,6 +322,7 @@ export default function TeamEntryForm({
             />
           )}
           <TeamSummary
+            size={size}
             team={team}
             phone={phone}
             playerFields={playerFields}
@@ -339,7 +342,7 @@ export default function TeamEntryForm({
           <div className="review-head">
             <h3>Review your team</h3>
             <p className="muted">
-              Check both players&apos; details, then{" "}
+              Check {size === 2 ? "both players’" : "every player’s"} details, then{" "}
               {isEdit ? "save your changes" : "submit your entry"}.
             </p>
           </div>
@@ -350,6 +353,7 @@ export default function TeamEntryForm({
             </div>
           )}
           <TeamSummary
+            size={size}
             team={team}
             phone={phone}
             playerFields={playerFields}
@@ -389,12 +393,15 @@ export default function TeamEntryForm({
       if (scope === "team") return { field: "", message: `Team — ${text}` };
       return {
         field: `pc-${scope}`,
-        message: `${ROLE_LABEL[scope as PlayerRole]} — ${text}`,
+        message: `${playerLabel(size, Number(scope.slice(1)))} — ${text}`,
       };
     }),
-    ...(Object.entries(cardErr) as [PlayerRole, string | undefined][])
+    ...Object.entries(cardErr)
       .filter(([, t]) => !!t)
-      .map(([role, t]) => ({ field: `pc-${role}`, message: `${ROLE_LABEL[role]} — ${t}` })),
+      .map(([seat, t]) => ({
+        field: `pc-p${seat}`,
+        message: `${playerLabel(size, Number(seat))} — ${t}`,
+      })),
     ...(formErr ? [{ field: "", message: formErr }] : []),
   ];
   return (
@@ -417,29 +424,64 @@ export default function TeamEntryForm({
             </div>
           )}
 
-          <div className="team-grid">
+          {size === 4 && (
+            <p className="team-shape">
+              Teams of four: <strong>two members and two guests</strong>, or{" "}
+              <strong>one member and three guests</strong>.
+            </p>
+          )}
+
+          <div className={`team-grid${size === 4 ? " four" : ""}`}>
             {team.players.map((p, i) => {
-              const role = ROLES[i];
-              const k = (f: string) => errs[`${role}.${f}`];
-              const lockEmail = role === "member" && lockMemberEmail;
+              const seat = `p${i}`;
+              const k = (f: string) => errs[`${seat}.${f}`];
+              const lockEmail = i === 0 && lockMemberEmail;
               const hasErr =
-                !!cardErr[role] ||
-                Object.keys(errs).some((x) => x.startsWith(`${role}.`));
+                !!cardErr[i] ||
+                Object.keys(errs).some((x) => x.startsWith(`${seat}.`));
               return (
                 <section
-                  key={role}
+                  key={seat}
                   className={`player-card${hasErr ? " has-err" : ""}`}
-                  aria-labelledby={`pc-${role}`}
+                  aria-labelledby={`pc-${seat}`}
                 >
                   <header className="player-card-head">
-                    <span className="player-card-kicker" id={`pc-${role}`}>
-                      {ROLE_LABEL[role]}
+                    <span className="player-card-kicker" id={`pc-${seat}`}>
+                      {playerLabel(size, i)}
                     </span>
-                    <span className="player-card-sub">{ROLE_SUB[role]}</span>
+                    <span className="player-card-sub">{seatSub(size, i)}</span>
                   </header>
-                  {cardErr[role] && (
+                  {size === 4 && i > 0 && (
+                    <div
+                      className="role-pick"
+                      role="radiogroup"
+                      aria-label={`${playerLabel(size, i)}: member or guest`}
+                    >
+                      {(["member", "guest"] as const).map((r) => {
+                        // a third member isn't allowed, so it can't be picked
+                        const blocked = r === "member" && p.role !== "member" && members >= 2;
+                        return (
+                          <label
+                            key={r}
+                            className={`${p.role === r ? "on" : ""}${blocked ? " off" : ""}`}
+                            title={blocked ? "A team can have at most two members" : undefined}
+                          >
+                            <input
+                              type="radio"
+                              name={`${roleGroup}-${i}`}
+                              checked={p.role === r}
+                              disabled={blocked}
+                              onChange={() => setPlayer(i, { role: r })}
+                            />
+                            {r === "member" ? "Member" : "Guest"}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {cardErr[i] && (
                     <div className="notice err" role="alert">
-                      {cardErr[role]}
+                      {cardErr[i]}
                     </div>
                   )}
                   <TextField
@@ -447,7 +489,7 @@ export default function TeamEntryForm({
                     required
                     value={p.name}
                     error={k("name")}
-                    autoComplete={role === "member" ? "name" : "off"}
+                    autoComplete={i === 0 ? "name" : "off"}
                     onChange={(v) => setPlayer(i, { name: v })}
                   />
                   <TextField
@@ -462,7 +504,7 @@ export default function TeamEntryForm({
                         ? "Your entry is under this email."
                         : undefined
                     }
-                    autoComplete={role === "member" ? "email" : "off"}
+                    autoComplete={i === 0 ? "email" : "off"}
                     onChange={(v) => setPlayer(i, { email: v })}
                   />
                   <TextField
@@ -475,7 +517,7 @@ export default function TeamEntryForm({
                     autoComplete="off"
                     onChange={(v) => setPlayer(i, { ghin: v })}
                   />
-                  {role === "member" && (
+                  {i === 0 && (
                     <TextField
                       label="Phone"
                       type="tel"
@@ -490,7 +532,7 @@ export default function TeamEntryForm({
                       key={f.id}
                       field={f}
                       value={p.answers[f.id]}
-                      error={errs[`${role}.q.${f.id}`]}
+                      error={errs[`${seat}.q.${f.id}`]}
                       onChange={(v) => setPlayerAnswer(i, f.id, v)}
                     />
                   ))}
@@ -615,14 +657,16 @@ function TextField({
   );
 }
 
-// Both players' details and answers, read-only (review and confirmation).
+// Every player's details and answers, read-only (review and confirmation).
 function TeamSummary({
+  size,
   team,
   phone,
   playerFields,
   teamFields,
   title,
 }: {
+  size: TeamSize;
   team: TeamInput;
   phone: string;
   playerFields: CustomField[];
@@ -633,15 +677,17 @@ function TeamSummary({
     <div className="review-body" aria-label={`Your team for ${title}`}>
       <div className="team-grid">
         {team.players.map((p, i) => {
-          const role = ROLES[i];
           return (
-            <div className="review-player" key={role}>
-              <div className="player-card-kicker">{ROLE_LABEL[role]}</div>
+            <div className="review-player" key={i}>
+              <div className="player-card-kicker">
+                {playerLabel(size, i)}
+                {size === 4 && i > 0 && ` · ${p.role === "member" ? "Member" : "Guest"}`}
+              </div>
               <div className="review-name">{p.name.trim()}</div>
               <dl className="review-list">
                 <ReviewRow label="Email" value={p.email.trim()} />
                 <ReviewRow label="GHIN #" value={normalizeGhin(p.ghin)} />
-                {role === "member" && phone.trim() && (
+                {i === 0 && phone.trim() && (
                   <ReviewRow label="Phone" value={phone.trim()} />
                 )}
                 {playerFields.map((f) => (

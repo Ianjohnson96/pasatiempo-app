@@ -42,6 +42,7 @@ import {
   missingRequired,
   needsDuplicateCheck,
   validateTeam,
+  teamSize,
   type TeamInput,
 } from "./tournament";
 import { teamEmails } from "./tournament-email";
@@ -252,11 +253,28 @@ async function saveEventInner(input: EventInput): Promise<SaveEventResult> {
   if (input.id) {
     const { data: existingRow, error: e1 } = await supa
       .from("events")
-      .select("slug, type")
+      .select("*")
       .eq("id", input.id)
       .maybeSingle();
     if (e1) throw e1;
     if (!existingRow) throw new Error("Event not found");
+
+    // Saved teams are a pair or four players; once any are entered the size
+    // can't change under them.
+    const before = teamSize(rowToEvent(existingRow));
+    if (input.type === "tournament" && before !== teamSize({ rules: fields.rules ?? null })) {
+      const { count, error: e3 } = await supa
+        .from("registrations")
+        .select("id", { count: "exact", head: true })
+        .eq("event_id", input.id)
+        .neq("status", "cancelled");
+      if (e3) throw e3;
+      if ((count ?? 0) > 0)
+        return {
+          ok: false,
+          error: "Teams are already entered, so the team size can't change. Make a new event instead.",
+        };
+    }
 
     // Tournament entries are stored as teams, everything else as single
     // registrants: once anyone has signed up, the type can't cross that line.
@@ -834,7 +852,7 @@ async function registerTeam(
   ev: EventRec,
   input: RegisterInput,
 ): Promise<RegisterResult> {
-  const team = cleanTeam(coerceTeam(input.team), ev.customFields);
+  const team = cleanTeam(coerceTeam(input.team, teamSize(ev)), ev.customFields);
   const invalid = validateTeam(ev, team, { enforceRequired: true });
   if (invalid) return { ok: false, error: invalid };
   const member = team.players[0];
@@ -1000,7 +1018,7 @@ export async function updateMyRegistration(
     return { ok: false, error: "That registration wasn't found for that email." };
 
   if (ev.type === "tournament") {
-    const team = cleanTeam(coerceTeam(input.team), ev.customFields);
+    const team = cleanTeam(coerceTeam(input.team, teamSize(ev)), ev.customFields);
     const invalid = validateTeam(ev, team, { enforceRequired: true });
     if (invalid) return { ok: false, error: invalid };
     if (team.players[0].email !== mine.email.trim().toLowerCase())
@@ -1318,7 +1336,7 @@ async function updateTeamRegistration(
   if (regErr) return { ok: false, error: regErr.message };
   const regs: Registration[] = (regRows ?? []).map(rowToReg);
 
-  const team = cleanTeam(coerceTeam(input.team), ev.customFields);
+  const team = cleanTeam(coerceTeam(input.team, teamSize(ev)), ev.customFields);
   const invalid = validateTeam(ev, team, { enforceRequired: false });
   if (invalid) return { ok: false, error: invalid };
   // A team being cancelled can't clash with anyone, so don't block the save.
@@ -1367,7 +1385,7 @@ export async function adminAddTeam(
   if (ev.type !== "tournament")
     return { ok: false, error: "Teams can only be added to a tournament." };
 
-  const clean = cleanTeam(coerceTeam(team), ev.customFields);
+  const clean = cleanTeam(coerceTeam(team, teamSize(ev)), ev.customFields);
   const invalid = validateTeam(ev, clean, { enforceRequired: false });
   if (invalid) return { ok: false, error: invalid };
 

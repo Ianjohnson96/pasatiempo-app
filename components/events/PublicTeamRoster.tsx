@@ -34,21 +34,26 @@ export default function PublicTeamRoster({
               <li key={i}>
                 <span className="tr-n">{i + 1}</span>
                 <span className="tr-team">
-                  <span className="tr-player">
-                    {t.member}
-                    <span className="tr-role">Member</span>
-                  </span>
-                  {t.guest && (
-                    <>
-                      <span className="tr-amp" aria-hidden="true">
-                        &amp;
-                      </span>
+                  {t.players.map((p, j) => (
+                    <span key={j} className="tr-seat">
+                      {j > 0 && j === t.players.length - 1 && (
+                        <span className="tr-amp" aria-hidden="true">
+                          &amp;
+                        </span>
+                      )}
                       <span className="tr-player">
-                        {t.guest}
-                        <span className="tr-role guest">Guest</span>
+                        {p.name}
+                        <span className={`tr-role${p.role === "guest" ? " guest" : ""}`}>
+                          {p.role === "member" ? "Member" : "Guest"}
+                        </span>
+                        {j < t.players.length - 2 && (
+                          <span className="tr-comma" aria-hidden="true">
+                            ,
+                          </span>
+                        )}
                       </span>
-                    </>
-                  )}
+                    </span>
+                  ))}
                 </span>
               </li>
             ))}

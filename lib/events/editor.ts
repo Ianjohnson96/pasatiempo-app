@@ -142,6 +142,7 @@ export interface EditorState {
   closesAt: string; // datetime-local; blank = no entry deadline
   changesAfterClose: boolean;
   autoPromote: boolean;
+  teamFormat: "pair" | "foursome"; // tournaments only
 }
 
 export function fromLocalInput(v: string): string | null {
@@ -219,6 +220,7 @@ export function buildEventInput(s: EditorState, id?: string): EventInput {
       closesAt: fromLocalInput(s.closesAt),
       changesAfterClose: s.changesAfterClose,
       autoPromote: s.waitlistEnabled && s.autoPromote,
+      teamFormat: s.type === "tournament" ? s.teamFormat : "pair",
     }),
   };
 }

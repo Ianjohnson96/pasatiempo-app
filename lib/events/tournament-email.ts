@@ -1,4 +1,5 @@
-// Builds the two confirmation emails for a tournament team. Pure: sending is
+// Builds one confirmation email per player on a tournament team (a pair or a
+// foursome). Pure: sending is
 // done elsewhere; the look is email-layout.ts. Each email carries only the
 // recipient's own personal details (never the partner's email or GHIN).
 
@@ -9,11 +10,18 @@ import { pageSettings } from "./page-settings";
 import { answerRows, closingParts, greetingFor, preheaderFor } from "./registration-email";
 import type { Answers, EventRec, Player } from "./types";
 
+/** "A & B", or "A, B, C & D". */
+function teamName(players: Player[]): string {
+  const names = players.map((p) => p.name);
+  return names.length <= 2
+    ? names.join(" & ")
+    : `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
+}
+
 function buildOne(
   event: EventRec,
   recipient: Player,
-  member: Player,
-  guest: Player,
+  players: Player[],
   teamAnswers: Answers,
   status: "confirmed" | "waitlist",
   pageUrl: string | null,
@@ -24,7 +32,7 @@ function buildOne(
   const details = [
     ...(when ? [{ label: "When", lines: [when] }] : []),
     ...(event.location ? [{ label: "Where", lines: [event.location] }] : []),
-    { label: "Team", lines: [`${member.name} & ${guest.name}`] },
+    { label: "Team", lines: [teamName(players)] },
   ];
   const yours = [
     ...(recipient.ghin.trim() ? [{ label: "Your GHIN #", value: recipient.ghin.trim() }] : []),
@@ -51,7 +59,7 @@ function buildOne(
       ? "Your team is on the waitlist; we'll be in touch if a spot opens."
       : (words.intro ?? "Your team is confirmed."),
     details,
-    note: recipient.role === "guest" ? `${member.name} entered this team for you.` : undefined,
+    note: recipient !== players[0] ? `${players[0].name} entered this team for you.` : undefined,
     sections: [
       { title: "Your details", rows: yours },
       { title: "Team answers", rows: team },
@@ -67,10 +75,6 @@ export function teamEmails(
   status: "confirmed" | "waitlist",
   pageUrl: string | null = null,
 ): Mail[] {
-  const member = players.find((p) => p.role === "member") ?? players[0];
-  const guest = players.find((p) => p.role === "guest") ?? players[1];
-  return [
-    buildOne(event, member, member, guest, teamAnswers, status, pageUrl),
-    buildOne(event, guest, member, guest, teamAnswers, status, pageUrl),
-  ];
+  // the entering member first; players are stored in seat order
+  return players.map((p) => buildOne(event, p, players, teamAnswers, status, pageUrl));
 }
