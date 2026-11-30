@@ -4428,48 +4428,109 @@
   font-size: 15px;
   text-wrap: pretty;
 }
-/* Player 2–4: Member or Guest */
-.ep .role-pick {
-  display: inline-flex;
-  margin: 0 0 14px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius);
-  background: var(--paper);
+/* Player 2–4: check off Member or Guest (nothing is ticked to start) */
+.ep .role-check {
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
 }
-.ep .role-pick label {
+.ep .role-check legend {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.ep .role-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ep .role-opt {
+  position: relative;
   display: inline-flex;
   align-items: center;
+  gap: 10px;
   min-height: 44px;
-  padding: 0 18px;
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
+  min-width: 128px;
+  padding: 0 16px 0 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--paper);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink);
   cursor: pointer;
   transition:
-    background-color 0.16s,
-    color 0.16s;
+    border-color 0.16s,
+    background-color 0.16s;
 }
-.ep .role-pick label + label {
-  border-left: 1px solid var(--hairline);
+.ep .role-opt:hover {
+  border-color: var(--club);
 }
-.ep .role-pick input {
+.ep .role-opt input {
   position: absolute;
   opacity: 0;
   pointer-events: none;
 }
-.ep .role-pick label.on {
-  background: var(--club);
-  color: var(--ivory);
+/* the check-off box */
+.ep .role-box {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--rule-strong);
+  border-radius: 3px;
+  background: var(--paper);
+  transition:
+    background-color 0.16s,
+    border-color 0.16s;
 }
-.ep .role-pick label.off {
+.ep .role-opt.on {
+  border-color: var(--club);
+  background: var(--green-tint);
+}
+.ep .role-opt.on .role-box {
+  border-color: var(--club);
+  background: var(--club)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3.2 3.2L15 7' fill='none' stroke='%23f5f1e6' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 100% no-repeat;
+}
+.ep .role-opt.off {
   cursor: not-allowed;
   opacity: 0.45;
 }
-.ep .role-pick label:has(input:focus-visible) {
+.ep .role-opt:has(input:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+.ep .role-check.has-err .role-opt {
+  border-color: var(--danger);
+}
+.ep .role-check .hint {
+  margin: 8px 0 0;
+}
+/* the running tally under the rule */
+.ep .team-shape p {
+  margin: 0;
+}
+.ep .team-shape .team-tally {
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.ep .team-shape .tt-label {
+  margin-right: 10px;
+  font: 600 11px/1.4 var(--sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--brass-ink);
+}
+.ep .team-shape.ok {
+  border-left-color: var(--club);
+}
+.ep .team-shape.ok .team-tally {
+  color: var(--club);
+  font-weight: 600;
 }
 /* the public list: "A, B, C & D", each with its role */
 .ep .team-roster .tr-seat {

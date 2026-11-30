@@ -13,6 +13,7 @@ import {
   normalizeGhin,
   playerLabel,
   startRoles,
+  teamMakeup,
   teamSize,
   validateTeam,
   type TeamInput,
@@ -62,10 +63,12 @@ function fieldErrors(
   fields: CustomField[],
   team: TeamInput,
   enforceRequired: boolean,
+  picked: boolean[],
 ): Errs {
   const errs: Errs = {};
   team.players.forEach((p, i) => {
     const role = `p${i}`;
+    if (!picked[i]) errs[`${role}.role`] = "Check Member or Guest";
     if (!p.name.trim()) errs[`${role}.name`] = "Enter a name";
     if (!EMAIL_RE.test(p.email.trim()))
       errs[`${role}.email`] = "Enter an email address like name@example.com";
@@ -132,6 +135,15 @@ export default function TeamEntryForm({
   const size = teamSize(event);
   const roleGroup = useId();
   const [team, setTeam] = useState<TeamInput>(() => startTeam(size, initial?.team));
+  // In a foursome, players 2–4 start unchecked: each must be checked off as a
+  // member or a guest (a saved team has already been).
+  const [picked, setPicked] = useState<boolean[]>(() =>
+    startRoles(size).map((_, i) => size === 2 || i === 0 || !!initial?.team.players[i]),
+  );
+  function pickRole(i: number, role: PlayerRole) {
+    setPlayer(i, { role });
+    setPicked((p) => p.map((x, j) => (j === i ? true : x)));
+  }
   const [phone, setPhone] = useState(initial?.phone ?? "");
   const [sendEmails, setSendEmails] = useState(true);
   const [step, setStep] = useState<Step>("form");
@@ -149,7 +161,7 @@ export default function TeamEntryForm({
 
   // Errors appear after the first "Review" press and then track each edit.
   const errs: Errs =
-    attempt > 0 ? fieldErrors(event.customFields, team, !isAdmin) : {};
+    attempt > 0 ? fieldErrors(event.customFields, team, !isAdmin, picked) : {};
 
   const willWaitlist = seats.full && event.waitlistEnabled;
   // A new public entry can't go in; staff (admin) may still add or edit.
@@ -206,7 +218,7 @@ export default function TeamEntryForm({
     setAttempt((n) => n + 1);
     setCardErr({});
     setFormErr("");
-    const local = fieldErrors(event.customFields, team, !isAdmin);
+    const local = fieldErrors(event.customFields, team, !isAdmin, picked);
     if (Object.keys(local).length > 0) return false;
     const invalid = validateTeam(event, team, { enforceRequired: !isAdmin });
     if (invalid) {
@@ -269,7 +281,8 @@ export default function TeamEntryForm({
 
   const member = team.players[0];
   const everyone = size === 2 ? "both players" : "all four players";
-  const members = team.players.filter((p) => p.role === "member").length;
+  const makeup = teamMakeup(team.players.map((p, i) => (picked[i] ? p.role : null)));
+  const members = makeup.members;
 
   // ---- Confirmation -------------------------------------------------------
   if (step === "done") {
@@ -425,10 +438,18 @@ export default function TeamEntryForm({
           )}
 
           {size === 4 && (
-            <p className="team-shape">
-              Teams of four: <strong>two members and two guests</strong>, or{" "}
-              <strong>one member and three guests</strong>.
-            </p>
+            <div className={`team-shape${makeup.ok ? " ok" : ""}`}>
+              <p>
+                Teams of four: <strong>two members and two guests</strong>, or{" "}
+                <strong>one member and three guests</strong>. Check off each
+                player as a member or a guest.
+              </p>
+              <p className="team-tally" aria-live="polite">
+                <span className="tt-label">Your team</span>
+                {makeup.text}
+                {makeup.ok && <span className="tt-ok"> · ready</span>}
+              </p>
+            </div>
           )}
 
           <div className={`team-grid${size === 4 ? " four" : ""}`}>
@@ -449,35 +470,41 @@ export default function TeamEntryForm({
                     <span className="player-card-kicker" id={`pc-${seat}`}>
                       {playerLabel(size, i)}
                     </span>
-                    <span className="player-card-sub">{seatSub(size, i)}</span>
+                    <span className="player-card-sub">{p.name.trim() || seatSub(size, i)}</span>
                   </header>
                   {size === 4 && i > 0 && (
-                    <div
-                      className="role-pick"
-                      role="radiogroup"
-                      aria-label={`${playerLabel(size, i)}: member or guest`}
-                    >
-                      {(["member", "guest"] as const).map((r) => {
-                        // a third member isn't allowed, so it can't be picked
-                        const blocked = r === "member" && p.role !== "member" && members >= 2;
-                        return (
-                          <label
-                            key={r}
-                            className={`${p.role === r ? "on" : ""}${blocked ? " off" : ""}`}
-                            title={blocked ? "A team can have at most two members" : undefined}
-                          >
-                            <input
-                              type="radio"
-                              name={`${roleGroup}-${i}`}
-                              checked={p.role === r}
-                              disabled={blocked}
-                              onChange={() => setPlayer(i, { role: r })}
-                            />
-                            {r === "member" ? "Member" : "Guest"}
-                          </label>
-                        );
-                      })}
-                    </div>
+                    <fieldset className={`role-check${k("role") ? " has-err" : ""}`}>
+                      <legend>
+                        Member or guest? <span className="req">*</span>
+                      </legend>
+                      <div className="role-opts">
+                        {(["member", "guest"] as const).map((r) => {
+                          const on = picked[i] && p.role === r;
+                          // a third member isn't allowed, so it can't be checked
+                          const blocked = r === "member" && !on && members >= 2;
+                          return (
+                            <label
+                              key={r}
+                              className={`role-opt${on ? " on" : ""}${blocked ? " off" : ""}`}
+                            >
+                              <input
+                                type="radio"
+                                name={`${roleGroup}-${i}`}
+                                checked={on}
+                                disabled={blocked}
+                                onChange={() => pickRole(i, r)}
+                              />
+                              <span className="role-box" aria-hidden="true" />
+                              {r === "member" ? "Member" : "Guest"}
+                            </label>
+                          );
+                        })}
+                      </div>
+                      {members >= 2 && !picked[i] && (
+                        <p className="hint">The team has its two members, so check Guest.</p>
+                      )}
+                      {k("role") && <p className="field-err">{k("role")}</p>}
+                    </fieldset>
                   )}
                   {cardErr[i] && (
                     <div className="notice err" role="alert">

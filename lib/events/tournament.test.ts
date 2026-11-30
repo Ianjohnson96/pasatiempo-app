@@ -13,6 +13,7 @@ import {
   validateTeam,
   playerLabel,
   teamSize,
+  teamMakeup,
   type TeamInput,
 } from "./tournament";
 import type { CustomField, EventRec, Player, Registration } from "./types";
@@ -317,5 +318,24 @@ describe("foursomes", () => {
     } as unknown as Registration;
     const t = foursome(["member", "member", "guest", "guest"], [{}, {}, {}, { email: "taken@x.com" }]);
     expect(findDuplicate([other], t)).toBe("guest");
+  });
+});
+
+describe("teamMakeup", () => {
+  it("counts what's been checked off, and what's still open", () => {
+    expect(teamMakeup(["member", null, "guest", null])).toEqual({
+      members: 1,
+      guests: 1,
+      open: 2,
+      ok: false,
+      text: "1 member · 1 guest · 2 still to check off",
+    });
+  });
+  it("two and two, or one and three, is a full team", () => {
+    expect(teamMakeup(["member", "member", "guest", "guest"])).toMatchObject({ ok: true, text: "2 members · 2 guests" });
+    expect(teamMakeup(["member", "guest", "guest", "guest"])).toMatchObject({ ok: true, text: "1 member · 3 guests" });
+  });
+  it("four guests isn't a team", () => {
+    expect(teamMakeup(["guest", "guest", "guest", "guest"]).ok).toBe(false);
   });
 });
