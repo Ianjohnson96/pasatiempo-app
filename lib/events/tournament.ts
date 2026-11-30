@@ -249,3 +249,28 @@ export function duplicateMessage(
     ? `Your guest is already entered on another team, and players can only be on one. If that's a mistake, email ${who}.`
     : `You're already entered on another team — one entry per member. To change it, use “Manage your registration” on this page, or email ${who}.`;
 }
+
+export interface TeamMakeup {
+  members: number;
+  guests: number;
+  open: number; // players not yet checked off as member or guest
+  ok: boolean; // a full foursome: 2 + 2 or 1 + 3
+  text: string; // "1 member · 3 guests"
+}
+
+/** Where a foursome stands as players are checked off (null = not chosen yet). */
+export function teamMakeup(roles: (PlayerRole | null)[]): TeamMakeup {
+  const members = roles.filter((r) => r === "member").length;
+  const guests = roles.filter((r) => r === "guest").length;
+  const open = roles.length - members - guests;
+  const n = (k: number, word: string) => `${k} ${word}${k === 1 ? "" : "s"}`;
+  const parts = [n(members, "member"), n(guests, "guest")];
+  if (open) parts.push(`${open} still to check off`);
+  return {
+    members,
+    guests,
+    open,
+    ok: open === 0 && roles.length === 4 && (members === 1 || members === 2),
+    text: parts.join(" · "),
+  };
+}
