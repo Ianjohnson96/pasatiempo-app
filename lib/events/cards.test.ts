@@ -63,16 +63,36 @@ describe("teamLines", () => {
       [reg("confirmed", "Ann Smith", "Bob Jones"), reg("waitlist", "No Body", "Wait Er"), reg("cancelled", "X Y", "Z W")],
       "first_last",
     );
-    expect(out).toEqual([{ member: "Ann Smith", guest: "Bob Jones" }]);
+    expect(out).toEqual([
+      { players: [{ name: "Ann Smith", role: "member" }, { name: "Bob Jones", role: "guest" }] },
+    ]);
   });
   it("honours first-initial style", () => {
     expect(teamLines([reg("confirmed", "Ann Smith", "Bob Jones")], "first_initial")).toEqual([
-      { member: "Ann S.", guest: "Bob J." },
+      { players: [{ name: "Ann S.", role: "member" }, { name: "Bob J.", role: "guest" }] },
     ]);
   });
-  it("a team without a guest yet has guest null", () => {
+  it("a team without players listed shows the entrant", () => {
     expect(teamLines([reg("confirmed", "Ann Smith")], "first_last")).toEqual([
-      { member: "Ann Smith", guest: null },
+      { players: [{ name: "Ann Smith", role: "member" }] },
+    ]);
+  });
+  it("a foursome lists all four in seat order", () => {
+    const four = {
+      status: "confirmed",
+      name: "Ann Smith",
+      players: [
+        { role: "member", name: "Ann Smith" },
+        { role: "member", name: "Cat Lee" },
+        { role: "guest", name: "Dee Fox" },
+        { role: "guest", name: "Eve Ng" },
+      ],
+    } as never;
+    expect(teamLines([four], "first_last")[0].players.map((p) => `${p.name}/${p.role}`)).toEqual([
+      "Ann Smith/member",
+      "Cat Lee/member",
+      "Dee Fox/guest",
+      "Eve Ng/guest",
     ]);
   });
   it("carries names only, never emails or GHIN numbers", () => {

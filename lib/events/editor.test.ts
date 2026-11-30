@@ -64,6 +64,7 @@ function state(over: Partial<EditorState> = {}): EditorState {
     closesAt: "",
     changesAfterClose: false,
     autoPromote: false,
+    teamFormat: "pair",
     ...over,
   };
 }
@@ -367,5 +368,14 @@ describe("sign-up dates", () => {
   it("the preview carries the rules", () => {
     const input = buildEventInput(state({ closesAt: "2027-04-30T17:00" }));
     expect(previewEvent(input).rules?.closesAt).toBe(input.rules?.closesAt);
+  });
+});
+
+describe("team size", () => {
+  it("a tournament can be played in foursomes", () => {
+    expect(buildEventInput(state({ type: "tournament", teamFormat: "foursome" })).rules?.teamFormat).toBe("foursome");
+  });
+  it("only tournaments have teams", () => {
+    expect(buildEventInput(state({ type: "dinner", teamFormat: "foursome" })).rules).toBeNull();
   });
 });

@@ -331,8 +331,6 @@ export default function EventManager({
           ];
     const playerFields = event.customFields.filter((f) => f.scope === "player");
     const teamFields = event.customFields.filter((f) => f.scope === "team");
-    const member = players.find((p) => p.role === "member") ?? players[0];
-    const guest = players.find((p) => p.role === "guest");
     // a search opens the teams it finds; otherwise each row opens on its own
     const expanded = searching || openIds.has(r.id);
     const bodyId = `team-${r.id}`;
@@ -348,16 +346,14 @@ export default function EventManager({
           <span className="tr-chev" aria-hidden="true" />
           {num !== undefined && <span className="tc-num">Team {num}</span>}
           <span className="tr-names">
-            <span>
-              {member.name}
-              <span className="tr-role">Member</span>
-            </span>
-            {guest && (
-              <span>
-                {guest.name}
-                <span className="tr-role guest">Guest</span>
+            {players.map((p, i) => (
+              <span key={i}>
+                {p.name}
+                <span className={`tr-role${p.role === "guest" ? " guest" : ""}`}>
+                  {p.role === "member" ? "Member" : "Guest"}
+                </span>
               </span>
-            )}
+            ))}
           </span>
           <span className="tr-flags">
             {r.emailFailed && (
@@ -377,8 +373,8 @@ export default function EventManager({
           <span className="tc-actions">{regActions(r)}</span>
         </div>
         <div className="tc-players">
-          {players.map((p) => (
-            <div className="tc-player" key={p.role}>
+          {players.map((p, i) => (
+            <div className="tc-player" key={i}>
               <div className="tc-role">
                 {p.role === "member" ? "Member" : "Guest"}
               </div>
@@ -386,7 +382,7 @@ export default function EventManager({
               <dl className="tc-list">
                 <TcRow label="Email" value={p.email} href={p.email ? `mailto:${p.email}` : undefined} />
                 <TcRow label="GHIN #" value={p.ghin} copy />
-                {p.role === "member" && r.phone && (
+                {i === 0 && r.phone && (
                   <TcRow
                     label="Phone"
                     value={formatPhone(r.phone)}

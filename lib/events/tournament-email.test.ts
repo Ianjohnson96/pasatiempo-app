@@ -141,3 +141,24 @@ describe("teamEmails: layout", () => {
     expect(a.text).toContain("Playing the Skins Game? Yes");
   });
 });
+
+describe("teamEmails: a foursome", () => {
+  const p2: Player = { role: "member", name: "Pat Two", email: "pat@member.test", ghin: "3333333", answers: {} };
+  const p4: Player = { role: "guest", name: "Lee Four", email: "lee@guest.test", ghin: "4444444", answers: {} };
+  const mails = teamEmails(event, [member, p2, guest, p4], {}, "confirmed");
+  it("one email for each of the four players", () => {
+    expect(mails.map((m) => m.to)).toEqual(["mia@member.test", "pat@member.test", "gus@guest.test", "lee@guest.test"]);
+  });
+  it("lists the whole team", () => {
+    expect(mails[0].text).toContain("Team: Mia Member, Pat Two, Gus Guest & Lee Four");
+  });
+  it("everyone but the entering member is told who entered them", () => {
+    expect(mails[0].text).not.toContain("entered this team for you");
+    expect(mails[1].text).toContain("Mia Member entered this team for you.");
+    expect(mails[3].text).toContain("Mia Member entered this team for you.");
+  });
+  it("each email carries only its own GHIN", () => {
+    expect(mails[1].text).toContain("3333333");
+    expect(mails[1].text).not.toContain("4444444");
+  });
+});

@@ -1,5 +1,10 @@
-// Pure rules for tournament teams (a Member + a Guest): GHIN handling, answer
-// checks, team validation and duplicate detection. No database access.
+// Pure rules for tournament teams: GHIN handling, answer checks, team
+// validation and duplicate detection. No database access.
+//
+// A team is a pair (Member + Guest) or, when the event says so
+// (rules.teamFormat "foursome"), four players: the member entering the team
+// plus three more, each a member or a guest — two members and two guests, or
+// one member and three guests.
 import type {
   Answer,
   Answers,
@@ -23,6 +28,31 @@ const ROLE_LABEL: Record<PlayerRole, string> = {
   guest: "Guest",
 };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export type TeamSize = 2 | 4;
+
+/** How many players a team has on this event. */
+export function teamSize(event: Pick<EventRec, "rules">): TeamSize {
+  return event.rules?.teamFormat === "foursome" ? 4 : 2;
+}
+
+/** What a player's seat is called: Member / Guest, or Member then Player 2–4. */
+export function playerLabel(size: TeamSize, i: number): string {
+  if (size === 2) return ROLE_LABEL[ROLES[i]];
+  return i === 0 ? "Member" : `Player ${i + 1}`;
+}
+
+/** The role each seat starts with on a new team. */
+export function startRoles(size: TeamSize): PlayerRole[] {
+  return size === 2 ? [...ROLES] : ["member", "guest", "guest", "guest"];
+}
+
+// A pair's roles follow position; in a foursome the first seat is always the
+// entering member and the others say which they are.
+function seatRole(size: TeamSize, i: number, raw: unknown): PlayerRole {
+  if (size === 2 || i === 0) return startRoles(size)[i];
+  return raw === "member" ? "member" : "guest";
+}
 
 export function normalizeGhin(s: string): string {
   return s.replace(/[\s-]/g, "").trim();
@@ -83,18 +113,18 @@ export function coerceAnswers(raw: unknown): Answers {
   return out;
 }
 
-// Shape untrusted input into a TeamInput: exactly two players (missing ones
-// empty), string fields, string/string[] answers. Roles follow position.
-export function coerceTeam(raw: unknown): TeamInput {
+// Shape untrusted input into a TeamInput: exactly `size` players (missing
+// ones empty), string fields, string/string[] answers.
+export function coerceTeam(raw: unknown, size: TeamSize = 2): TeamInput {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const list = Array.isArray(r.players) ? r.players.slice(0, 2) : [];
-  const players = ROLES.map((role, i) => {
+  const list = Array.isArray(r.players) ? r.players.slice(0, size) : [];
+  const players = startRoles(size).map((_, i) => {
     const p = (list[i] && typeof list[i] === "object" ? list[i] : {}) as Record<
       string,
       unknown
     >;
     return {
-      role,
+      role: seatRole(size, i, p.role),
       name: String(p.name ?? ""),
       email: String(p.email ?? ""),
       ghin: String(p.ghin ?? ""),
@@ -105,10 +135,11 @@ export function coerceTeam(raw: unknown): TeamInput {
 }
 
 export function cleanTeam(input: TeamInput, fields: CustomField[]): TeamInput {
-  const players = ROLES.map((role, i) => {
+  const size: TeamSize = input.players.length > 2 ? 4 : 2;
+  const players = startRoles(size).map((_, i) => {
     const p = input.players[i];
     return {
-      role,
+      role: seatRole(size, i, p?.role),
       name: (p?.name ?? "").trim(),
       email: (p?.email ?? "").trim().toLowerCase(),
       ghin: normalizeGhin(p?.ghin ?? ""),
@@ -134,22 +165,30 @@ export function validateTeam(
   team: TeamInput,
   opts: { enforceRequired: boolean },
 ): string | null {
-  const players = ROLES.map((role, i) => ({ role, p: team.players[i] }));
-  for (const { role, p } of players) {
+  const size = teamSize(event);
+  const seats = startRoles(size).map((_, i) => ({ label: playerLabel(size, i), p: team.players[i] }));
+  for (const { label, p } of seats) {
     const err = p ? playerError(p) : "please enter a name.";
-    if (err) return `${ROLE_LABEL[role]}: ${err}`;
+    if (err) return `${label}: ${err}`;
   }
-  const [m, g] = team.players;
-  if (
-    m.email.trim().toLowerCase() === g.email.trim().toLowerCase() ||
-    normalizeGhin(m.ghin) === normalizeGhin(g.ghin)
-  ) {
-    return "The member and guest can't be the same person.";
+  const players = seats.map((x) => x.p);
+  const same = (a: Player, b: Player) =>
+    a.email.trim().toLowerCase() === b.email.trim().toLowerCase() ||
+    normalizeGhin(a.ghin) === normalizeGhin(b.ghin);
+  if (size === 2) {
+    if (same(players[0], players[1])) return "The member and guest can't be the same person.";
+  } else {
+    for (let i = 1; i < players.length; i++)
+      if (players.slice(0, i).some((q) => same(q, players[i])))
+        return `${seats[i].label} is already on this team. Each player can only be entered once.`;
+    const members = players.filter((x) => x.role === "member").length;
+    if (members < 1 || members > 2)
+      return "A team is two members and two guests, or one member and three guests.";
   }
   if (opts.enforceRequired) {
-    for (const { role, p } of players) {
+    for (const { label, p } of seats) {
       const f = missingRequired(event.customFields, p.answers, "player");
-      if (f) return `${ROLE_LABEL[role]}: please answer ${f.label}.`;
+      if (f) return `${label}: please answer ${f.label}.`;
     }
     const f = missingRequired(event.customFields, team.teamAnswers, "team");
     if (f) return `Please answer ${f.label}.`;
@@ -179,12 +218,11 @@ export function findDuplicate(
       if (g) ghins.add(g);
     }
   }
-  for (const role of ROLES) {
-    const p = team.players.find((x) => x.role === role);
-    if (!p) continue;
+  // the entering member first, then the rest in seat order
+  for (const p of team.players) {
     const e = p.email.trim().toLowerCase();
     const g = normalizeGhin(p.ghin);
-    if ((e && emails.has(e)) || (g && ghins.has(g))) return role;
+    if ((e && emails.has(e)) || (g && ghins.has(g))) return p.role;
   }
   return null;
 }

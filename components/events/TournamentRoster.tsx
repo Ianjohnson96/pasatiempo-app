@@ -99,15 +99,33 @@ function TeamTable({
       <tbody>
         {regs.map((r) => {
           const member = playerFor(r, "member");
-          const guest = playerFor(r, "guest");
+          // a foursome lists its extra players under the seat they took
+          const members = (r.players ?? []).filter((p) => p.role === "member");
+          const guests = (r.players ?? []).filter((p) => p.role === "guest");
           return (
             <tr key={r.id}>
               <td className="rs-num">{nums.get(r.id) ?? ""}</td>
               <td>
-                <PlayerCell p={member} />
+                {members.length > 0 ? (
+                  members.map((p, i) => (
+                    <div key={i}>
+                      <PlayerCell p={p} />
+                    </div>
+                  ))
+                ) : (
+                  <PlayerCell p={member} />
+                )}
               </td>
               <td>
-                <PlayerCell p={guest} />
+                {guests.length > 0 ? (
+                  guests.map((p, i) => (
+                    <div key={i}>
+                      <PlayerCell p={p} />
+                    </div>
+                  ))
+                ) : (
+                  <PlayerCell p={undefined} />
+                )}
               </td>
               <td className="rs-contact">
                 {member?.email || r.email}

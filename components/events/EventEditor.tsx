@@ -189,6 +189,9 @@ export default function EventEditor({
     event?.rules?.changesAfterClose ?? false,
   );
   const [autoPromote, setAutoPromote] = useState(event?.rules?.autoPromote ?? false);
+  const [teamFormat, setTeamFormat] = useState<"pair" | "foursome">(
+    event?.rules?.teamFormat ?? "pair",
+  );
   const [genWeeks, setGenWeeks] = useState("4");
   const [genCap, setGenCap] = useState("");
 
@@ -233,6 +236,7 @@ export default function EventEditor({
     closesAt,
     changesAfterClose,
     autoPromote,
+    teamFormat,
   };
 
   // The preview lags a keystroke behind under load rather than slowing typing.
@@ -845,10 +849,41 @@ export default function EventEditor({
             title="Players & Questions"
             sub={
               rules.tournament
-                ? "Every entry is a Member + Guest team. Add anything else you need to ask."
+                ? "Who makes up a team, and anything else you need to ask."
                 : "Guests, and anything else you want to ask."
             }
           />
+          {rules.tournament && (
+            <div className="editor-block">
+              <h3 className="editor-sub">Teams</h3>
+              <div className="seg" style={{ marginBottom: 8 }}>
+                <label className={`segbtn ${teamFormat === "pair" ? "on" : ""}`}>
+                  <input
+                    type="radio"
+                    name="teamfmt"
+                    checked={teamFormat === "pair"}
+                    onChange={() => setTeamFormat("pair")}
+                  />
+                  Member + Guest
+                </label>
+                <label className={`segbtn ${teamFormat === "foursome" ? "on" : ""}`}>
+                  <input
+                    type="radio"
+                    name="teamfmt"
+                    checked={teamFormat === "foursome"}
+                    onChange={() => setTeamFormat("foursome")}
+                  />
+                  Teams of four
+                </label>
+              </div>
+              <p className="hint">
+                {teamFormat === "pair"
+                  ? "Two players: the member entering and one guest."
+                  : "Four players: two members and two guests, or one member and three guests. Every player gives an email and GHIN number."}{" "}
+                Can&apos;t be changed once teams are entered.
+              </p>
+            </div>
+          )}
           {rules.guests && (
             <div className="editor-block">
               <h3 className="editor-sub">Guests</h3>

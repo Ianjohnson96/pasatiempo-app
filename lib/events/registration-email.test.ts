@@ -125,6 +125,10 @@ describe("sampleEmail", () => {
     expect(m.text).toContain("Hi Pat,");
     expect(m.text).toContain("Dietary needs: (their answer)");
   });
+  it("a foursome's preview shows a team of four", () => {
+    const t = { ...base, type: "tournament", customFields: [], rules: { teamFormat: "foursome" } } as unknown as EventRec;
+    expect(sampleEmail(t, url).text).toContain("Team: Pat Member, Lee Member, Sam Guest & Kim Guest");
+  });
   it("a tournament's preview is the member's team email", () => {
     const t = { ...base, type: "tournament", customFields: [] } as unknown as EventRec;
     const m = sampleEmail(t, url);

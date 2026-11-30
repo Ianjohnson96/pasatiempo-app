@@ -15,6 +15,7 @@ export interface SignupRules {
   closesAt: string | null; // ISO; the entry deadline
   changesAfterClose: boolean; // members may still change or withdraw after the deadline (until the event starts)
   autoPromote: boolean; // when a spot opens, the next waitlisted entry moves up on its own
+  teamFormat?: "pair" | "foursome"; // tournaments: Member + Guest, or teams of four (lib/events/tournament.ts)
 }
 
 type Ruled = Pick<EventRec, "status" | "rules" | "startsAt" | "contactName" | "contactEmail">;
@@ -32,7 +33,8 @@ export function parseRules(raw: unknown): SignupRules | null {
     changesAfterClose: r.changesAfterClose === true,
     autoPromote: r.autoPromote === true,
   };
-  return out.opensAt || out.closesAt || out.autoPromote ? out : null;
+  if (r.teamFormat === "foursome") out.teamFormat = "foursome";
+  return out.opensAt || out.closesAt || out.autoPromote || out.teamFormat ? out : null;
 }
 
 export type SignupPhase = "draft" | "closed" | "soon" | "open" | "deadline";

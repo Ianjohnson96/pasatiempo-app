@@ -4417,3 +4417,67 @@
   flex: 1 1 280px;
   text-wrap: pretty;
 }
+
+/* ---- Teams of four ---------------------------------------------------------- */
+/* "Teams of four: two members and two guests, or one member and three guests." */
+.ep .team-shape {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--brass);
+  background: color-mix(in srgb, var(--brass) 8%, transparent);
+  font-size: 15px;
+  text-wrap: pretty;
+}
+/* Player 2–4: Member or Guest */
+.ep .role-pick {
+  display: inline-flex;
+  margin: 0 0 14px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.ep .role-pick label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color 0.16s,
+    color 0.16s;
+}
+.ep .role-pick label + label {
+  border-left: 1px solid var(--hairline);
+}
+.ep .role-pick input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.ep .role-pick label.on {
+  background: var(--club);
+  color: var(--ivory);
+}
+.ep .role-pick label.off {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.ep .role-pick label:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+/* the public list: "A, B, C & D", each with its role */
+.ep .team-roster .tr-seat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.ep .team-roster .tr-comma {
+  margin-left: -5px;
+  color: var(--muted);
+}
