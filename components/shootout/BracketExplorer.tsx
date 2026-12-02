@@ -14,11 +14,10 @@ import { longDate, resultText, windowLabel } from "@/lib/shootout/format";
 import type { Result, RoundSpec, Shootout, Team } from "@/lib/shootout/types";
 import MatchCard from "./MatchCard";
 
-// The bracket you can explore: find your team, switch between the flights and
-// the Championship, and follow a team's path. Wide screens get the full tree
-// with its joining lines; phones get one round at a time (a 16-team tree can't
-// be read at phone width). The staff screens use the same component with
-// onPick, which turns each playable match into a button.
+// The bracket you can explore: find your team and follow its path. Two views:
+// the whole draw as one left-to-right bracket (DrawTree), and a match list of
+// one round at a time, which phones open on. The staff screens use the same
+// component with onPick, which turns each playable match into a button.
 //
 // The bracket is worked out here from the draw and the results — the same pure
 // function the server uses (lib/shootout/bracket.ts).
@@ -176,80 +175,21 @@ function Tree({
 
 type View = "bracket" | "list";
 
-/** One column of a flight, drawn left-to-right, or mirrored for the right-hand flight. */
-function FlightColumn({
-  round,
-  r,
-  order,
-  mirror,
-  specs,
-  current,
-  today,
-  hl,
-  onHover,
-  onPick,
-}: {
-  round: Match[];
-  r: number;
-  order: number;
-  mirror: boolean;
-  specs: RoundSpec[];
-  current: number | null;
-  today: string;
-  hl: string | null;
-  onHover: (id: string | null) => void;
-  onPick?: (m: Match) => void;
-}) {
-  const wins = (m: Match | undefined) => !!hl && m?.winner?.id === hl;
-  const inIt = (m: Match) => !!hl && (m.top.team?.id === hl || m.bottom.team?.id === hl);
-  const spec = specs[round[0].round - 1];
-  const done = round.every((m) => m.status !== "ready" && m.status !== "waiting");
-  const isCur = current === round[0].round - 1;
-  const cell = (m: Match) => (
-    <div key={m.key} className={`sho-cell has-out${r > 0 ? " has-in" : ""}${wins(m) ? " lit" : ""}${r > 0 && inIt(m) ? " lit-in" : ""}`}>
-      <MatchCard match={m} round={spec} today={today} hl={hl} onHover={onHover} onPick={onPick} />
-    </div>
-  );
-  const pairs: Match[][] = [];
-  if (round.length > 1) for (let i = 0; i < round.length; i += 2) pairs.push([round[i], round[i + 1]]);
-  return (
-    <div className={`sho-col${mirror ? " is-mirror" : ""}`} style={{ "--c": order } as React.CSSProperties}>
-      <div className={`sho-col-head${isCur ? " is-current" : done ? " is-done" : ""}`}>
-        <div className="r">{spec?.name ?? `Round ${round[0].round}`}</div>
-        <div className="d">{spec ? windowLabel(spec.startsOn, spec.endsOn) : ""}</div>
-      </div>
-      <div className="sho-col-body">
-        {round.length === 1
-          ? cell(round[0])
-          : pairs.map(([a, b]) => (
-              <div key={a.key} className={`sho-pair${wins(a) ? " lit-top" : wins(b) ? " lit-bottom" : ""}`}>
-                {cell(a)}
-                {cell(b)}
-              </div>
-            ))}
-      </div>
-    </div>
-  );
-}
-
 /**
- * The whole draw at once, the way a tournament bracket is printed: Flight 1
- * from the left, Flight 2 mirrored from the right, the Championship where
- * they meet, the champions above it — scaled to fit the width it's given.
- * Where both sides together would be too small to read (a laptop, a tablet),
- * it shows one flight at a time running into the Championship, with a switch
- * between the flights; on a phone that one flight scrolls sideways.
+ * The whole draw as one bracket, read left to right: every first-round match
+ * in the first column — Flight 1's above Flight 2's — then each round after,
+ * the flight finals meeting in the Championship, the champions at the end.
+ * A rail down the left names the flights. Works for one, two or four flights
+ * alike (each round is just the flights' matches stacked in order). Where the
+ * columns don't fit, the later rounds scroll sideways; round one never moves.
  */
-const READABLE = 0.8;
-
-function FullBracket({
+function DrawTree({
   b,
   specs,
   flightNames,
   current,
   today,
   hl,
-  focus,
   onHover,
   onPick,
 }: {
@@ -259,122 +199,106 @@ function FullBracket({
   current: number | null;
   today: string;
   hl: string | null;
-  /** The flight of the team being followed, shown first when only one fits. */
-  focus: number | null;
   onHover: (id: string | null) => void;
   onPick?: (m: Match) => void;
 }) {
-  const outer = useRef<HTMLDivElement>(null);
-  const inner = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState<{ both: boolean; scale: number; x: number; height: number; width: number; scroll: boolean } | null>(null);
-  const [picked, setPicked] = useState<number | null>(null);
-  const shown = picked ?? focus ?? 0;
+  const rounds: Match[][] = [
+    ...Array.from({ length: b.flightRounds }, (_, r) => b.flights.flatMap((f) => f.rounds[r])),
+    ...b.championship,
+  ];
+  const rail = b.flights.length > 1;
+  const scroller = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
   useEffect(() => {
-    const o = outer.current;
-    const i = inner.current;
-    if (!o || !i) return;
-    const measure = () => {
-      const side = (i.querySelector(".sho-full-side") as HTMLElement | null)?.offsetWidth ?? 0;
-      const center = (i.querySelector(".sho-full-center") as HTMLElement | null)?.offsetWidth ?? 0;
-      const gap = parseFloat(getComputedStyle(i).columnGap) || 0;
-      const room = o.clientWidth;
-      const bothW = 2 * side + center + 2 * gap;
-      const oneW = side + center + gap;
-      const sBoth = room / bothW;
-      const sOne = room / oneW;
-      const both = sBoth >= READABLE;
-      const s = both ? sBoth : sOne;
-      const scroll = !both && s < READABLE;
-      const scale = scroll ? 0.86 : Math.min(1, s);
-      const width = (both ? bothW : oneW) * scale;
-      setFit({ both, scale, x: scroll ? 0 : Math.max(0, (room - width) / 2), height: i.offsetHeight * scale, width: i.offsetWidth, scroll });
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(o);
+    const el = scroller.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setScrolls(el.scrollWidth > el.clientWidth + 4));
+    ro.observe(el);
     return () => ro.disconnect();
-  }, [b, shown]);
+  }, []);
 
-  const final = b.championship[b.championship.length - 1]?.[0];
-  const champSpec = final ? specs[final.round - 1] : undefined;
-  const lit = (fi: number) => !!hl && b.flights[fi]?.winner?.id === hl;
-  const both = fit?.both ?? true;
-  const n = b.flights[0].rounds.length;
-
-  const sideOf = (fi: number, mirror: boolean) => {
-    const f = b.flights[fi];
-    const rounds = mirror ? [...f.rounds].reverse() : f.rounds;
+  const wins = (m: Match | undefined) => !!hl && m?.winner?.id === hl;
+  const inIt = (m: Match) => !!hl && (m.top.team?.id === hl || m.bottom.team?.id === hl);
+  const cell = (m: Match, r: number) => (
+    <div key={m.key} className={`sho-cell has-out${r > 0 ? " has-in" : ""}${wins(m) ? " lit" : ""}${r > 0 && inIt(m) ? " lit-in" : ""}`}>
+      <MatchCard match={m} round={specs[m.round - 1]} today={today} hl={hl} onHover={onHover} onPick={onPick} />
+    </div>
+  );
+  const head = (r: number) => {
+    const spec = specs[rounds[r][0].round - 1];
+    const done = rounds[r].every((m) => m.status !== "ready" && m.status !== "waiting");
+    const isCur = current === rounds[r][0].round - 1;
     return (
-      <div className="sho-full-side" key={`side-${fi}-${mirror}`}>
-        <p className={`sho-full-flight${mirror ? " is-right" : ""}`}>{flightNames[fi]}</p>
-        <div className={`sho-tree sho-full-tree${mirror ? " is-mirror" : ""}`}>
-          {rounds.map((round) => {
-            const r = round[0].stageRound - 1;
-            return (
-              <FlightColumn key={r} round={round} r={r} order={r} mirror={mirror} specs={specs} current={current} today={today} hl={hl} onHover={onHover} onPick={onPick} />
-            );
-          })}
-        </div>
+      <div className={`sho-col-head${isCur ? " is-current" : done ? " is-done" : ""}`}>
+        <div className="r">{spec?.name ?? `Round ${rounds[r][0].round}`}</div>
+        <div className="d">{spec ? windowLabel(spec.startsOn, spec.endsOn) : ""}</div>
       </div>
     );
   };
+  const champion = b.champion;
 
-  const leftFlight = both ? 0 : shown;
   return (
     <>
-      {fit && !both && (
-        <div className="sho-full-bar" style={{ paddingLeft: fit.x }}>
-          <div className="sho-seg" role="group" aria-label="Flight">
-            {flightNames.slice(0, 2).map((name, fi) => (
-              <button key={fi} type="button" className="sho-seg-btn" aria-pressed={shown === fi} onClick={() => setPicked(fi)}>
-                {name}
-              </button>
-            ))}
-          </div>
-          {fit.scroll && <span className="sho-swipe">Swipe sideways for the later rounds</span>}
-        </div>
-      )}
-      <div
-        ref={outer}
-        className={`sho-full-fit${fit?.scroll ? " is-scroll" : ""}`}
-        style={{ height: fit ? fit.height + (fit.scroll ? 12 : 0) : undefined }}
-        onMouseLeave={() => onHover(null)}
-      >
+      {scrolls && <p className="sho-swipe">Swipe sideways for the later rounds</p>}
+      <div ref={scroller} className="sho-tree-scroll sho-draw-scroll" onMouseLeave={() => onHover(null)}>
         <div
-          ref={inner}
-          className="sho-full"
+          className="sho-tree sho-draw"
           style={{
-            transform: fit ? `translateX(${fit.x}px) scale(${fit.scale})` : undefined,
-            visibility: fit ? "visible" : "hidden",
-            // While scrolling, the scaled width is what the scroller should see.
-            marginRight: fit?.scroll ? -fit.width * (1 - fit.scale) : undefined,
+            // Round one always carries names, so it gets the most room.
+            gridTemplateColumns: `${rail ? "26px " : ""}minmax(184px, 1.25fr) repeat(${rounds.length - 1}, minmax(168px, 1fr)) minmax(136px, 0.8fr)`,
+            maxWidth: rounds.length * 280 + 200,
           }}
         >
-          {sideOf(leftFlight, false)}
-
-          <div className="sho-col sho-full-center" style={{ "--c": n } as React.CSSProperties}>
-            <div className={`sho-col-head${current === (final ? final.round - 1 : -1) ? " is-current" : ""}`}>
-              <div className="r">Championship</div>
-              <div className="d">{champSpec ? windowLabel(champSpec.startsOn, champSpec.endsOn) : ""}</div>
+          {rail && (
+            <div className="sho-col sho-draw-rail" aria-hidden>
+              <div className="sho-col-head">
+                <div className="r">&nbsp;</div>
+                <div className="d">&nbsp;</div>
+              </div>
+              <div className="sho-col-body">
+                {b.flights.map((f) => (
+                  <div key={f.flight} className="sho-draw-flight">
+                    <span>{flightNames[f.flight - 1]}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {rounds.map((round, r) => {
+            const pairs: Match[][] = [];
+            if (round.length > 1) for (let i = 0; i < round.length; i += 2) pairs.push([round[i], round[i + 1]]);
+            return (
+              <div className="sho-col" key={r} style={{ "--c": r } as React.CSSProperties}>
+                {head(r)}
+                <div className="sho-col-body">
+                  {round.length === 1
+                    ? cell(round[0], r)
+                    : pairs.map(([x, y]) => (
+                        <div key={x.key} className={`sho-pair${wins(x) ? " lit-top" : wins(y) ? " lit-bottom" : ""}`}>
+                          {cell(x, r)}
+                          {cell(y, r)}
+                        </div>
+                      ))}
+                </div>
+              </div>
+            );
+          })}
+          <div className="sho-col sho-col-end" style={{ "--c": rounds.length } as React.CSSProperties}>
+            <div className="sho-col-head ghost">
+              <div className="r">Champions</div>
+              <div className="d">&nbsp;</div>
             </div>
             <div className="sho-col-body">
-              {final && (
-                <div className={`sho-cell has-in${both ? " has-in-r" : ""}${lit(leftFlight) ? " lit-in" : ""}${both && lit(1) ? " lit-in-r" : ""}`}>
-                  <div className="sho-full-final">
-                    <div className={`sho-winner${b.champion ? "" : " is-pending"}`}>
-                      <Trophy />
-                      <div className="lbl">Champions</div>
-                      <div className="who">{b.champion ? teamShort(b.champion) : "To be decided"}</div>
-                      {b.champion && <div className="full">{teamLong(b.champion)}</div>}
-                    </div>
-                    <MatchCard match={final} round={champSpec} today={today} hl={hl} onHover={onHover} onPick={onPick} />
-                  </div>
+              <div className={`sho-cell has-in${champion && hl === champion.id ? " lit-in" : ""}`}>
+                <div className={`sho-winner${champion ? "" : " is-pending"}`}>
+                  <Trophy />
+                  <div className="lbl">Champions</div>
+                  <div className="who">{champion ? teamShort(champion) : "To be decided"}</div>
+                  {champion && <div className="full">{teamLong(champion)}</div>}
                 </div>
-              )}
+              </div>
             </div>
           </div>
-
-          {both && sideOf(1, true)}
         </div>
       </div>
     </>
@@ -469,10 +393,6 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
     return () => io.disconnect();
   }, [seen, tab]);
   const hl = hover ?? pinned;
-  const pinnedFlight = useMemo(() => {
-    const t = pinned ? teams.find((x) => x.id === pinned) : null;
-    return t ? t.flight - 1 : null;
-  }, [pinned, teams]);
 
   // A returning visitor's own team, remembered on this device only.
   // A shared link (?team=…) wins over the team remembered on this device.
@@ -725,40 +645,18 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
       </div>
 
       <div ref={viewRef} key={tab} className={`sho-view${seen ? " is-in" : ""}`}>
-        {tab === "bracket" &&
-          (b.flights.length === 2 ? (
-            <FullBracket
-              b={b}
-              specs={specs}
-              flightNames={shootout.flightNames}
-              current={b.champion ? null : cur}
-              today={today}
-              hl={hl}
-              focus={pinnedFlight}
-              onHover={setHover}
-              onPick={onPick}
-            />
-          ) : (
-            // One flight, or four: each flight's tree, then the Championship's.
-            <div className="sho-stack">
-              {[...b.flights.map((f) => ({ key: `f${f.flight}`, name: f.name, rounds: f.rounds, winner: f.winner })), ...(b.championship.length ? [{ key: "c", name: "Championship", rounds: b.championship, winner: b.champion }] : [])].map((st) => (
-                <section key={st.key}>
-                  {b.flights.length > 1 && <p className="sho-full-flight">{st.name}</p>}
-                  <Tree
-                    rounds={st.rounds}
-                    specs={specs}
-                    winnerLabel={st.key === "c" || b.championship.length === 0 ? "Champions" : `${st.name} winner`}
-                    winner={st.winner}
-                    current={b.champion ? null : cur}
-                    today={today}
-                    hl={hl}
-                    onHover={setHover}
-                    onPick={onPick}
-                  />
-                </section>
-              ))}
-            </div>
-          ))}
+        {tab === "bracket" && (
+          <DrawTree
+            b={b}
+            specs={specs}
+            flightNames={shootout.flightNames}
+            current={b.champion ? null : cur}
+            today={today}
+            hl={hl}
+            onHover={setHover}
+            onPick={onPick}
+          />
+        )}
 
         {tab === "list" && (
           <>
