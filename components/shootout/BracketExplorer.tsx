@@ -586,7 +586,7 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
             specs={specs}
             winnerLabel={tab === CHAMP || b.championship.length === 0 ? "Champions" : `${b.flights[tab].name} winner`}
             winner={tab === CHAMP ? b.champion : b.flights[tab].winner}
-            current={cur}
+            current={b.champion ? null : cur}
             today={today}
             hl={hl}
             onHover={setHover}

@@ -1449,8 +1449,30 @@ button.sho-match:hover .sho-match-head .st {
 /* ---- Phones ------------------------------------------------------------------ */
 
 @media (max-width: 900px) {
+  /* The rail scrolls sideways on a phone rather than squeezing five
+     rounds into 350px; RailScroller brings the round in play into view. */
+  .sho-rail {
+    grid-auto-columns: 112px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    margin: 0 -18px;
+    padding: 0 18px 4px;
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+  }
+  .sho-rail::-webkit-scrollbar {
+    display: none;
+  }
+  .sho-rail::before {
+    left: 25px;
+    right: auto;
+    width: calc(112px * 4);
+  }
+  .sho-rail li {
+    scroll-snap-align: start;
+  }
   .sho-rail .dt {
-    font-size: 11px;
+    font-size: 12px;
   }
   .sho-hero-inner {
     min-height: 0;
@@ -1575,7 +1597,9 @@ button.sho-match:hover .sho-match-head .st {
   opacity: 0.7;
 }
 .sho-admin-head {
-  background: linear-gradient(180deg, var(--night), #24321a);
+  background:
+    linear-gradient(180deg, rgba(12, 31, 21, 0.82), rgba(18, 48, 31, 0.96)),
+    url("/invitational/img/today-aerial-dawn.jpg") center 58% / cover;
   color: var(--cream);
   padding: 22px 0 0;
 }
@@ -2370,4 +2394,36 @@ button.sho-match:hover .sho-match-head .st {
     padding: 2px 8px;
     font-size: 10.5px;
   }
+}
+
+/* The champions, at the top of the page once the final is recorded. */
+.sho-champion {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  color: var(--chalk);
+  animation: sho-rise 1s var(--ease) 0.6s both;
+}
+.sho-champion svg {
+  color: var(--gold);
+  flex: none;
+  margin-top: 4px;
+}
+.sho-champion p {
+  margin: 0;
+}
+.sho-champion .lbl {
+  font-size: 15px;
+  color: var(--gold);
+}
+.sho-champion .who {
+  font-family: var(--display);
+  font-size: clamp(28px, 3.2vw, 40px);
+  line-height: 1.1;
+  margin-top: 4px;
+}
+.sho-champion .how {
+  margin-top: 8px;
+  font-size: 15px;
+  color: var(--chalk-dim);
 }

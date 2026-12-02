@@ -22,10 +22,12 @@ export async function publicProps(s: Shootout, currentId: string | null): Promis
 export function shootoutMetadata(s: Shootout | null): Metadata {
   if (!s) return { title: "Men's Club Shootout · Pasatiempo" };
   const title = `${SEASON_LABEL[s.season]} Shootout ${s.seasonLabel} · Pasatiempo Men's Club`;
-  const description = `${s.name} ${s.seasonLabel} — ${s.format}. The bracket, latest results, schedule and rules.`;
+  const description = `The ${s.name} ${s.seasonLabel}: the draw, this round's matches and deadlines, results and the rules.`;
   return {
     title,
     description,
-    openGraph: { type: "website", title, description, images: [{ url: "/invitational/img/event/event-handshake-green.jpg" }] },
+    // The image comes from opengraph-image.tsx beside each page: drawn live.
+    openGraph: { type: "website", title, description },
+    twitter: { card: "summary_large_image", title, description },
   };
 }

@@ -5,6 +5,7 @@ import { buildBracket, currentRound, progress, teamLong, teamShort, type Bracket
 import { clubToday, daysBetween, longDate, monthDay, parseRules, resultText, type RulesBlock } from "@/lib/shootout/format";
 import { SEASON_LABEL, type Result, type RoundSpec, type Shootout, type Team } from "@/lib/shootout/types";
 import BracketExplorer, { PrintBracket, PrintButton } from "./BracketExplorer";
+import RailScroller from "./RailScroller";
 
 // The public Shootout page (/shootout and /shootout/<slug>). Markup only:
 // app/shootout/* fetches the data and passes it in — teams already stripped
@@ -125,6 +126,27 @@ export default function PublicShootout({ shootout: s, teams, results, today, oth
           </div>
 
           <div className="sho-plaque">
+            {b.champion ? (
+              // The moment the final is recorded, the top of the page belongs to the winners.
+              <div className="sho-champion">
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>
+                  <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" />
+                  <path d="M17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3" />
+                </svg>
+                <div>
+                  <p className="lbl">
+                    {SEASON_LABEL[s.season]} Shootout champions, {s.seasonLabel}
+                  </p>
+                  <p className="who">{teamLong(b.champion)}</p>
+                  {b.championship.length > 0 && b.championship[b.championship.length - 1][0].result && (
+                    <p className="how">
+                      Won the Championship {resultText(b.championship[b.championship.length - 1][0].result!)}
+                      {b.championship[b.championship.length - 1][0].loser ? ` against ${teamShort(b.championship[b.championship.length - 1][0].loser!)}` : ""}.
+                    </p>
+                  )}
+                </div>
+              </div>
+            ) : (
             <div>
               <p className="sho-plaque-status">{statusLine(b, s.rounds, today, cur)}</p>
               {daysLeft !== null && daysLeft > 1 && (
@@ -134,6 +156,7 @@ export default function PublicShootout({ shootout: s, teams, results, today, oth
                 </p>
               )}
             </div>
+            )}
             {/* The rounds in order, with their windows: the schedule. */}
             <ol className="sho-rail" aria-label="Schedule">
               {s.rounds.map((r, i) => {
@@ -151,6 +174,7 @@ export default function PublicShootout({ shootout: s, teams, results, today, oth
                 );
               })}
             </ol>
+            <RailScroller />
           </div>
         </div>
       </header>
