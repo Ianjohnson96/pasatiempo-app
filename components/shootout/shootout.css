@@ -196,6 +196,22 @@
   font-size: 15px;
   color: var(--chalk-dim);
 }
+/* The page is its own whole: no browser margin framing it. */
+body:has(> .sho) {
+  margin: 0;
+}
+.sho-sched {
+  min-width: 0;
+}
+.sho-sched-lbl {
+  margin: 0 0 12px;
+  font-family: var(--board);
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
 .sho-rail {
   list-style: none;
   margin: 0;
@@ -1450,7 +1466,6 @@ button.sho-match:hover .sho-match-head .st {
     grid-auto-columns: 112px;
     overflow-x: auto;
     scrollbar-width: none;
-    scroll-snap-type: x proximity;
     margin: 0 -18px;
     padding: 0 18px 4px;
     mask-image: linear-gradient(90deg, #000 85%, transparent);
@@ -1462,9 +1477,6 @@ button.sho-match:hover .sho-match-head .st {
     left: 25px;
     right: auto;
     width: calc(112px * 4);
-  }
-  .sho-rail li {
-    scroll-snap-align: start;
   }
   .sho-rail .dt {
     font-size: 12px;
@@ -2483,6 +2495,12 @@ button.sho-match:hover .sho-match-head .st {
 }
 .sho-board-sec .sho-tabs-extra .sho-print-btn:hover {
   color: var(--gold) !important;
+}
+/* Printing is a desk job; on a phone the tabs get the room. */
+@media (max-width: 900px) {
+  .sho-board-sec .sho-tabs-extra .sho-print-btn {
+    display: none;
+  }
 }
 @media (max-width: 760px) {
   .sho-board-sec .sho-tab {

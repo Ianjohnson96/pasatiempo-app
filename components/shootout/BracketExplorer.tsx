@@ -361,13 +361,6 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
   const cur = useMemo(() => currentRound(shootout.rounds, today)?.index ?? null, [shootout.rounds, today]);
   const [tab, setTab] = useState<View>("bracket");
   const [listRound, setListRound] = useState(() => defaultListRound(b, cur));
-  // A phone opens on the match list; the whole bracket is there to swipe around.
-  useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      if (window.matchMedia("(max-width: 760px)").matches) setTab("list");
-    });
-    return () => cancelAnimationFrame(id);
-  }, []);
   const [pinned, setPinned] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [q, setQ] = useState("");

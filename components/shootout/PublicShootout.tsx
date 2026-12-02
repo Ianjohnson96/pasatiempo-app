@@ -158,7 +158,9 @@ export default function PublicShootout({ shootout: s, teams, results, today, oth
             </div>
             )}
             {/* The rounds in order, with their windows: the schedule. */}
-            <ol className="sho-rail" aria-label="Schedule">
+            <div className="sho-sched">
+            <p className="sho-sched-lbl" id="sho-sched-lbl">Schedule</p>
+            <ol className="sho-rail" aria-labelledby="sho-sched-lbl">
               {s.rounds.map((r, i) => {
                 const p = progress(b, i + 1);
                 const done = p.total > 0 && p.decided === p.total;
@@ -174,6 +176,7 @@ export default function PublicShootout({ shootout: s, teams, results, today, oth
                 );
               })}
             </ol>
+            </div>
             <RailScroller />
           </div>
         </div>
