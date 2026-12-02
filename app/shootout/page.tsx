@@ -16,13 +16,8 @@ export default async function ShootoutPage() {
     return (
       <div className="sho-page" style={{ display: "grid", placeItems: "center", padding: "20vh 20px", textAlign: "center" }}>
         <div>
-          <p className="sho-eyebrow" style={{ color: "var(--palm)" }}>
-            Pasatiempo Men&apos;s Club
-          </p>
-          <h1 className="sho-h2" style={{ justifyContent: "center" }}>
-            The Shootout bracket is on its way
-          </h1>
-          <p style={{ color: "var(--ink-soft)" }}>The draw will be posted here once entries close.</p>
+          <h1 className="sho-h2">The Men’s Club Shootout bracket goes up here</h1>
+          <p style={{ color: "var(--ink-soft)" }}>The draw is posted once entries close.</p>
         </div>
       </div>
     );

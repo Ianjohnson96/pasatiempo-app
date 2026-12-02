@@ -26,11 +26,8 @@ export default async function ShootoutIndex() {
       <AdminBar email={me.email} />
       <div className="sho-admin-head" style={{ paddingBottom: 26 }}>
         <div className="sho-admin-head-inner">
-          <p className="sho-eyebrow">Pasatiempo Men&apos;s Club</p>
-          <h1>
-            Summer &amp; Winter <em>Shootouts</em>
-          </h1>
-          <div className="meta">Two-man member match play. Record results from the scorecards; the bracket and the public page update at once.</div>
+          <h1>Men’s Club Shootouts</h1>
+          <div className="meta">Record results from the scorecards here. The bracket and the public page update as soon as you save.</div>
         </div>
       </div>
       <div className="container">
@@ -44,7 +41,7 @@ export default async function ShootoutIndex() {
             <article key={s.id} className="sho-card">
               <div className={`sho-card-top${s.season === "summer" ? " summer" : ""}`}>
                 <div className="s">
-                  {SEASON_LABEL[s.season]} · {s.seasonLabel}
+                  {SEASON_LABEL[s.season]} {s.seasonLabel}
                 </div>
                 <div className="n">
                   <Link href={`/admin/shootout/${s.id}`}>{s.name}</Link>
@@ -52,11 +49,11 @@ export default async function ShootoutIndex() {
               </div>
               <div className="sho-card-body">
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  <span className={`sho-tag light${s.published ? " live" : ""}`}>{s.published ? "Published" : "Draft"}</span>
-                  {s.featured && <span className="sho-tag light cur">Current</span>}
+                  <span className={`sho-tag light${s.published ? " live" : ""}`}>{s.published ? "Published" : "Not published"}</span>
+                  {s.featured && <span className="sho-tag light cur">Shown at /shootout</span>}
                 </div>
                 <div>
-                  {teams} teams · {s.flightNames.length} {s.flightNames.length === 1 ? "flight" : "flights"} · {decided} of {total} matches decided
+                  {teams} teams in {s.flightNames.length} {s.flightNames.length === 1 ? "flight" : "flights"}. {decided} of {total} matches decided.
                 </div>
                 {champion && <div className="champ">Champions: {teamLong(champion)}</div>}
               </div>
