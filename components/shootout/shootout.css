@@ -51,7 +51,8 @@
 .sho *::after {
   box-sizing: border-box;
 }
-.sho button {
+/* Low-specificity reset, so each button's own class sets its type. */
+:where(.sho) button {
   font: inherit;
   color: inherit;
 }
@@ -1245,12 +1246,12 @@ button.sho-match:hover .sho-match-head .st {
   margin-top: 2px;
 }
 
-/* How it works: the rules, one section at a time. */
+/* How it works: the rules, one section at a time — one column, so opening a
+   section never leaves a gap beside it. */
 .sho-rules {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 56px;
-  align-items: start;
+  grid-template-columns: 1fr;
+  max-width: 820px;
 }
 .sho-rule {
   border-bottom: 1px solid var(--line-strong);
@@ -2440,7 +2441,7 @@ button.sho-match:hover .sho-match-head .st {
   -webkit-overflow-scrolling: touch;
 }
 .sho-full {
-  --gap: 28px;
+  --gap: 20px;
   display: flex;
   align-items: stretch;
   gap: var(--gap);
@@ -2448,12 +2449,12 @@ button.sho-match:hover .sho-match-head .st {
   transform-origin: top left;
 }
 .sho-full .sho-tree {
-  --gap: 28px;
+  --gap: 20px;
   --cell: 86px;
 }
 .sho-full-tree {
   grid-auto-flow: column;
-  grid-auto-columns: 184px;
+  grid-auto-columns: 172px;
 }
 .sho-full-side {
   display: flex;
@@ -2474,7 +2475,7 @@ button.sho-match:hover .sho-match-head .st {
   text-align: right;
 }
 .sho-full-center {
-  width: 196px;
+  width: 176px;
   padding-top: 36px;
 }
 .sho-full-final {
@@ -2485,6 +2486,23 @@ button.sho-match:hover .sho-match-head .st {
   left: 0;
   right: 0;
   bottom: calc(100% + 44px);
+}
+.sho-full .sho-line {
+  gap: 6px;
+}
+.sho-full .sho-line .seed {
+  width: 15px;
+}
+.sho-full .sho-line .name {
+  font-size: 1.06em;
+  letter-spacing: 0;
+}
+.sho-full .sho-line.is-tbd .name,
+.sho-full .sho-line.is-bye .name {
+  font-size: 12.5px;
+}
+.sho-full .sho-line .mark {
+  font-size: 14px;
 }
 .sho-full .sho-line {
   min-height: 26px;
@@ -2598,22 +2616,117 @@ button.sho-match:hover .sho-match-head .st {
   }
 }
 
+.sho-full-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin: 0 0 20px;
+}
+.sho-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+}
+.sho-seg-btn {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  border-radius: 999px;
+  padding: 7px 18px;
+  font-family: var(--board);
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft) !important;
+  transition: background-color 160ms, color 160ms;
+}
+.sho-seg-btn[aria-pressed="true"] {
+  background: var(--palm-deep);
+  color: #f5f0e2 !important;
+}
+.sho-board-sec .sho-seg {
+  border-color: rgba(242, 238, 226, 0.24);
+}
+.sho-board-sec .sho-seg-btn {
+  color: var(--chalk-dim) !important;
+}
+.sho-board-sec .sho-seg-btn:hover {
+  color: var(--chalk) !important;
+}
+.sho-board-sec .sho-seg-btn[aria-pressed="true"] {
+  background: var(--chalk);
+  color: var(--ink) !important;
+}
 .sho-swipe {
-  text-align: right;
-  margin: -8px 0 10px;
   font-size: 13.5px;
   color: var(--ink-soft);
 }
 .sho-board-sec .sho-swipe {
   color: var(--chalk-dim);
 }
-.sho-board-sec .sho-swipe .sho-link {
+
+/* ---- Controls on the board: one voice for tabs, round chips and actions --- */
+.sho-board-sec .sho-tab,
+.sho-board-sec .sho-chip,
+.sho-board-sec .sho-print-btn {
+  font-family: var(--board);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.sho-board-sec .sho-tab {
+  font-size: 17px;
+  padding: 10px 16px 11px;
+}
+.sho-board-sec .sho-chip {
+  font-size: 15px;
+  padding: 7px 16px;
+}
+.sho-board-sec .sho-tabs-extra .sho-print-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  text-decoration: none;
+  color: var(--chalk-dim) !important;
+  transition: color 160ms;
+}
+.sho-board-sec .sho-tabs-extra .sho-print-btn:hover {
   color: var(--gold) !important;
-  font-weight: 500;
 }
 @media (max-width: 760px) {
-  .sho-swipe {
-    text-align: left;
-    margin-top: 0;
+  .sho-board-sec .sho-tab {
+    font-size: 16px;
+    padding: 10px 12px 11px;
   }
+}
+/* The smallest phones (iPhone SE): keep the wordmark and both links on one line. */
+@media (max-width: 380px) {
+  .sho-hero-top {
+    gap: 8px;
+  }
+  .sho-wordmark {
+    width: 108px;
+  }
+  .sho-hero-nav a {
+    padding: 8px 8px;
+    font-size: 14px;
+  }
+}
+/* Staff screens: the whole draw on paper — a little air between match cards,
+   and tighter lines so long names fit beside a result. */
+.sho-admin .sho-full .sho-match {
+  margin: 6px 0;
+}
+.sho-admin .sho-full .sho-line {
+  padding-left: 7px;
+  padding-right: 7px;
+}
+.sho-admin .sho-full .sho-match-head {
+  padding-left: 7px;
+  padding-right: 7px;
 }

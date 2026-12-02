@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildBracket, currentRound, defaultRoundNames, fitRounds, progress, seedOrder, standing, teamShort } from "./bracket";
-import { normalizeScore, parseRules, parseTeamList } from "./format";
+import { normalizeScore, parseRules, parseTeamList, resultBadge } from "./format";
 import type { Result, Team } from "./types";
 
 // Two flights of 16, like the 2026–27 Winter Shootout.
@@ -147,5 +147,28 @@ describe("format", () => {
       { kind: "p", text: "Net best ball. Match play." },
       { kind: "ul", items: ["One", "Two"] },
     ]);
+  });
+});
+
+describe("resultBadge", () => {
+  it("shortens extra holes to an ordinal", () => {
+    expect(resultBadge({ kind: "played", score: "19 holes" })).toBe("19th");
+    expect(resultBadge({ kind: "played", score: "21 holes" })).toBe("21st");
+    expect(resultBadge({ kind: "played", score: "22 holes" })).toBe("22nd");
+    expect(resultBadge({ kind: "played", score: "3&2" })).toBe("3&2");
+    expect(resultBadge({ kind: "committee", score: "" })).toBe("Cmte");
+  });
+});
+
+describe("match numbers", () => {
+  it("run once across both flights and the Championship", () => {
+    const teams = [1, 2].flatMap((flight) =>
+      Array.from({ length: 4 }, (_, i) => ({ id: `t${flight}-${i + 1}`, flight, seed: i + 1, players: [{ first: "A", last: `P${flight}${i}` }] })),
+    );
+    const b = buildBracket(teams as never, [], { flightNames: ["Flight 1", "Flight 2"], flightSize: 4 });
+    expect(b.flights[0].rounds.flat().map((m) => m.number)).toEqual([1, 2, 3]);
+    expect(b.flights[1].rounds.flat().map((m) => m.number)).toEqual([4, 5, 6]);
+    expect(b.championship[0][0].number).toBe(7);
+    expect(b.flights[1].rounds[1][0].top.from).toBe("Winner of match 4");
   });
 });

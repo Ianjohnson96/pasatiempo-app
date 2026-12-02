@@ -138,12 +138,14 @@ export function buildBracket(teams: Team[], results: Result[], opts: Options): B
     return { team: feeder.winner, bye: false, from: feeder.winner ? null : label };
   };
 
+  // Matches are numbered once across the whole event — Flight 1's first, then
+  // Flight 2's, then the Championship — so "Winner of match 13" names one match.
+  let number = 1;
   const flights: FlightBracket[] = opts.flightNames.map((name, fi) => {
     const flight = fi + 1;
     const bySeed = new Map(teams.filter((t) => t.flight === flight).map((t) => [t.seed, t]));
     const order = seedOrder(opts.flightSize);
     const rounds: Match[][] = [];
-    let number = 1;
     for (let r = 1; r <= flightRounds; r++) {
       const count = opts.flightSize / 2 ** r;
       const round: Match[] = [];
@@ -179,7 +181,6 @@ export function buildBracket(teams: Team[], results: Result[], opts: Options): B
   });
 
   const championship: Match[][] = [];
-  let number = 1;
   for (let r = 1; r <= champRounds; r++) {
     const count = flightCount / 2 ** r;
     const round: Match[] = [];

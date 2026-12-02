@@ -70,9 +70,7 @@ export default function MatchCard({ match: m, round, today, hl, onHover, onPick,
   const label =
     m.stage.kind === "championship" && !m.next
       ? "Championship"
-      : m.stage.kind === "championship"
-        ? `Semifinal ${m.number}`
-        : `${stage ? `${stage}, match` : "Match"} ${m.number}`;
+      : `${stage ? `${stage}, match` : "Match"} ${m.number}`;
   const body = (
     <>
       <div className="sho-match-head">

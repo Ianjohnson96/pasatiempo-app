@@ -235,10 +235,13 @@ function FlightColumn({
 /**
  * The whole draw at once, the way a tournament bracket is printed: Flight 1
  * from the left, Flight 2 mirrored from the right, the Championship where
- * they meet, the champions above it. Scales itself to the width it's given;
- * where even that would be too small to read (a phone), it keeps a readable
- * size and scrolls sideways instead.
+ * they meet, the champions above it — scaled to fit the width it's given.
+ * Where both sides together would be too small to read (a laptop, a tablet),
+ * it shows one flight at a time running into the Championship, with a switch
+ * between the flights; on a phone that one flight scrolls sideways.
  */
+const READABLE = 0.8;
+
 function FullBracket({
   b,
   specs,
@@ -246,6 +249,7 @@ function FullBracket({
   current,
   today,
   hl,
+  focus,
   onHover,
   onPick,
 }: {
@@ -255,110 +259,124 @@ function FullBracket({
   current: number | null;
   today: string;
   hl: string | null;
+  /** The flight of the team being followed, shown first when only one fits. */
+  focus: number | null;
   onHover: (id: string | null) => void;
   onPick?: (m: Match) => void;
 }) {
   const outer = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState<{ scale: number; height: number; scroll: boolean; fitted: number } | null>(null);
-  // Fitting the whole draw on a laptop makes the names small; this shows it at full size instead.
-  const [large, setLarge] = useState(false);
+  const [fit, setFit] = useState<{ both: boolean; scale: number; x: number; height: number; width: number; scroll: boolean } | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
+  const shown = picked ?? focus ?? 0;
   useEffect(() => {
     const o = outer.current;
     const i = inner.current;
     if (!o || !i) return;
     const measure = () => {
-      const natural = i.scrollWidth;
-      const s = Math.min(1, o.clientWidth / natural);
-      // Below this the names are too small to read: keep them readable and scroll.
-      const small = s < 0.64 && window.innerWidth < 900;
-      const scroll = small || (large && s < 1);
-      const scale = large ? 1 : small ? 0.82 : s;
-      setFit({ scale, height: i.offsetHeight * scale, scroll, fitted: s });
+      const side = (i.querySelector(".sho-full-side") as HTMLElement | null)?.offsetWidth ?? 0;
+      const center = (i.querySelector(".sho-full-center") as HTMLElement | null)?.offsetWidth ?? 0;
+      const gap = parseFloat(getComputedStyle(i).columnGap) || 0;
+      const room = o.clientWidth;
+      const bothW = 2 * side + center + 2 * gap;
+      const oneW = side + center + gap;
+      const sBoth = room / bothW;
+      const sOne = room / oneW;
+      const both = sBoth >= READABLE;
+      const s = both ? sBoth : sOne;
+      const scroll = !both && s < READABLE;
+      const scale = scroll ? 0.86 : Math.min(1, s);
+      const width = (both ? bothW : oneW) * scale;
+      setFit({ both, scale, x: scroll ? 0 : Math.max(0, (room - width) / 2), height: i.offsetHeight * scale, width: i.offsetWidth, scroll });
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(o);
     return () => ro.disconnect();
-  }, [b, large]);
+  }, [b, shown]);
 
-  const [left, right] = [b.flights[0], b.flights[1]];
   const final = b.championship[b.championship.length - 1]?.[0];
-  const n = left.rounds.length;
   const champSpec = final ? specs[final.round - 1] : undefined;
-  const lit = (f: typeof left) => !!hl && f.winner?.id === hl;
+  const lit = (fi: number) => !!hl && b.flights[fi]?.winner?.id === hl;
+  const both = fit?.both ?? true;
+  const n = b.flights[0].rounds.length;
 
-  return (
-    <>
-    {fit && (fit.fitted < 0.95 || large) && (
-      <p className="sho-swipe">
-        {fit.scroll && !large ? (
-          "Swipe sideways to see the whole draw."
-        ) : (
-          <>
-            {large ? "Scroll sideways to see the whole draw. " : ""}
-            <button type="button" className="sho-link" onClick={() => setLarge((x) => !x)}>
-              {large ? "Fit the whole draw on screen" : "Show the bracket larger"}
-            </button>
-          </>
-        )}
-      </p>
-    )}
-    <div
-      ref={outer}
-      className={`sho-full-fit${fit?.scroll ? " is-scroll" : ""}`}
-      style={{ height: fit ? fit.height + (fit.scroll ? 12 : 0) : undefined }}
-      onMouseLeave={() => onHover(null)}
-    >
-      <div
-        ref={inner}
-        className="sho-full"
-        style={{ transform: fit ? `scale(${fit.scale})` : undefined, visibility: fit ? "visible" : "hidden" }}
-      >
-        <div className="sho-full-side">
-          <p className="sho-full-flight">{flightNames[0]}</p>
-          <div className="sho-tree sho-full-tree">
-            {left.rounds.map((round, r) => (
-              <FlightColumn key={r} round={round} r={r} order={r} mirror={false} specs={specs} current={current} today={today} hl={hl} onHover={onHover} onPick={onPick} />
-            ))}
-          </div>
-        </div>
-
-        <div className="sho-col sho-full-center" style={{ "--c": n } as React.CSSProperties}>
-          <div className={`sho-col-head${current === (final ? final.round - 1 : -1) ? " is-current" : ""}`}>
-            <div className="r">Championship</div>
-            <div className="d">{champSpec ? windowLabel(champSpec.startsOn, champSpec.endsOn) : ""}</div>
-          </div>
-          <div className="sho-col-body">
-            {final && (
-              <div className={`sho-cell has-in has-in-r${lit(left) ? " lit-in" : ""}${lit(right) ? " lit-in-r" : ""}`}>
-                <div className="sho-full-final">
-                  <div className={`sho-winner${b.champion ? "" : " is-pending"}`}>
-                    <Trophy />
-                    <div className="lbl">Champions</div>
-                    <div className="who">{b.champion ? teamShort(b.champion) : "To be decided"}</div>
-                    {b.champion && <div className="full">{teamLong(b.champion)}</div>}
-                  </div>
-                  <MatchCard match={final} round={champSpec} today={today} hl={hl} onHover={onHover} onPick={onPick} />
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="sho-full-side">
-          <p className="sho-full-flight is-right">{flightNames[1]}</p>
-          <div className="sho-tree sho-full-tree is-mirror">
-            {[...right.rounds].reverse().map((round, k) => {
-              const r = right.rounds.length - 1 - k;
-              return (
-                <FlightColumn key={r} round={round} r={r} order={r} mirror specs={specs} current={current} today={today} hl={hl} onHover={onHover} onPick={onPick} />
-              );
-            })}
-          </div>
+  const sideOf = (fi: number, mirror: boolean) => {
+    const f = b.flights[fi];
+    const rounds = mirror ? [...f.rounds].reverse() : f.rounds;
+    return (
+      <div className="sho-full-side" key={`side-${fi}-${mirror}`}>
+        <p className={`sho-full-flight${mirror ? " is-right" : ""}`}>{flightNames[fi]}</p>
+        <div className={`sho-tree sho-full-tree${mirror ? " is-mirror" : ""}`}>
+          {rounds.map((round) => {
+            const r = round[0].stageRound - 1;
+            return (
+              <FlightColumn key={r} round={round} r={r} order={r} mirror={mirror} specs={specs} current={current} today={today} hl={hl} onHover={onHover} onPick={onPick} />
+            );
+          })}
         </div>
       </div>
-    </div>
+    );
+  };
+
+  const leftFlight = both ? 0 : shown;
+  return (
+    <>
+      {fit && !both && (
+        <div className="sho-full-bar" style={{ paddingLeft: fit.x }}>
+          <div className="sho-seg" role="group" aria-label="Flight">
+            {flightNames.slice(0, 2).map((name, fi) => (
+              <button key={fi} type="button" className="sho-seg-btn" aria-pressed={shown === fi} onClick={() => setPicked(fi)}>
+                {name}
+              </button>
+            ))}
+          </div>
+          {fit.scroll && <span className="sho-swipe">Swipe sideways for the later rounds</span>}
+        </div>
+      )}
+      <div
+        ref={outer}
+        className={`sho-full-fit${fit?.scroll ? " is-scroll" : ""}`}
+        style={{ height: fit ? fit.height + (fit.scroll ? 12 : 0) : undefined }}
+        onMouseLeave={() => onHover(null)}
+      >
+        <div
+          ref={inner}
+          className="sho-full"
+          style={{
+            transform: fit ? `translateX(${fit.x}px) scale(${fit.scale})` : undefined,
+            visibility: fit ? "visible" : "hidden",
+            // While scrolling, the scaled width is what the scroller should see.
+            marginRight: fit?.scroll ? -fit.width * (1 - fit.scale) : undefined,
+          }}
+        >
+          {sideOf(leftFlight, false)}
+
+          <div className="sho-col sho-full-center" style={{ "--c": n } as React.CSSProperties}>
+            <div className={`sho-col-head${current === (final ? final.round - 1 : -1) ? " is-current" : ""}`}>
+              <div className="r">Championship</div>
+              <div className="d">{champSpec ? windowLabel(champSpec.startsOn, champSpec.endsOn) : ""}</div>
+            </div>
+            <div className="sho-col-body">
+              {final && (
+                <div className={`sho-cell has-in${both ? " has-in-r" : ""}${lit(leftFlight) ? " lit-in" : ""}${both && lit(1) ? " lit-in-r" : ""}`}>
+                  <div className="sho-full-final">
+                    <div className={`sho-winner${b.champion ? "" : " is-pending"}`}>
+                      <Trophy />
+                      <div className="lbl">Champions</div>
+                      <div className="who">{b.champion ? teamShort(b.champion) : "To be decided"}</div>
+                      {b.champion && <div className="full">{teamLong(b.champion)}</div>}
+                    </div>
+                    <MatchCard match={final} round={champSpec} today={today} hl={hl} onHover={onHover} onPick={onPick} />
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {both && sideOf(1, true)}
+        </div>
+      </div>
     </>
   );
 }
@@ -451,6 +469,10 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
     return () => io.disconnect();
   }, [seen, tab]);
   const hl = hover ?? pinned;
+  const pinnedFlight = useMemo(() => {
+    const t = pinned ? teams.find((x) => x.id === pinned) : null;
+    return t ? t.flight - 1 : null;
+  }, [pinned, teams]);
 
   // A returning visitor's own team, remembered on this device only.
   // A shared link (?team=…) wins over the team remembered on this device.
@@ -712,6 +734,7 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
               current={b.champion ? null : cur}
               today={today}
               hl={hl}
+              focus={pinnedFlight}
               onHover={setHover}
               onPick={onPick}
             />
@@ -797,6 +820,10 @@ export function PrintBracket({
 export function PrintButton() {
   return (
     <button type="button" className="sho-link sho-print-btn" onClick={() => window.print()}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+        <path d="M7 9V3h10v6M7 17H4v-6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6h-3" />
+        <path d="M7 14h10v7H7z" />
+      </svg>
       Print the bracket
     </button>
   );
