@@ -120,8 +120,8 @@ export default function SettingsForm({ shootout: s, teamCount }: { shootout: Sho
           </div>
         </div>
         <div className="field" style={{ marginBottom: 0 }}>
-          <label htmlFor="st-contact">Contact line (page footer)</label>
-          <input id="st-contact" type="text" value={f.contact} onChange={(e) => set("contact", e.target.value)} placeholder="Questions, or to schedule your match: the Pro Shop, 831-…" />
+          <label htmlFor="st-contact">Who to call (page footer)</label>
+          <input id="st-contact" type="text" value={f.contact} onChange={(e) => set("contact", e.target.value)} placeholder="Ken Woods, Director of Golf, 831-459-9159" />
         </div>
       </section>
 

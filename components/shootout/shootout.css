@@ -108,7 +108,7 @@
   max-width: 1240px;
   margin: 0 auto;
   padding: 18px 24px 0;
-  min-height: min(760px, 92vh);
+  min-height: min(640px, 78vh);
   display: flex;
   flex-direction: column;
 }
@@ -154,15 +154,7 @@
 }
 .sho-hero-title {
   margin-top: auto;
-  padding-top: 120px;
-}
-.sho-kicker {
-  font-family: var(--display);
-  font-style: italic;
-  font-size: 22px;
-  margin: 0 0 4px;
-  color: var(--gold);
-  animation: sho-rise 0.9s var(--ease) 0.1s both;
+  padding-top: 90px;
 }
 .sho-h1 {
   font-family: var(--display);
@@ -174,10 +166,10 @@
   animation: sho-rise 1s var(--ease) 0.2s both;
 }
 .sho-sub {
-  margin: 16px 0 0;
-  font-size: 16.5px;
+  margin: 14px 0 0;
+  font-size: 17px;
   color: var(--chalk-dim);
-  animation: sho-rise 1s var(--ease) 0.35s both;
+  animation: sho-rise 1s var(--ease) 0.3s both;
 }
 
 /* The plaque: where things stand, and the rounds in order. */
@@ -202,13 +194,6 @@
   margin: 10px 0 0;
   font-size: 15px;
   color: var(--chalk-dim);
-}
-.sho-plaque-count .n {
-  font-family: var(--board);
-  font-weight: 700;
-  font-size: 21px;
-  color: var(--gold);
-  font-variant-numeric: tabular-nums;
 }
 .sho-rail {
   list-style: none;
@@ -516,8 +501,8 @@
 }
 .sho-board-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 0 34px;
 }
 .sho-board .sho-line {
   min-height: 38px;
@@ -866,16 +851,16 @@ button.sho-match:hover .sho-match-head .st {
 
 .sho-board-sec .sho-finder {
   margin-top: 0;
-  background: rgba(242, 238, 226, 0.06);
-  border: 1px solid rgba(242, 238, 226, 0.14);
-  border-radius: 16px;
+  padding: 26px 0 8px;
+  background: none;
+  border: 0;
+  border-radius: 0;
   box-shadow: none;
-  backdrop-filter: blur(6px);
 }
 .sho-board-sec .sho-finder label {
   font-family: var(--display);
   font-weight: 400;
-  font-size: 22px;
+  font-size: 24px;
   color: var(--chalk);
 }
 .sho-board-sec .sho-search input {
@@ -959,7 +944,6 @@ button.sho-match:hover .sho-match-head .st {
   border-radius: 50%;
   background: var(--gold);
   vertical-align: 3px;
-  animation: sho-pulse 2.4s ease-out infinite;
 }
 
 /* Lines between matches: moss on the board, gold on a path you follow. */
@@ -979,62 +963,106 @@ button.sho-match:hover .sho-match-head .st {
   background: linear-gradient(var(--moss-dim) 0 50%, var(--gold) 50%);
 }
 
-/* The plates. */
+/* The draw sheet: each match is two names on ruled lines, closed by a
+   bracket on the right — the way a printed match-play draw is written.
+   The match number and its state sit in small type above the top rule. */
 .sho-board-sec .sho-match {
-  color: var(--ink);
-  background: var(--chalk);
-  border-color: transparent;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 8px 20px -12px rgba(0, 0, 0, 0.6);
-  transition-property: transform, box-shadow;
+  position: relative;
+  /* Equal margins keep the bracket's middle on the cell's middle, where the
+     joining lines meet it; the top one leaves room for the match line. */
+  margin: 17px 0;
+  color: var(--chalk);
+  background: none;
+  border: 0;
+  border-top: 1.5px solid rgba(242, 238, 226, 0.5);
+  border-bottom: 1.5px solid rgba(242, 238, 226, 0.5);
+  border-right: 1.5px solid rgba(242, 238, 226, 0.5);
+  border-radius: 0 3px 3px 0;
+  box-shadow: none;
+  overflow: visible;
+  transition-property: border-color, background-color;
   transition-duration: 180ms;
-  transition-timing-function: var(--ease);
 }
-.sho-board-sec .sho-match:hover {
-  transform: translateY(-1px);
+.sho-board-sec button.sho-match:hover {
+  background: rgba(242, 238, 226, 0.05);
+  box-shadow: none;
 }
 .sho-board-sec .sho-match-head {
-  border-bottom-color: rgba(23, 32, 26, 0.08);
-  color: #59615a;
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  padding: 0 0 2px;
+  border: 0;
+  background: none;
+  font-size: 11.5px;
+  color: var(--chalk-dim);
 }
 .sho-board-sec .sho-match-head .st.due {
-  color: var(--fairway-2);
+  color: var(--gold);
+}
+.sho-board-sec .sho-match-head .st.late {
+  color: #f0a89b;
+}
+.sho-board-sec .sho-match-head .st.final {
+  color: var(--chalk-dim);
+}
+.sho-board-sec .sho-line {
+  padding: 5px 10px 5px 2px;
+  min-height: 30px;
 }
 .sho-board-sec .sho-line + .sho-line {
-  border-top-color: rgba(23, 32, 26, 0.07);
+  border-top: 1px dotted rgba(242, 238, 226, 0.22);
+}
+.sho-board-sec .sho-line .seed {
+  color: rgba(242, 238, 226, 0.55);
+}
+.sho-board-sec .sho-line .name {
+  color: var(--chalk);
+  font-weight: 500;
+}
+.sho-board-sec .sho-line.is-win .name {
+  font-weight: 700;
+  color: #fff;
+}
+.sho-board-sec .sho-line.is-win::before {
+  display: none;
+}
+.sho-board-sec .sho-line .mark {
+  color: var(--gold);
+  font-size: 15px;
+}
+.sho-board-sec .sho-line.is-lose .name {
+  color: rgba(242, 238, 226, 0.5);
+  font-weight: 400;
+}
+.sho-board-sec .sho-line.is-tbd .name,
+.sho-board-sec .sho-line.is-bye .name {
+  color: rgba(242, 238, 226, 0.5);
+  font-style: italic;
 }
 .sho-board-sec .sho-match.is-waiting,
 .sho-board-sec .sho-match.is-empty,
 .sho-board-sec .sho-match.is-bye {
-  background: rgba(242, 238, 226, 0.04);
-  border: 1px dashed rgba(242, 238, 226, 0.22);
+  background: none;
+  border-color: rgba(242, 238, 226, 0.24);
+  border-style: solid;
   box-shadow: none;
-  color: var(--chalk);
 }
-.sho-board-sec .sho-match.is-waiting .sho-match-head,
-.sho-board-sec .sho-match.is-bye .sho-match-head {
-  color: var(--chalk-dim);
-  border-bottom-color: rgba(242, 238, 226, 0.1);
-}
-.sho-board-sec .sho-match.is-waiting .sho-line + .sho-line,
-.sho-board-sec .sho-match.is-bye .sho-line + .sho-line {
-  border-top-color: rgba(242, 238, 226, 0.08);
-}
-.sho-board-sec .sho-match.is-waiting .sho-line .name,
-.sho-board-sec .sho-match.is-waiting .sho-line .seed {
-  color: var(--chalk);
-}
-.sho-board-sec .sho-match.is-waiting .sho-line.is-tbd .name,
-.sho-board-sec .sho-match.is-bye .sho-line .name {
-  color: var(--chalk-dim);
-}
+/* A followed team: its rules and name in gold. */
 .sho-board-sec .sho-match.is-hl {
-  box-shadow: 0 0 0 2px var(--gold), 0 0 28px -4px rgba(212, 177, 119, 0.55);
+  border-color: var(--gold);
+  box-shadow: none;
+  background: rgba(212, 177, 119, 0.08);
 }
 .sho-board-sec .sho-line.is-hl {
-  background: #f8e9c6;
+  background: none;
 }
-.sho-board-sec .sho-match.is-waiting .sho-line.is-hl {
-  background: rgba(212, 177, 119, 0.18);
+.sho-board-sec .sho-line.is-hl .name {
+  color: var(--gold);
+}
+.sho-board-sec .sho-line.is-hl.is-lose .name {
+  color: rgba(212, 177, 119, 0.7);
 }
 
 .sho-board-sec .sho-winner {
@@ -1160,15 +1188,15 @@ button.sho-match:hover .sho-match-head .st {
   }
 }
 
-/* ---- Below the board: results, schedule, rules ----------------------------- */
+/* ---- Below the board: results, how it works, champions ------------------- */
 
 .sho-main {
   max-width: 1240px;
   margin: 0 auto;
-  padding: 0 24px 72px;
+  padding: 0 24px 88px;
 }
 .sho-section {
-  padding-top: 64px;
+  padding-top: 72px;
   scroll-margin-top: 16px;
 }
 .sho-h2 {
@@ -1177,246 +1205,253 @@ button.sho-match:hover .sho-match-head .st {
   font-size: clamp(30px, 3.4vw, 42px);
   line-height: 1.05;
   letter-spacing: -0.01em;
-  margin: 0 0 20px;
+  margin: 0 0 22px;
   color: var(--fairway);
 }
-.sho-two {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: 64px;
-}
+
 .sho-feed {
   list-style: none;
   margin: 0;
   padding: 0;
+  columns: 2 440px;
+  column-gap: 56px;
 }
 .sho-feed li {
   display: grid;
-  grid-template-columns: 76px 1fr;
-  gap: 16px;
-  align-items: start;
-  padding: 14px 0;
+  grid-template-columns: 58px 1fr;
+  gap: 14px;
+  padding: 13px 0;
   border-bottom: 1px solid var(--line);
+  break-inside: avoid;
+}
+.sho-feed .when {
+  font-family: var(--board);
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--ink-soft);
+  padding-top: 1px;
+}
+.sho-feed .what {
+  font-size: 16px;
+}
+.sho-feed .what b {
+  font-weight: 700;
 }
 .sho-feed .score {
   font-family: var(--board);
   font-weight: 700;
-  font-size: 22px;
-  line-height: 1;
-  color: #fff;
-  background: var(--fairway);
-  border-radius: 8px;
-  padding: 9px 6px 8px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.sho-feed .what {
-  font-size: 16px;
-  padding-top: 2px;
-}
-.sho-feed .what b {
-  font-weight: 700;
+  font-size: 1.12em;
+  color: var(--red);
+  white-space: nowrap;
 }
 .sho-feed .ctx {
   display: block;
   font-size: 13.5px;
   color: var(--muted);
-  margin-top: 3px;
-}
-.sho-empty {
-  color: var(--ink-soft);
-  background: var(--palm-tint);
-  border-radius: 12px;
-  padding: 18px 20px;
-  font-size: 15.5px;
-  margin: 0;
+  margin-top: 2px;
 }
 
-.sho-sched {
+/* How it works: the rules, one section at a time. */
+.sho-rules {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 56px;
+  align-items: start;
+}
+.sho-rule {
+  border-bottom: 1px solid var(--line-strong);
+}
+.sho-rule summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 2px;
+  cursor: pointer;
+  font-family: var(--board);
+  font-weight: 600;
+  font-size: 22px;
+  color: var(--fairway);
+}
+.sho-rule summary::-webkit-details-marker {
+  display: none;
+}
+.sho-rule summary svg {
+  flex: none;
+  color: var(--gold-deep);
+  transition: transform 220ms var(--ease);
+}
+.sho-rule[open] summary svg {
+  transform: rotate(180deg);
+}
+.sho-rule summary:hover span {
+  text-decoration: underline;
+  text-decoration-color: var(--gold);
+  text-underline-offset: 5px;
+}
+.sho-rule-body {
+  padding: 0 2px 20px;
+  animation: sho-rise 0.35s var(--ease) both;
+}
+.sho-rule-body ul {
   list-style: none;
   margin: 0;
   padding: 0;
-}
-.sho-sched li {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px 16px;
-  padding: 13px 14px;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
+  gap: 10px;
 }
-.sho-sched li.now {
-  background: var(--fairway);
-  color: var(--chalk);
-  border-radius: 10px;
-  border-bottom-color: transparent;
-}
-.sho-sched .r {
-  font-family: var(--board);
-  font-weight: 600;
-  font-size: 19px;
-  line-height: 1.15;
-}
-.sho-sched .d {
-  font-size: 14px;
-  color: var(--ink-soft);
-  text-align: right;
-  align-self: center;
-}
-.sho-sched li.now .d {
-  color: var(--chalk-dim);
-}
-.sho-sched .p {
-  grid-column: 1 / -1;
-  font-size: 13.5px;
-  color: var(--fairway-2);
-}
-.sho-sched li.now .p {
-  color: var(--gold);
-}
-.sho-sched li.done .r {
-  color: var(--ink-soft);
-}
-
-.sho-rules {
-  max-width: 1040px;
-  columns: 2 380px;
-  column-gap: 64px;
+.sho-rule-body li {
+  position: relative;
+  padding-left: 22px;
   font-size: 15.5px;
-  line-height: 1.7;
+  line-height: 1.6;
   color: #2b332c;
 }
-.sho-rules h3 {
-  font-family: var(--board);
-  font-weight: 600;
-  font-size: 21px;
-  margin: 0 0 6px;
-  color: var(--fairway);
-  break-after: avoid;
-}
-.sho-rules h3:not(:first-child) {
-  margin-top: 26px;
-}
-.sho-rules p {
-  margin: 0 0 12px;
-}
-.sho-rules ul {
-  margin: 0 0 14px;
-  padding-left: 18px;
-}
-.sho-rules li {
-  margin-bottom: 7px;
-  break-inside: avoid;
-}
-.sho-rules li::marker {
-  color: var(--gold-deep);
-}
-
-/* ---- Champions, with 1929 beside them --------------------------------------- */
-
-.sho-heritage {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  background: var(--night);
-  color: var(--chalk);
-  scroll-margin-top: 0;
-}
-.sho-heritage-photo {
-  position: relative;
-  margin: 0;
-  min-height: 460px;
-}
-.sho-heritage-photo img {
-  object-fit: cover;
-  object-position: center 18%;
-  filter: sepia(0.25) contrast(1.05);
-}
-.sho-heritage-photo figcaption {
+.sho-rule-body li::before {
+  content: "";
   position: absolute;
-  left: 20px;
-  bottom: 16px;
-  font-family: var(--display);
-  font-style: italic;
-  font-size: 17px;
-  color: var(--chalk);
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+  left: 2px;
+  top: 0.72em;
+  width: 9px;
+  height: 1.5px;
+  background: var(--gold-deep);
 }
-.sho-heritage-text {
-  padding: 64px clamp(24px, 5vw, 72px);
-  align-self: center;
+.sho-rule-body p {
+  margin: 0 0 10px;
+  font-size: 15.5px;
+  line-height: 1.6;
 }
-.sho-heritage .sho-h2 {
-  color: var(--chalk);
-}
-.sho-heritage-now {
-  margin: 0 0 20px;
-  font-family: var(--display);
-  font-size: 30px;
-  line-height: 1.15;
-}
-.sho-heritage-now span {
-  display: block;
-  font-family: var(--text);
-  font-size: 14px;
-  color: var(--gold);
-  margin-bottom: 4px;
-}
-.sho-heritage-note {
-  color: var(--chalk-dim);
-  font-size: 16px;
-  margin: 0;
-  max-width: 40ch;
-}
+
 .sho-champs {
   list-style: none;
   margin: 0;
   padding: 0;
+  max-width: 760px;
 }
-.sho-champs a {
+.sho-champs li > *,
+.sho-champs li.now {
   display: grid;
-  grid-template-columns: 140px 1fr;
+  grid-template-columns: 150px 1fr;
   gap: 16px;
   padding: 14px 0;
-  border-bottom: 1px solid rgba(242, 238, 226, 0.14);
+  border-bottom: 1px solid var(--line);
   text-decoration: none;
-  color: var(--chalk) !important;
+  color: inherit !important;
 }
-.sho-champs a:hover .w {
-  color: var(--gold);
+.sho-champs li.now > * {
+  padding: 0;
+  border: 0;
+  display: block;
 }
 .sho-champs .s {
-  color: var(--chalk-dim);
+  color: var(--ink-soft);
   font-size: 14.5px;
 }
 .sho-champs .w {
   font-family: var(--board);
   font-weight: 600;
-  font-size: 20px;
-  transition: color 160ms;
+  font-size: 21px;
+}
+.sho-champs li.now .w {
+  color: var(--fairway);
+}
+.sho-champs a:hover .w {
+  text-decoration: underline;
+  text-decoration-color: var(--gold);
 }
 
+/* The footer: the club in 1929, and who to call. */
 .sho-foot {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   background: var(--night);
-  border-top: 1px solid rgba(242, 238, 226, 0.08);
-  color: var(--chalk-dim);
-  padding: 26px 24px 34px;
-  font-size: 14px;
+  color: var(--chalk);
+}
+.sho-foot-img {
+  z-index: -2;
+  object-fit: cover;
+  object-position: center 22%;
+  filter: grayscale(1) contrast(1.05);
+  opacity: 0.38;
+}
+.sho-foot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, rgba(12, 31, 21, 0.96) 0%, rgba(12, 31, 21, 0.86) 45%, rgba(12, 31, 21, 0.55) 100%);
 }
 .sho-foot-inner {
   max-width: 1240px;
   margin: 0 auto;
+  padding: 72px 24px 56px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 40px;
+  align-items: end;
+}
+.sho-foot-contact h2 {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(28px, 3vw, 38px);
+  margin: 0 0 10px;
+}
+.sho-foot-contact p {
+  margin: 0;
+  max-width: 52ch;
+  font-size: 16px;
+  color: var(--chalk-dim);
+}
+.sho-foot-contact .line {
+  margin-top: 14px;
+  color: var(--chalk);
+}
+.sho-tel {
+  display: inline-block;
+  margin-left: 2px;
+  padding: 6px 14px;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  color: var(--gold) !important;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition-property: background-color, color;
+  transition-duration: 160ms;
+}
+.sho-tel:hover {
+  background: var(--gold);
+  color: var(--night) !important;
+}
+.sho-foot-club {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--chalk-dim);
 }
-.sho-foot p {
+.sho-foot-club p {
   margin: 0;
-  max-width: 72ch;
+}
+.sho-foot-caption {
+  position: absolute;
+  right: 24px;
+  bottom: 12px;
+  margin: 0;
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 13px;
+  color: rgba(242, 238, 226, 0.5);
 }
 
 /* ---- Phones ------------------------------------------------------------------ */
 
 @media (max-width: 900px) {
+  .sho-rail .dt {
+    font-size: 11px;
+  }
   .sho-hero-inner {
     min-height: 0;
     padding: 14px 18px 0;
@@ -1430,40 +1465,39 @@ button.sho-match:hover .sho-match-head .st {
   .sho-wordmark {
     width: 124px;
   }
-  .sho-kicker {
-    font-size: 19px;
-  }
-  .sho-plaque {
+    .sho-plaque {
     grid-template-columns: 1fr;
     gap: 24px;
   }
   .sho-rail .nm {
     font-size: 14px;
   }
-  .sho-rail .dt {
-    display: none;
-  }
   .sho-board-inner,
   .sho-main {
     padding-left: 18px;
     padding-right: 18px;
   }
-  .sho-two {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
-  .sho-heritage {
+  .sho-rules {
     grid-template-columns: 1fr;
   }
-  .sho-heritage-photo {
-    min-height: 280px;
+  .sho-rule summary {
+    font-size: 20px;
   }
-  .sho-heritage-text {
-    padding: 40px 18px 48px;
-  }
-  .sho-champs a {
+  .sho-champs li > *,
+  .sho-champs li.now {
     grid-template-columns: 1fr;
     gap: 2px;
+  }
+  .sho-foot-inner {
+    grid-template-columns: 1fr;
+    padding: 56px 18px 52px;
+  }
+  .sho-board-grid {
+    gap: 0;
+  }
+  .sho-board-sec .sho-tab {
+    font-size: 15px;
+    padding: 10px 10px 11px;
   }
   .sho-finder-row {
     flex-direction: column;
