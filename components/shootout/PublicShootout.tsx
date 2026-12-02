@@ -42,11 +42,14 @@ function statusLine(b: Bracket, rounds: RoundSpec[], today: string, cur: ReturnT
   if (!cur) return "The draw is set. Round dates are on their way.";
   const r = rounds[cur.index];
   if (cur.phase === "before") return `The ${r.name.toLowerCase()} starts ${longDate(r.startsOn)}.`;
-  if (cur.phase === "after") return `The ${r.name.toLowerCase()} deadline has passed.`;
+  // Matches still unplayed after their own deadline.
+  const late = b.all.filter((m) => m.status === "ready" && m.round <= cur.index + 1 && (rounds[m.round - 1]?.endsOn ?? "9") < today).length;
+  const behind = late ? ` ${late === 1 ? "One match is" : `${late} matches are`} still to be played.` : "";
+  if (cur.phase === "after") return `The ${r.name.toLowerCase()} deadline has passed.${behind}`;
   if (!r.endsOn) return `The ${r.name.toLowerCase()} is being played now.`;
   const days = daysBetween(today, r.endsOn);
   const when = days === 0 ? "today" : days === 1 ? "tomorrow" : `by ${longDate(r.endsOn)}`;
-  return `${r.name} matches are to be played ${when}.`;
+  return `${r.name} matches are to be played ${when}.${behind}`;
 }
 
 export default function PublicShootout({ shootout: s, teams, results, today, others }: PublicShootoutProps) {

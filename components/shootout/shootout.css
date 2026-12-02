@@ -31,7 +31,7 @@
   --card: #ffffff;
   --ink: #17201a;
   --ink-soft: #4f5a51;
-  --muted: #7f877f;
+  --muted: #626a63;
   --line: #e1e2da;
   --line-strong: #c9cbbf;
   --hl: #fbf0d4;
@@ -267,7 +267,7 @@
 }
 .sho-rail .dt {
   font-size: 12.5px;
-  color: rgba(242, 238, 226, 0.5);
+  color: rgba(242, 238, 226, 0.64);
 }
 .sho-rail li.now .dt {
   color: var(--gold);
@@ -994,7 +994,7 @@ button.sho-match:hover .sho-match-head .st {
 }
 .sho-board-sec .sho-match-head {
   border-bottom-color: rgba(23, 32, 26, 0.08);
-  color: #6f776d;
+  color: #59615a;
 }
 .sho-board-sec .sho-match-head .st.due {
   color: var(--fairway-2);
