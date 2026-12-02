@@ -23,7 +23,7 @@ export default async function ShootoutBracketPage({ params }: { params: Promise<
       <AdminBar email={me.email} />
       <ShootoutHead s={s} active="bracket" isAdmin={isAppAdmin(me, "shootout")}>
         <span>
-          · {teams.length} teams · {p.decided} of {p.total} matches decided
+          {teams.length} teams, {p.decided} of {p.total} matches decided
         </span>
       </ShootoutHead>
       <div className="container">

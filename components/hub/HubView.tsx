@@ -248,7 +248,7 @@ export default function HubView({ email, isSuper, managesPeople, denied, apps, r
               }
               meta={
                 <>
-                  {sho.name && <span>{sho.name}{sho.round ? ` — ${sho.round}` : ""}</span>}
+                  {sho.name && <span>{sho.name}{sho.round ? `: ${sho.round}` : ""}</span>}
                   {!sho.name && sho.ok && <span>No Shootout set up yet</span>}
                   {!sho.ok && <span className="warn">⚠︎ Couldn&apos;t reach the database</span>}
                 </>

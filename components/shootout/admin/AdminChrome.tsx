@@ -42,12 +42,11 @@ export function ShootoutHead({ s, active, isAdmin, children }: { s: Shootout; ac
     <div className="sho-admin-head">
       <div className="sho-admin-head-inner">
         <h1>
-          {SEASON_LABEL[s.season]} <em>Shootout</em> {s.seasonLabel}
+          {SEASON_LABEL[s.season]} Shootout <span className="yr">{s.seasonLabel}</span>
         </h1>
         <div className="meta">
-          <span className={`sho-tag${s.published ? " live" : ""}`}>{s.published ? "Published" : "Draft — not public"}</span>
-          {s.featured && <span className="sho-tag cur">Current at /shootout</span>}
-          <span>{s.format}</span>
+          <span className={`sho-tag${s.published ? " live" : ""}`}>{s.published ? "Published" : "Not published yet"}</span>
+          {s.featured && <span className="sho-tag cur">Shown at /shootout</span>}
           {children}
         </div>
         <nav className="sho-admin-tabs">
@@ -58,7 +57,7 @@ export function ShootoutHead({ s, active, isAdmin, children }: { s: Shootout; ac
           ))}
           {s.published && (
             <a className="ext" href={s.featured ? "/shootout" : `/shootout/${s.slug}`} target="_blank" rel="noopener noreferrer">
-              Public page ↗
+              View public page
             </a>
           )}
         </nav>

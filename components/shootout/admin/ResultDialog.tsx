@@ -70,7 +70,7 @@ export default function ResultDialog({
       if (!res.ok) return setErr(res.error);
       const w = teams.find((t) => t.id === winner)!;
       const cleared = res.value.cleared ? ` ${res.value.cleared} later result${res.value.cleared === 1 ? " was" : "s were"} cleared.` : "";
-      onDone(nextName ? `Saved — ${teamShort(w)} advance to the ${nextName}.${cleared}` : `Saved — ${teamShort(w)} are the champions!${cleared}`);
+      onDone(nextName ? `Saved. ${teamShort(w)} go through to the ${nextName.toLowerCase()}.${cleared}` : `Saved. ${teamShort(w)} are the champions.${cleared}`);
     });
   }
 
@@ -91,7 +91,7 @@ export default function ResultDialog({
     <dialog ref={ref} className="sho-dialog" onClose={onClose} onCancel={onClose}>
       <div className="sho-dialog-head">
         <div className="k">
-          {stage} · {round} · M{m.number}
+          {stage}, {round.toLowerCase()}, match {m.number}
         </div>
         <h2>{r ? "Edit result" : "Enter result"}</h2>
       </div>
@@ -151,7 +151,7 @@ export default function ResultDialog({
             <input type="date" value={playedOn} max={today} onChange={(e) => setPlayedOn(e.target.value)} />
           </div>
           <div>
-            <div className="lbl">Note (shown publicly)</div>
+            <div className="lbl">Note for the public page</div>
             <input
               type="text"
               placeholder={kind === "committee" ? "e.g. Advanced on weekend availability" : "Optional"}
