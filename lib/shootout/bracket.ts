@@ -13,7 +13,7 @@ export interface Slot {
   team: Team | null;
   /** The place is empty for good — a bye (no team drawn there, or nothing came through). */
   bye: boolean;
-  /** Where the team will come from while it is unknown, e.g. "Winner M3". */
+  /** Where the team will come from while it is unknown, e.g. "Winner of match 3". */
   from: string | null;
 }
 
@@ -159,8 +159,8 @@ export function buildBracket(teams: Team[], results: Result[], opts: Options): B
           bottom = seat(order[2 * s + 1]);
         } else {
           const prev = rounds[r - 2];
-          top = fromMatch(prev[2 * s], `Winner M${prev[2 * s].number}`);
-          bottom = fromMatch(prev[2 * s + 1], `Winner M${prev[2 * s + 1].number}`);
+          top = fromMatch(prev[2 * s], `Winner of match ${prev[2 * s].number}`);
+          bottom = fromMatch(prev[2 * s + 1], `Winner of match ${prev[2 * s + 1].number}`);
         }
         const isFinal = r === flightRounds;
         const next = isFinal
@@ -196,8 +196,8 @@ export function buildBracket(teams: Team[], results: Result[], opts: Options): B
         bottom = side(2 * s + 1);
       } else {
         const prev = championship[r - 2];
-        top = fromMatch(prev[2 * s], `Winner M${prev[2 * s].number}`);
-        bottom = fromMatch(prev[2 * s + 1], `Winner M${prev[2 * s + 1].number}`);
+        top = fromMatch(prev[2 * s], `Winner of match ${prev[2 * s].number}`);
+        bottom = fromMatch(prev[2 * s + 1], `Winner of match ${prev[2 * s + 1].number}`);
       }
       const next = r === champRounds ? null : championshipKey(r + 1, Math.floor(s / 2));
       round.push(

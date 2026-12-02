@@ -33,7 +33,7 @@ describe("buildBracket", () => {
     expect([first.top.team?.seed, first.bottom.team?.seed]).toEqual([1, 16]);
     expect(first.status).toBe("ready");
     expect(b.flights[0].rounds[1][0].status).toBe("waiting");
-    expect(b.flights[0].rounds[1][0].top.from).toBe("Winner M1");
+    expect(b.flights[0].rounds[1][0].top.from).toBe("Winner of match 1");
     expect(b.championship[0][0].top.from).toBe("Flight 1 winner");
     expect(progress(b)).toEqual({ decided: 0, total: 31 });
   });
@@ -68,7 +68,7 @@ describe("buildBracket", () => {
     expect(m1.winner?.seed).toBe(1);
     expect(b.flights[0].rounds[1][0].top.team?.seed).toBe(1);
     expect(b.championship).toEqual([]);
-    expect(standing(b, "t1-1")).toMatchObject({ kind: "waiting", from: "Winner M2" });
+    expect(standing(b, "t1-1")).toMatchObject({ kind: "waiting", from: "Winner of match 2" });
   });
 
   it("marks results stale when an earlier result changes", () => {

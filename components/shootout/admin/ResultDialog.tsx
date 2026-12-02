@@ -91,7 +91,7 @@ export default function ResultDialog({
     <dialog ref={ref} className="sho-dialog" onClose={onClose} onCancel={onClose}>
       <div className="sho-dialog-head">
         <div className="k">
-          {stage} · {round} · M{m.number}
+          {stage}, {round.toLowerCase()}, match {m.number}
         </div>
         <h2>{r ? "Edit result" : "Enter result"}</h2>
       </div>

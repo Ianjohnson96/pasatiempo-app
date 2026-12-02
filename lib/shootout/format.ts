@@ -19,6 +19,12 @@ export function shortDate(d: string | null | undefined): string {
   return asDate(d).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 }
 
+/** "Monday, January 4" */
+export function longDate(d: string | null | undefined): string {
+  if (!d) return "";
+  return asDate(d).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+}
+
 /** "Dec 14" */
 export function monthDay(d: string | null | undefined): string {
   if (!d) return "";

@@ -22,14 +22,14 @@ export interface MatchCardProps {
 
 function status(m: Match, round: RoundSpec | undefined, today: string): { text: string; cls: string } {
   if (m.status === "decided") {
-    return { text: m.result?.playedOn ? `Final · ${monthDay(m.result.playedOn)}` : "Final", cls: "final" };
+    return { text: m.result?.playedOn ? `Played ${monthDay(m.result.playedOn)}` : "Decided", cls: "final" };
   }
   if (m.status === "bye") return { text: "Bye", cls: "" };
   if (m.status === "empty") return { text: "", cls: "" };
   const end = round?.endsOn;
   if (m.status === "ready") {
-    if (end && today > end) return { text: "Overdue", cls: "late" };
-    return { text: end ? `Due ${monthDay(end)}` : "To play", cls: "due" };
+    if (end && today > end) return { text: "Past the deadline", cls: "late" };
+    return { text: end ? `Play by ${monthDay(end)}` : "To play", cls: "due" };
   }
   return { text: end ? `By ${monthDay(end)}` : "", cls: "" };
 }
@@ -72,13 +72,13 @@ export default function MatchCard({ match: m, round, today, hl, onHover, onPick,
       ? "Championship"
       : m.stage.kind === "championship"
         ? `Semifinal ${m.number}`
-        : `${stage ? `${stage} · ` : ""}M${m.number}`;
+        : `${stage ? `${stage}, match` : "Match"} ${m.number}`;
   const body = (
     <>
       <div className="sho-match-head">
         <span>{label}</span>
         <span className={`st ${st.cls}`}>{st.text}</span>
-        {onPick && <span className="sho-match-cta">{m.status === "decided" ? "Edit result" : "Enter result"}</span>}
+        {onPick && <span className="sho-match-cta">{m.status === "decided" ? "Change result" : "Enter result"}</span>}
       </div>
       <Line slot={m.top} m={m} hl={hl} onHover={onHover} />
       <Line slot={m.bottom} m={m} hl={hl} onHover={onHover} />

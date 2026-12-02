@@ -10,7 +10,7 @@ import {
   type Bracket,
   type Match,
 } from "@/lib/shootout/bracket";
-import { resultText, shortDate, windowLabel } from "@/lib/shootout/format";
+import { longDate, resultText, windowLabel } from "@/lib/shootout/format";
 import type { Result, RoundSpec, Shootout, Team } from "@/lib/shootout/types";
 import MatchCard from "./MatchCard";
 
@@ -35,6 +35,8 @@ export interface BracketExplorerProps {
 }
 
 const CHAMP = -1;
+/** The "This round" view: every match of the round being played, all flights together. */
+const NOW = -2;
 
 function Trophy({ size = 22 }: { size?: number }) {
   return (
@@ -193,8 +195,50 @@ function RoundList({
 }
 
 function defaultTab(b: Bracket, cur: number | null): number {
+  if (cur !== null && !b.champion && b.all.some((m) => m.round === cur + 1)) return NOW;
   if (b.championship.length && cur !== null && cur >= b.flightRounds) return CHAMP;
   return 0;
+}
+
+/** Every match of one round, flight by flight — what's being played right now. */
+function RoundBoard({
+  b,
+  round,
+  specs,
+  flightNames,
+  today,
+  hl,
+  onPick,
+}: {
+  b: Bracket;
+  round: number;
+  specs: RoundSpec[];
+  flightNames: string[];
+  today: string;
+  hl: string | null;
+  onPick?: (m: Match) => void;
+}) {
+  const ms = b.all.filter((m) => m.round === round && m.status !== "empty");
+  const groups = new Map<string, Match[]>();
+  for (const m of ms) {
+    const g = m.stage.kind === "championship" ? "Championship" : flightNames[m.stage.flight - 1];
+    groups.set(g, [...(groups.get(g) ?? []), m]);
+  }
+  const spec = specs[round - 1];
+  return (
+    <div className="sho-board">
+      {[...groups].map(([name, list]) => (
+        <section key={name} className="sho-board-group">
+          {groups.size > 1 && <h3>{name}</h3>}
+          <div className="sho-board-grid">
+            {list.map((m) => (
+              <MatchCard key={m.key} match={m} round={spec} today={today} hl={hl} onPick={onPick} />
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
 }
 
 /** On phones, the round to open on: the one in play inside this stage, else the earliest unfinished. */
@@ -220,7 +264,10 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
   const hl = hover ?? pinned;
 
   // A returning visitor's own team, remembered on this device only.
+  // A shared link (?team=…) wins over the team remembered on this device.
   useEffect(() => {
+    const linked = new URLSearchParams(window.location.search).get("team");
+    if (linked && teams.some((t) => t.id === linked)) return choose(linked, false);
     if (!storageKey) return;
     try {
       const id = localStorage.getItem(storageKey);
@@ -255,12 +302,17 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
     setOpen(false);
     const st = standing(b, id);
     const m = st.kind === "none" ? null : st.match;
-    const nextTab = m && m.stage.kind === "championship" ? CHAMP : t.flight - 1;
+    const nextTab = m && cur !== null && m.round === cur + 1 && tab === NOW ? NOW : m && m.stage.kind === "championship" ? CHAMP : t.flight - 1;
     setTab(nextTab);
-    if (m) {
+    if (m && nextTab !== NOW) {
       const rounds = nextTab === CHAMP ? b.championship : b.flights[nextTab].rounds;
       const k = rounds.findIndex((r) => r.some((x) => x.key === m.key));
       if (k >= 0) setRoundPick((p) => ({ ...p, [nextTab]: k }));
+    }
+    if (showFinder) {
+      const url = new URL(window.location.href);
+      url.searchParams.set("team", id);
+      window.history.replaceState(null, "", url);
     }
     if (remember && storageKey) {
       try {
@@ -273,6 +325,11 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
 
   function forget() {
     setPinned(null);
+    if (showFinder) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("team");
+      window.history.replaceState(null, "", url);
+    }
     if (storageKey) {
       try {
         localStorage.removeItem(storageKey);
@@ -282,10 +339,32 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
     }
   }
 
+  const [copied, setCopied] = useState(false);
+  async function share() {
+    const url = window.location.href;
+    try {
+      if (navigator.share) await navigator.share({ url });
+      else {
+        await navigator.clipboard.writeText(url);
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 2000);
+      }
+    } catch {
+      // dismissed
+    }
+  }
+
   const pinnedTeam = pinned ? teams.find((t) => t.id === pinned) : undefined;
   const st = pinned ? standing(b, pinned) : null;
   const specs = shootout.rounds;
   const rname = (m: Match) => specs[m.round - 1]?.name ?? `Round ${m.round}`;
+  // "the winner of Albers / Luthman and Airey / Friedenbach" reads better than a match number.
+  const nextOpponent = (m: Match) => {
+    const feeder = b.all.find((x) => x.next === m.key && x.top.team?.id !== pinned && x.bottom.team?.id !== pinned && x.winner?.id !== pinned);
+    if (feeder?.winner) return teamLong(feeder.winner);
+    if (feeder?.top.team && feeder.bottom.team) return `the winner of ${teamShort(feeder.top.team)} and ${teamShort(feeder.bottom.team)}`;
+    return feeder ? `the winner of match ${feeder.number}` : "a team still to be decided";
+  };
 
   return (
     <div>
@@ -299,7 +378,7 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
                 id="sho-q"
                 type="search"
                 autoComplete="off"
-                placeholder="Type a last name — e.g. Doyle"
+                placeholder="Start typing a last name"
                 value={q}
                 role="combobox"
                 aria-expanded={open && matches.length > 0}
@@ -331,7 +410,7 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
                         <span className="t">{teamShort(t)}</span>
                         <span>{teamLong(t)}</span>
                         <span className="f">
-                          {shootout.flightNames[t.flight - 1]} · #{t.seed}
+                          {shootout.flightNames[t.flight - 1]}
                         </span>
                       </button>
                     </li>
@@ -348,66 +427,67 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
 
           {pinnedTeam && st && st.kind !== "none" && (
             <div className={`sho-standing${st.kind === "out" ? " out" : st.kind === "champion" ? " champ" : ""}`}>
-              <div>
-                <div className="who">{teamShort(pinnedTeam)}</div>
-                <div className="meta">
-                  {teamLong(pinnedTeam)} · {shootout.flightNames[pinnedTeam.flight - 1]}, #{pinnedTeam.seed}
-                </div>
-              </div>
-              <div className="next">
-                {st.kind === "champion" && (
-                  <>
-                    <b>Champions</b>
-                    {st.match.result ? `Won the ${rname(st.match)} ${resultText(st.match.result)}` : ""}
-                  </>
-                )}
+              <p className="who">
+                {teamLong(pinnedTeam)}
+                <span>
+                  {shootout.flightNames[pinnedTeam.flight - 1]}, draw place {pinnedTeam.seed}
+                </span>
+              </p>
+              <p className="next">
+                {st.kind === "champion" && <>Champions. They won the {rname(st.match).toLowerCase()}{st.match.result ? ` ${resultText(st.match.result)}` : ""}.</>}
                 {st.kind === "out" && (
                   <>
-                    <b>Out in the {rname(st.match)}</b>
-                    Lost to {teamShort(st.by)} {st.match.result ? resultText(st.match.result) : ""}
+                    Knocked out in the {rname(st.match).toLowerCase()} by {teamShort(st.by)}
+                    {st.match.result ? `, ${resultText(st.match.result)}` : ""}.
                   </>
                 )}
                 {st.kind === "playing" && (
                   <>
-                    <b>
-                      {rname(st.match)} vs {teamShort(st.against)}
-                    </b>
-                    {specs[st.match.round - 1]?.endsOn ? `Complete by ${shortDate(specs[st.match.round - 1].endsOn)}` : "Date to come"}
+                    Next: <b>{teamLong(st.against)}</b> in the {rname(st.match).toLowerCase()}
+                    {specs[st.match.round - 1]?.endsOn ? <>, to be played by <b>{longDate(specs[st.match.round - 1].endsOn)}</b></> : ""}.
                   </>
                 )}
                 {st.kind === "waiting" && (
                   <>
-                    <b>Next: {rname(st.match)}</b>
-                    vs {st.from ? st.from.replace(/^Winner /, "the winner of ") : "to be decided"}
-                    {specs[st.match.round - 1]?.endsOn ? ` · by ${shortDate(specs[st.match.round - 1].endsOn)}` : ""}
+                    Through to the {rname(st.match).toLowerCase()}. They’ll play {nextOpponent(st.match)}
+                    {specs[st.match.round - 1]?.endsOn ? `, by ${longDate(specs[st.match.round - 1].endsOn)}` : ""}.
                   </>
                 )}
+              </p>
+              <div className="acts">
+                <button type="button" className="sho-link" onClick={share}>
+                  {copied ? "Link copied" : "Share this"}
+                </button>
+                <button type="button" className="sho-link" onClick={forget}>
+                  Clear
+                </button>
               </div>
-              <button type="button" className="sho-x" onClick={forget}>
-                Clear
-              </button>
             </div>
           )}
         </div>
       )}
 
-      <div className="sho-tabs" role="tablist" aria-label="Bracket" style={{ marginTop: showFinder ? 24 : 0 }}>
-        {b.flights.map((f, i) => {
-          const live = f.rounds.some((r) => r.some((m) => m.status === "ready"));
-          return (
-            <button key={i} type="button" role="tab" className="sho-tab" aria-selected={tab === i} onClick={() => setTab(i)}>
-              {f.name}
-              {live && cur !== null && cur < b.flightRounds && <span className="dot" aria-hidden />}
-            </button>
-          );
-        })}
+      <div className="sho-tabs" role="tablist" aria-label="Bracket views" style={{ marginTop: showFinder ? 28 : 0 }}>
+        {cur !== null && b.all.some((m) => m.round === cur + 1) && !b.champion && (
+          <button type="button" role="tab" className="sho-tab" aria-selected={tab === NOW} onClick={() => setTab(NOW)}>
+            This round
+          </button>
+        )}
+        {b.flights.map((f, i) => (
+          <button key={i} type="button" role="tab" className="sho-tab" aria-selected={tab === i} onClick={() => setTab(i)}>
+            {f.name}
+          </button>
+        ))}
         {b.championship.length > 0 && (
           <button type="button" role="tab" className="sho-tab" aria-selected={tab === CHAMP} onClick={() => setTab(CHAMP)}>
             Championship
-            {cur !== null && cur >= b.flightRounds && <span className="dot" aria-hidden />}
           </button>
         )}
       </div>
+
+      {tab === NOW && cur !== null && (
+        <RoundBoard b={b} round={cur + 1} specs={specs} flightNames={shootout.flightNames} today={today} hl={hl} onPick={onPick} />
+      )}
 
       {stageRounds.length > 0 && (
         <>
