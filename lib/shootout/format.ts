@@ -72,8 +72,15 @@ export function resultText(r: Pick<Result, "kind" | "score">): string {
 }
 
 /** The short badge on a bracket line: "3&2", "CON", "CMTE", "FFT". */
+function ordinal(n: number): string {
+  const t = n % 100;
+  const suffix = t >= 11 && t <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th";
+  return `${n}${suffix}`;
+}
+
 export function resultBadge(r: Pick<Result, "kind" | "score">): string {
-  if (r.kind === "played") return r.score || "W";
+  // Extra holes read "19th" on the bracket, where room is tight.
+  if (r.kind === "played") return (r.score ?? "").replace(/^(\d+) holes?$/i, (_, n: string) => ordinal(Number(n))) || "W";
   return { conceded: "Conc.", committee: "Cmte", forfeit: "Fft" }[r.kind];
 }
 
