@@ -108,7 +108,7 @@ async function shootoutStats() {
       teams: teams.length,
       decided: p.decided,
       total: p.total,
-      round: b.champion ? "Complete" : spec ? `${spec.name}${spec.endsOn ? ` · due ${monthDay(spec.endsOn)}` : ""}` : null,
+      round: b.champion ? "complete" : spec ? `${spec.name.toLowerCase()} due ${spec.endsOn ? monthDay(spec.endsOn) : "soon"}` : null,
       ok: true,
     };
   } catch {

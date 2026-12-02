@@ -1720,3 +1720,79 @@ button.sho-match:hover .sho-match-head .st {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* ---- Printing: the sheet for the board ---------------------------------- */
+
+.sho-print {
+  display: none;
+}
+.sho-tabs-extra {
+  margin-left: auto;
+  align-self: center;
+  padding-left: 16px;
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .sho-print-btn {
+    display: none;
+  }
+}
+@media print {
+  @page {
+    size: letter landscape;
+    margin: 0.4in;
+  }
+  .sho-page > :not(.sho-print) {
+    display: none !important;
+  }
+  .sho-page {
+    background: #fff;
+  }
+  .sho-print {
+    display: block;
+  }
+  .sho-print-page {
+    break-after: page;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .sho-print-page:last-child {
+    break-after: auto;
+  }
+  .sho-print-page header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .sho-print-page h2 {
+    font-size: 20px;
+    margin: 0;
+  }
+  .sho-print-page header p {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+  .sho-print .sho-tree-scroll {
+    display: block !important;
+    overflow: visible;
+  }
+  .sho-print .sho-tree {
+    --cell: 76px;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+  .sho-print .sho-match {
+    break-inside: avoid;
+  }
+  .sho-print .sho-line {
+    min-height: 24px;
+    padding: 3px 8px;
+    font-size: 12.5px;
+  }
+  .sho-print .sho-match-head {
+    padding: 2px 8px;
+    font-size: 10.5px;
+  }
+}

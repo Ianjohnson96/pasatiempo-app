@@ -3,7 +3,7 @@ import Link from "next/link";
 import { buildBracket, currentRound, progress, teamLong, teamShort, type Bracket, type Match } from "@/lib/shootout/bracket";
 import { clubToday, daysBetween, longDate, monthDay, parseRules, resultText, shortDate } from "@/lib/shootout/format";
 import { SEASON_LABEL, type Result, type RoundSpec, type Shootout, type Team } from "@/lib/shootout/types";
-import BracketExplorer from "./BracketExplorer";
+import BracketExplorer, { PrintBracket, PrintButton } from "./BracketExplorer";
 
 // The public Shootout page (/shootout and /shootout/<slug>). Markup only:
 // app/shootout/* fetches the data and passes it in — teams already stripped
@@ -42,7 +42,7 @@ function statusLine(b: Bracket, rounds: RoundSpec[], today: string, cur: ReturnT
   const r = rounds[cur.index];
   const p = progress(b, cur.index + 1);
   const left = p.total - p.decided;
-  const played = p.total ? `${p.decided} of ${p.total} matches played.` : "";
+  const played = p.total ? `${p.decided} of ${p.total} ${p.total === 1 ? "match" : "matches"} played.` : "";
   if (cur.phase === "before")
     return { lead: `${r.name} starts ${longDate(r.startsOn)}.`, detail: r.endsOn ? `Matches are to be played by ${longDate(r.endsOn)}.` : "" };
   if (cur.phase === "after") return { lead: `${r.name}: the deadline has passed.`, detail: played };
@@ -75,7 +75,7 @@ export default function PublicShootout({ shootout: s, teams, results, today, oth
             <Link href="/shootout" className="sho-mast-brand" aria-label="Pasatiempo Men’s Club Shootout">
               <Image src="/brand/pasatiempo-logo-1929-reverse.png" alt="" width={34} height={59} priority />
               {/* The club's own brush-script wordmark (CLAUDE.md): never a substitute typeface. */}
-              <img src="/invitational/img/wordmark-pasatiempo.svg" alt="Pasatiempo" className="sho-wordmark" width={168} height={43} />
+              <Image src="/invitational/img/wordmark-pasatiempo.svg" alt="Pasatiempo" className="sho-wordmark" width={168} height={43} unoptimized priority />
             </Link>
             <nav className="sho-mast-nav" aria-label="On this page">
               <a href="#bracket">Bracket</a>
@@ -115,6 +115,7 @@ export default function PublicShootout({ shootout: s, teams, results, today, oth
               results={results}
               today={today}
               storageKey={`shootout:${s.slug}:team`}
+              tabsExtra={<PrintButton />}
             />
           ) : (
             <div className="sho-empty">The draw goes up here once entries close.</div>
@@ -209,6 +210,16 @@ export default function PublicShootout({ shootout: s, teams, results, today, oth
           </section>
         )}
       </main>
+
+      {teams.length > 0 && (
+        <PrintBracket
+          shootout={{ flightNames: s.flightNames, flightSize: s.flightSize, rounds: s.rounds }}
+          teams={teams}
+          results={results}
+          today={today}
+          title={`Men’s Club ${SEASON_LABEL[s.season]} Shootout ${s.seasonLabel}`}
+        />
+      )}
 
       <footer className="sho-foot">
         <div className="sho-foot-inner">

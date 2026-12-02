@@ -32,6 +32,8 @@ export interface BracketExplorerProps {
   storageKey?: string;
   showFinder?: boolean;
   onPick?: (m: Match) => void;
+  /** Shown at the right-hand end of the view tabs (the print button). */
+  tabsExtra?: React.ReactNode;
 }
 
 const CHAMP = -1;
@@ -218,21 +220,24 @@ function RoundBoard({
   hl: string | null;
   onPick?: (m: Match) => void;
 }) {
-  const ms = b.all.filter((m) => m.round === round && m.status !== "empty");
+  // This round's matches, plus any from earlier rounds still unplayed past
+  // their deadline — the ones people are actually still playing.
+  const ms = b.all.filter((m) => (m.round === round && m.status !== "empty") || (m.round < round && m.status === "ready"));
+  const late = ms.some((m) => m.round < round);
   const groups = new Map<string, Match[]>();
   for (const m of ms) {
-    const g = m.stage.kind === "championship" ? "Championship" : flightNames[m.stage.flight - 1];
+    const stage = m.stage.kind === "championship" ? "Championship" : flightNames[m.stage.flight - 1];
+    const g = late && m.round < round ? `${stage}, ${(specs[m.round - 1]?.name ?? `round ${m.round}`).toLowerCase()} (past the deadline)` : stage;
     groups.set(g, [...(groups.get(g) ?? []), m]);
   }
-  const spec = specs[round - 1];
   return (
     <div className="sho-board">
       {[...groups].map(([name, list]) => (
         <section key={name} className="sho-board-group">
-          {groups.size > 1 && <h3>{name}</h3>}
+          {(groups.size > 1 || late) && <h3>{name}</h3>}
           <div className="sho-board-grid">
             {list.map((m) => (
-              <MatchCard key={m.key} match={m} round={spec} today={today} hl={hl} onPick={onPick} />
+              <MatchCard key={m.key} match={m} round={specs[m.round - 1]} today={today} hl={hl} onPick={onPick} />
             ))}
           </div>
         </section>
@@ -249,7 +254,7 @@ function defaultRound(rounds: Match[][], cur: number | null): number {
   return open >= 0 ? open : rounds.length - 1;
 }
 
-export default function BracketExplorer({ shootout, teams, results, today, storageKey, showFinder = true, onPick }: BracketExplorerProps) {
+export default function BracketExplorer({ shootout, teams, results, today, storageKey, showFinder = true, onPick, tabsExtra }: BracketExplorerProps) {
   const b = useMemo(() => buildBracket(teams, results, shootout), [teams, results, shootout]);
   const cur = useMemo(() => currentRound(shootout.rounds, today)?.index ?? null, [shootout.rounds, today]);
   const [tab, setTab] = useState(() => defaultTab(b, cur));
@@ -483,6 +488,7 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
             Championship
           </button>
         )}
+        {tabsExtra && <span className="sho-tabs-extra">{tabsExtra}</span>}
       </div>
 
       {tab === NOW && cur !== null && (
@@ -515,5 +521,52 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * Every flight and the Championship as full trees, one per printed page —
+ * the sheet the shop pins on the board. Hidden on screen (shootout.css).
+ */
+export function PrintBracket({
+  shootout,
+  teams,
+  results,
+  today,
+  title,
+}: Omit<BracketExplorerProps, "storageKey" | "showFinder" | "onPick" | "tabsExtra"> & { title: string }) {
+  const b = useMemo(() => buildBracket(teams, results, shootout), [teams, results, shootout]);
+  const cur = currentRound(shootout.rounds, today)?.index ?? null;
+  const stages = [
+    ...b.flights.map((f) => ({ name: f.name, rounds: f.rounds, winner: f.winner, label: b.championship.length ? `${f.name} winner` : "Champions" })),
+    ...(b.championship.length ? [{ name: "Championship", rounds: b.championship, winner: b.champion, label: "Champions" }] : []),
+  ];
+  return (
+    <div className="sho-print" aria-hidden>
+      {stages.map((st) => (
+        <section key={st.name} className="sho-print-page">
+          <header>
+            {/* eslint-disable-next-line @next/next/no-img-element -- printed only; a plain image is fine */}
+            <img src="/brand/pasatiempo-logo-1929.png" alt="" width={34} height={59} />
+            <div>
+              <h2>{title}</h2>
+              <p>
+                {st.name}. Printed {longDate(today)}.
+              </p>
+            </div>
+          </header>
+          <Tree rounds={st.rounds} specs={shootout.rounds} winnerLabel={st.label} winner={st.winner} current={cur} today={today} hl={null} onHover={() => {}} />
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** "Print the bracket" — opens the browser's print dialog on the sheet above. */
+export function PrintButton() {
+  return (
+    <button type="button" className="sho-link sho-print-btn" onClick={() => window.print()}>
+      Print the bracket
+    </button>
   );
 }
