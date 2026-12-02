@@ -214,6 +214,8 @@ function DrawTree({
     if (!el) return;
     const ro = new ResizeObserver(() => setScrolls(el.scrollWidth > el.clientWidth + 4));
     ro.observe(el);
+    // The schedule in the header follows this scroller (RailScroller).
+    window.dispatchEvent(new Event("sho:draw-ready"));
     return () => ro.disconnect();
   }, []);
 
@@ -240,7 +242,7 @@ function DrawTree({
   return (
     <>
       {scrolls && <p className="sho-swipe">Swipe sideways for the later rounds</p>}
-      <div ref={scroller} className="sho-tree-scroll sho-draw-scroll" onMouseLeave={() => onHover(null)}>
+      <div ref={scroller} className={`sho-tree-scroll sho-draw-scroll${rail ? " has-rail" : ""}`} onMouseLeave={() => onHover(null)}>
         <div
           className="sho-tree sho-draw"
           style={{
@@ -361,13 +363,15 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
   const cur = useMemo(() => currentRound(shootout.rounds, today)?.index ?? null, [shootout.rounds, today]);
   const [tab, setTab] = useState<View>("bracket");
   const [listRound, setListRound] = useState(() => defaultListRound(b, cur));
-  // A phone opens on the match list; the whole bracket is there to swipe around.
+  // A round tapped in the header's schedule opens that round in the match list.
   useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      if (window.matchMedia("(max-width: 760px)").matches) setTab("list");
-    });
-    return () => cancelAnimationFrame(id);
-  }, []);
+    const go = (e: Event) => {
+      const i = (e as CustomEvent<number>).detail;
+      if (typeof i === "number" && i >= 0 && i < shootout.rounds.length) setListRound(i + 1);
+    };
+    window.addEventListener("sho:round", go);
+    return () => window.removeEventListener("sho:round", go);
+  }, [shootout.rounds.length]);
   const [pinned, setPinned] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [q, setQ] = useState("");

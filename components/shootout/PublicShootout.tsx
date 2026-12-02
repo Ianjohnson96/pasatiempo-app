@@ -158,22 +158,27 @@ export default function PublicShootout({ shootout: s, teams, results, today, oth
             </div>
             )}
             {/* The rounds in order, with their windows: the schedule. */}
-            <ol className="sho-rail" aria-label="Schedule">
+            <div className="sho-sched">
+            <p className="sho-sched-lbl" id="sho-sched-lbl">Schedule</p>
+            <ol className="sho-rail" aria-labelledby="sho-sched-lbl">
               {s.rounds.map((r, i) => {
                 const p = progress(b, i + 1);
                 const done = p.total > 0 && p.decided === p.total;
                 const now = !b.champion && cur?.index === i && cur.phase !== "before";
                 return (
                   <li key={i} className={done ? "done" : now ? "now" : ""} aria-current={now ? "step" : undefined}>
-                    <span className="dot" aria-hidden />
-                    <span className="nm">{r.name}</span>
-                    <span className="dt">
-                      {r.startsOn && r.endsOn ? `${monthDay(r.startsOn)} – ${monthDay(r.endsOn)}` : r.endsOn ? `By ${monthDay(r.endsOn)}` : "Dates to come"}
-                    </span>
+                    <button type="button" className="sho-rail-btn" aria-label={`${r.name}: show in the draw`}>
+                      <span className="dot" aria-hidden />
+                      <span className="nm">{r.name}</span>
+                      <span className="dt">
+                        {r.startsOn && r.endsOn ? `${monthDay(r.startsOn)} – ${monthDay(r.endsOn)}` : r.endsOn ? `By ${monthDay(r.endsOn)}` : "Dates to come"}
+                      </span>
+                    </button>
                   </li>
                 );
               })}
             </ol>
+            </div>
             <RailScroller />
           </div>
         </div>

@@ -196,6 +196,22 @@
   font-size: 15px;
   color: var(--chalk-dim);
 }
+/* The page is its own whole: no browser margin framing it. */
+body:has(> .sho) {
+  margin: 0;
+}
+.sho-sched {
+  min-width: 0;
+}
+.sho-sched-lbl {
+  margin: 0 0 12px;
+  font-family: var(--board);
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
 .sho-rail {
   list-style: none;
   margin: 0;
@@ -220,6 +236,29 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+.sho-rail-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .sho-rail-btn:hover .nm {
+    text-decoration: underline;
+    text-decoration-color: var(--gold);
+    text-underline-offset: 4px;
+  }
+}
+.sho-rail-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+  border-radius: 4px;
 }
 .sho-rail .dot {
   width: 14px;
@@ -1445,15 +1484,16 @@ button.sho-match:hover .sho-match-head .st {
 
 @media (max-width: 900px) {
   /* The rail scrolls sideways on a phone rather than squeezing five
-     rounds into 350px; RailScroller brings the round in play into view. */
+     rounds into 350px; RailScroller keeps it in step with the bracket. */
   .sho-rail {
     grid-auto-columns: 112px;
     overflow-x: auto;
     scrollbar-width: none;
-    scroll-snap-type: x proximity;
     margin: 0 -18px;
     padding: 0 18px 4px;
-    mask-image: linear-gradient(90deg, #000 85%, transparent);
+    /* Fades at both edges: a round sliding past, as the schedule follows the
+       bracket, fades out rather than being cut off at the screen edge. */
+    mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 48px), transparent 100%);
   }
   .sho-rail::-webkit-scrollbar {
     display: none;
@@ -1462,9 +1502,6 @@ button.sho-match:hover .sho-match-head .st {
     left: 25px;
     right: auto;
     width: calc(112px * 4);
-  }
-  .sho-rail li {
-    scroll-snap-align: start;
   }
   .sho-rail .dt {
     font-size: 12px;
@@ -2484,6 +2521,12 @@ button.sho-match:hover .sho-match-head .st {
 .sho-board-sec .sho-tabs-extra .sho-print-btn:hover {
   color: var(--gold) !important;
 }
+/* Printing is a desk job; on a phone the tabs get the room. */
+@media (max-width: 900px) {
+  .sho-board-sec .sho-tabs-extra .sho-print-btn {
+    display: none;
+  }
+}
 @media (max-width: 760px) {
   .sho-board-sec .sho-tab {
     font-size: 16px;
@@ -2588,9 +2631,33 @@ button.sho-match:hover .sho-match-head .st {
 .sho-board-sec .sho-draw-flight span {
   color: var(--gold);
 }
+/* Swiping the draw lands on a round: each round column snaps to the left,
+   just past the flight rail. RailScroller keeps the schedule in step. */
+.sho-draw-scroll {
+  scroll-snap-type: x mandatory;
+}
+.sho-draw-scroll.has-rail {
+  scroll-padding-left: 50px;
+}
+.sho-draw > .sho-col:not(.sho-draw-rail) {
+  scroll-snap-align: start;
+}
 /* The rail sits beside the scroller's left edge on a phone, so it stays put. */
 @media (max-width: 760px) {
   .sho-draw {
     --gap: 20px;
+  }
+  .sho-draw-scroll.has-rail {
+    scroll-padding-left: 46px;
+  }
+  /* The schedule can bring any round, even the last, to the left margin, and
+     lands on a round like the draw does, so the two line up at rest. */
+  .sho-rail {
+    padding-right: calc(100vw - 130px);
+    scroll-snap-type: x mandatory;
+    scroll-padding-left: 18px;
+  }
+  .sho-rail li {
+    scroll-snap-align: start;
   }
 }
