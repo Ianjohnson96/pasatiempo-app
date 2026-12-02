@@ -37,6 +37,38 @@ export interface BracketExplorerProps {
 }
 
 const CHAMP = -1;
+
+/**
+ * An all-day calendar event on the match deadline, so the date is in the
+ * member's phone. A plain .ics file opens in Apple, Google and Outlook
+ * calendars alike.
+ */
+function downloadDeadline(date: string, title: string, url: string) {
+  const d = date.replace(/-/g, "");
+  const next = new Date(`${date}T12:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  const end = next.toISOString().slice(0, 10).replace(/-/g, "");
+  const esc = (t: string) => t.replace(/[\\,;]/g, (c) => `\\${c}`);
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Pasatiempo Men's Club//Shootout//EN",
+    "BEGIN:VEVENT",
+    `UID:shootout-${d}-${Math.random().toString(36).slice(2)}@pasatiempo`,
+    `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
+    `DTSTART;VALUE=DATE:${d}`,
+    `DTEND;VALUE=DATE:${end}`,
+    `SUMMARY:${esc(`${title} (last day to play)`)}`,
+    `DESCRIPTION:${esc(`Let the Pro Shop know when your match is scheduled. ${url}`)}`,
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+  a.download = "shootout-deadline.ics";
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
 /** The "This round" view: every match of the round being played, all flights together. */
 const NOW = -2;
 
@@ -377,6 +409,9 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
     }
   }
 
+  const hasNow = cur !== null && !b.champion && b.all.some((m) => m.round === cur + 1);
+  const tabOrder = [...(hasNow ? [NOW] : []), ...b.flights.map((_, i) => i), ...(b.championship.length ? [CHAMP] : [])];
+
   const pinnedTeam = pinned ? teams.find((t) => t.id === pinned) : undefined;
   const st = pinned ? standing(b, pinned) : null;
   const specs = shootout.rounds;
@@ -478,6 +513,23 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
                 )}
               </p>
               <div className="acts">
+                {(st.kind === "playing" || st.kind === "waiting") && specs[st.match.round - 1]?.endsOn && (
+                  <button
+                    type="button"
+                    className="sho-link"
+                    onClick={() =>
+                      downloadDeadline(
+                        specs[st.match.round - 1].endsOn!,
+                        st.kind === "playing"
+                          ? `Shootout ${rname(st.match).toLowerCase()}: ${teamShort(pinnedTeam)} v ${teamShort(st.against)}`
+                          : `Shootout ${rname(st.match).toLowerCase()}: ${teamShort(pinnedTeam)}`,
+                        window.location.href,
+                      )
+                    }
+                  >
+                    Add to calendar
+                  </button>
+                )}
                 <button type="button" className="sho-link" onClick={share}>
                   {copied ? "Link copied" : "Share this"}
                 </button>
@@ -490,22 +542,35 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
         </div>
       )}
 
-      <div className="sho-tabs" role="tablist" aria-label="Bracket views" style={{ marginTop: showFinder ? 28 : 0 }}>
-        {cur !== null && b.all.some((m) => m.round === cur + 1) && !b.champion && (
-          <button type="button" role="tab" className="sho-tab" aria-selected={tab === NOW} onClick={() => setTab(NOW)}>
-            This round
-          </button>
-        )}
-        {b.flights.map((f, i) => (
-          <button key={i} type="button" role="tab" className="sho-tab" aria-selected={tab === i} onClick={() => setTab(i)}>
-            {f.name}
+      <div
+        className="sho-tabs"
+        role="tablist"
+        aria-label="Bracket views"
+        style={{ marginTop: showFinder ? 28 : 0 }}
+        onKeyDown={(e) => {
+          const i = tabOrder.indexOf(tab);
+          const go = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabOrder.length - 1 : null;
+          if (go === null) return;
+          e.preventDefault();
+          const next = tabOrder[(go + tabOrder.length) % tabOrder.length];
+          setTab(next);
+          (e.currentTarget.querySelector(`[data-tab="${next}"]`) as HTMLButtonElement | null)?.focus();
+        }}
+      >
+        {tabOrder.map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            data-tab={t}
+            className="sho-tab"
+            aria-selected={tab === t}
+            tabIndex={tab === t ? 0 : -1}
+            onClick={() => setTab(t)}
+          >
+            {t === NOW ? "This round" : t === CHAMP ? "Championship" : b.flights[t].name}
           </button>
         ))}
-        {b.championship.length > 0 && (
-          <button type="button" role="tab" className="sho-tab" aria-selected={tab === CHAMP} onClick={() => setTab(CHAMP)}>
-            Championship
-          </button>
-        )}
         {tabsExtra && <span className="sho-tabs-extra">{tabsExtra}</span>}
       </div>
 
