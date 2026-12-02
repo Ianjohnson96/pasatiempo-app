@@ -31,6 +31,18 @@ export const APPS = {
       viewer: "Look only",
     },
   },
+  // The Men's Club Summer and Winter Shootouts: the bracket, results and the
+  // public page. Staff record results from the scorecards; admins also set up
+  // each Shootout (teams, round dates, rules, publishing).
+  shootout: {
+    label: "Shootouts",
+    home: "/admin/shootout",
+    roles: ["admin", "staff"],
+    roleHelp: {
+      admin: "Set up each Shootout — teams, dates, rules, publishing — and record results",
+      staff: "Record match results",
+    },
+  },
   // Ian's own teaching book. One role, granted to nobody by default - a super
   // admin holds it automatically, so it stays invisible to other staff.
   lessons: {
@@ -63,6 +75,7 @@ export const SITES = {
   mhi: { label: "Marion Hollins Invitational", prefix: "/mhi" },
   sombrero: { label: "El Sombrero", prefix: "/sombrero" },
   invitational: { label: "Men's Club Invitational", prefix: "/invitational" },
+  shootout: { label: "Men's Club Shootouts", prefix: "/shootout" },
 } as const;
 
 export type SiteKey = keyof typeof SITES;

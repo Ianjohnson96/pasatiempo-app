@@ -7,6 +7,9 @@ import HubView from "@/components/hub/HubView";
 import { listClientSummaries, listPackages } from "@/lib/lessons/data";
 import { reportStatus } from "@/lib/merch/reminders";
 import { pacificToday } from "@/lib/merch/schedule";
+import { buildBracket, currentRound, progress } from "@/lib/shootout/bracket";
+import { clubToday, monthDay } from "@/lib/shootout/format";
+import { getCurrentPublished, getResults, getTeams, listShootouts } from "@/lib/shootout/data";
 
 // Staff dashboard — one home for every Pasatiempo app. The proxy makes sure
 // someone is signed in; each tile below appears only for people with access to
@@ -89,6 +92,30 @@ async function lessonStats() {
   }
 }
 
+// The current Shootout (the one at /shootout, else the newest): how far along
+// it is and what's due.
+async function shootoutStats() {
+  try {
+    const s = (await getCurrentPublished()) ?? (await listShootouts())[0];
+    if (!s) return { name: null, teams: 0, decided: 0, total: 0, round: null, ok: true };
+    const [teams, results] = await Promise.all([getTeams(s.id), getResults(s.id)]);
+    const b = buildBracket(teams, results, s);
+    const p = progress(b);
+    const cur = currentRound(s.rounds, clubToday());
+    const spec = cur ? s.rounds[cur.index] : undefined;
+    return {
+      name: `${s.season === "summer" ? "Summer" : "Winter"} ${s.seasonLabel}`,
+      teams: teams.length,
+      decided: p.decided,
+      total: p.total,
+      round: b.champion ? "Complete" : spec ? `${spec.name}${spec.endsOn ? ` · due ${monthDay(spec.endsOn)}` : ""}` : null,
+      ok: true,
+    };
+  } catch {
+    return { name: null, teams: 0, decided: 0, total: 0, round: null, ok: false };
+  }
+}
+
 async function siteSwitches(): Promise<Record<string, boolean>> {
   const { data } = await createHubClient().from("sites").select("key, enabled");
   return Object.fromEntries((data ?? []).map((s) => [s.key, s.enabled]));
@@ -114,7 +141,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   const isSuper = !!person?.isSuper;
   const managesPeople = !!person && (isSuper || (Object.keys(APPS) as AppKey[]).some((a) => isAppAdmin(person, a)));
 
-  const [ev, mhi, cad, sites, reports, lsn] = await Promise.all([
+  const [ev, mhi, cad, sites, reports, lsn, sho] = await Promise.all([
     see("events") ? eventsStats() : null,
     isSuper ? mhiStats() : null,
     see("caddie") ? caddieStats() : null,
@@ -122,6 +149,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
     see("merch") ? merchReports() : Promise.resolve([]),
     // Nobody is granted `lessons`, so only a super admin gets this far.
     see("lessons") ? lessonStats() : null,
+    see("shootout") ? shootoutStats() : null,
   ]);
   const keys = Object.keys(APPS) as AppKey[];
   return (
@@ -138,6 +166,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
       sites={sites}
       reports={reports}
       lsn={lsn}
+      sho={sho}
     />
   );
 }

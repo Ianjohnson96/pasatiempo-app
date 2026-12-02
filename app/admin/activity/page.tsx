@@ -14,6 +14,7 @@ const FILTERS: Record<string, string> = {
   events: APPS.events.label,
   caddie: APPS.caddie.label,
   merch: APPS.merch.label,
+  shootout: APPS.shootout.label,
   sites: "Public sites",
 };
 

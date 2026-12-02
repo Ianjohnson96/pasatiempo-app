@@ -48,6 +48,8 @@ describe("public-site switches", () => {
     expect(siteForPath("/sombrero")).toBe("sombrero");
     expect(siteForPath("/invitational")).toBe("invitational");
     expect(siteForPath("/invitational/anything")).toBe("invitational");
+    expect(siteForPath("/shootout")).toBe("shootout");
+    expect(siteForPath("/shootout/winter-2026-27")).toBe("shootout");
     expect(siteForPath("/eventsx")).toBeNull();
     expect(siteForPath("/merch")).toBeNull();
     expect(siteForPath("/caddie")).toBeNull();
