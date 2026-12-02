@@ -36,7 +36,6 @@ export interface BracketExplorerProps {
   tabsExtra?: React.ReactNode;
 }
 
-const CHAMP = -1;
 
 /**
  * An all-day calendar event on the match deadline, so the date is in the
@@ -69,8 +68,6 @@ function downloadDeadline(date: string, title: string, url: string) {
   a.click();
   window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-/** The "This round" view: every match of the round being played, all flights together. */
-const NOW = -2;
 
 function Trophy({ size = 22 }: { size?: number }) {
   return (
@@ -177,61 +174,193 @@ function Tree({
   );
 }
 
-/** Phones: one round at a time. */
-function RoundList({
-  rounds,
+type View = "bracket" | "list";
+
+/** One column of a flight, drawn left-to-right, or mirrored for the right-hand flight. */
+function FlightColumn({
+  round,
+  r,
+  order,
+  mirror,
   specs,
   current,
   today,
   hl,
+  onHover,
   onPick,
-  pick,
-  setPick,
 }: {
-  rounds: Match[][];
+  round: Match[];
+  r: number;
+  order: number;
+  mirror: boolean;
   specs: RoundSpec[];
   current: number | null;
   today: string;
   hl: string | null;
+  onHover: (id: string | null) => void;
   onPick?: (m: Match) => void;
-  pick: number;
-  setPick: (i: number) => void;
 }) {
-  const i = Math.min(pick, rounds.length - 1);
-  const round = rounds[i];
+  const wins = (m: Match | undefined) => !!hl && m?.winner?.id === hl;
+  const inIt = (m: Match) => !!hl && (m.top.team?.id === hl || m.bottom.team?.id === hl);
   const spec = specs[round[0].round - 1];
-  const decided = round.filter((m) => m.status === "decided").length;
-  const real = round.filter((m) => m.status !== "bye" && m.status !== "empty").length;
+  const done = round.every((m) => m.status !== "ready" && m.status !== "waiting");
+  const isCur = current === round[0].round - 1;
+  const cell = (m: Match) => (
+    <div key={m.key} className={`sho-cell has-out${r > 0 ? " has-in" : ""}${wins(m) ? " lit" : ""}${r > 0 && inIt(m) ? " lit-in" : ""}`}>
+      <MatchCard match={m} round={spec} today={today} hl={hl} onHover={onHover} onPick={onPick} />
+    </div>
+  );
+  const pairs: Match[][] = [];
+  if (round.length > 1) for (let i = 0; i < round.length; i += 2) pairs.push([round[i], round[i + 1]]);
   return (
-    <div className="sho-list">
-      <div className="sho-rounds" role="group" aria-label="Round">
-        {rounds.map((r, k) => (
-          <button key={k} type="button" className="sho-chip" aria-pressed={k === i} onClick={() => setPick(k)}>
-            {specs[r[0].round - 1]?.name ?? `Round ${r[0].round}`}
-            {current === r[0].round - 1 ? " •" : ""}
-          </button>
-        ))}
+    <div className={`sho-col${mirror ? " is-mirror" : ""}`} style={{ "--c": order } as React.CSSProperties}>
+      <div className={`sho-col-head${isCur ? " is-current" : done ? " is-done" : ""}`}>
+        <div className="r">{spec?.name ?? `Round ${round[0].round}`}</div>
+        <div className="d">{spec ? windowLabel(spec.startsOn, spec.endsOn) : ""}</div>
       </div>
-      <div className="sho-list-head">
-        <b>{spec?.name ?? `Round ${round[0].round}`}</b>
-        <span>
-          {spec ? windowLabel(spec.startsOn, spec.endsOn) : ""}
-          {real ? ` · ${decided}/${real} played` : ""}
-        </span>
-      </div>
-      <div className="sho-list-grid">
-        {round.map((m) => (
-          <MatchCard key={m.key} match={m} round={spec} today={today} hl={hl} onPick={onPick} />
-        ))}
+      <div className="sho-col-body">
+        {round.length === 1
+          ? cell(round[0])
+          : pairs.map(([a, b]) => (
+              <div key={a.key} className={`sho-pair${wins(a) ? " lit-top" : wins(b) ? " lit-bottom" : ""}`}>
+                {cell(a)}
+                {cell(b)}
+              </div>
+            ))}
       </div>
     </div>
   );
 }
 
-function defaultTab(b: Bracket, cur: number | null): number {
-  if (cur !== null && !b.champion && b.all.some((m) => m.round === cur + 1)) return NOW;
-  if (b.championship.length && cur !== null && cur >= b.flightRounds) return CHAMP;
-  return 0;
+/**
+ * The whole draw at once, the way a tournament bracket is printed: Flight 1
+ * from the left, Flight 2 mirrored from the right, the Championship where
+ * they meet, the champions above it. Scales itself to the width it's given;
+ * where even that would be too small to read (a phone), it keeps a readable
+ * size and scrolls sideways instead.
+ */
+function FullBracket({
+  b,
+  specs,
+  flightNames,
+  current,
+  today,
+  hl,
+  onHover,
+  onPick,
+}: {
+  b: Bracket;
+  specs: RoundSpec[];
+  flightNames: string[];
+  current: number | null;
+  today: string;
+  hl: string | null;
+  onHover: (id: string | null) => void;
+  onPick?: (m: Match) => void;
+}) {
+  const outer = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<{ scale: number; height: number; scroll: boolean; fitted: number } | null>(null);
+  // Fitting the whole draw on a laptop makes the names small; this shows it at full size instead.
+  const [large, setLarge] = useState(false);
+  useEffect(() => {
+    const o = outer.current;
+    const i = inner.current;
+    if (!o || !i) return;
+    const measure = () => {
+      const natural = i.scrollWidth;
+      const s = Math.min(1, o.clientWidth / natural);
+      // Below this the names are too small to read: keep them readable and scroll.
+      const small = s < 0.64 && window.innerWidth < 900;
+      const scroll = small || (large && s < 1);
+      const scale = large ? 1 : small ? 0.82 : s;
+      setFit({ scale, height: i.offsetHeight * scale, scroll, fitted: s });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(o);
+    return () => ro.disconnect();
+  }, [b, large]);
+
+  const [left, right] = [b.flights[0], b.flights[1]];
+  const final = b.championship[b.championship.length - 1]?.[0];
+  const n = left.rounds.length;
+  const champSpec = final ? specs[final.round - 1] : undefined;
+  const lit = (f: typeof left) => !!hl && f.winner?.id === hl;
+
+  return (
+    <>
+    {fit && (fit.fitted < 0.95 || large) && (
+      <p className="sho-swipe">
+        {fit.scroll && !large ? (
+          "Swipe sideways to see the whole draw."
+        ) : (
+          <>
+            {large ? "Scroll sideways to see the whole draw. " : ""}
+            <button type="button" className="sho-link" onClick={() => setLarge((x) => !x)}>
+              {large ? "Fit the whole draw on screen" : "Show the bracket larger"}
+            </button>
+          </>
+        )}
+      </p>
+    )}
+    <div
+      ref={outer}
+      className={`sho-full-fit${fit?.scroll ? " is-scroll" : ""}`}
+      style={{ height: fit ? fit.height + (fit.scroll ? 12 : 0) : undefined }}
+      onMouseLeave={() => onHover(null)}
+    >
+      <div
+        ref={inner}
+        className="sho-full"
+        style={{ transform: fit ? `scale(${fit.scale})` : undefined, visibility: fit ? "visible" : "hidden" }}
+      >
+        <div className="sho-full-side">
+          <p className="sho-full-flight">{flightNames[0]}</p>
+          <div className="sho-tree sho-full-tree">
+            {left.rounds.map((round, r) => (
+              <FlightColumn key={r} round={round} r={r} order={r} mirror={false} specs={specs} current={current} today={today} hl={hl} onHover={onHover} onPick={onPick} />
+            ))}
+          </div>
+        </div>
+
+        <div className="sho-col sho-full-center" style={{ "--c": n } as React.CSSProperties}>
+          <div className={`sho-col-head${current === (final ? final.round - 1 : -1) ? " is-current" : ""}`}>
+            <div className="r">Championship</div>
+            <div className="d">{champSpec ? windowLabel(champSpec.startsOn, champSpec.endsOn) : ""}</div>
+          </div>
+          <div className="sho-col-body">
+            {final && (
+              <div className={`sho-cell has-in has-in-r${lit(left) ? " lit-in" : ""}${lit(right) ? " lit-in-r" : ""}`}>
+                <div className="sho-full-final">
+                  <div className={`sho-winner${b.champion ? "" : " is-pending"}`}>
+                    <Trophy />
+                    <div className="lbl">Champions</div>
+                    <div className="who">{b.champion ? teamShort(b.champion) : "To be decided"}</div>
+                    {b.champion && <div className="full">{teamLong(b.champion)}</div>}
+                  </div>
+                  <MatchCard match={final} round={champSpec} today={today} hl={hl} onHover={onHover} onPick={onPick} />
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="sho-full-side">
+          <p className="sho-full-flight is-right">{flightNames[1]}</p>
+          <div className="sho-tree sho-full-tree is-mirror">
+            {[...right.rounds].reverse().map((round, k) => {
+              const r = right.rounds.length - 1 - k;
+              return (
+                <FlightColumn key={r} round={round} r={r} order={r} mirror specs={specs} current={current} today={today} hl={hl} onHover={onHover} onPick={onPick} />
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+    </>
+  );
 }
 
 /** Every match of one round, flight by flight — what's being played right now. */
@@ -278,20 +407,25 @@ function RoundBoard({
   );
 }
 
-/** On phones, the round to open on: the one in play inside this stage, else the earliest unfinished. */
-function defaultRound(rounds: Match[][], cur: number | null): number {
-  const k = rounds.findIndex((r) => r[0].round - 1 === cur);
-  if (k >= 0) return k;
-  const open = rounds.findIndex((r) => r.some((m) => m.status === "ready"));
-  return open >= 0 ? open : rounds.length - 1;
+/** The round the match list opens on: the one in play, else the earliest still being played. */
+function defaultListRound(b: Bracket, cur: number | null): number {
+  if (cur !== null && b.all.some((m) => m.round === cur + 1)) return cur + 1;
+  const open = b.all.find((m) => m.status === "ready");
+  return open ? open.round : b.totalRounds;
 }
 
 export default function BracketExplorer({ shootout, teams, results, today, storageKey, showFinder = true, onPick, tabsExtra }: BracketExplorerProps) {
   const b = useMemo(() => buildBracket(teams, results, shootout), [teams, results, shootout]);
   const cur = useMemo(() => currentRound(shootout.rounds, today)?.index ?? null, [shootout.rounds, today]);
-  const [tab, setTab] = useState(() => defaultTab(b, cur));
-  const stageRounds = tab === CHAMP ? b.championship : (b.flights[tab]?.rounds ?? []);
-  const [roundPick, setRoundPick] = useState<Record<number, number>>({});
+  const [tab, setTab] = useState<View>("bracket");
+  const [listRound, setListRound] = useState(() => defaultListRound(b, cur));
+  // A phone opens on the match list; the whole bracket is there to swipe around.
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      if (window.matchMedia("(max-width: 760px)").matches) setTab("list");
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
   const [pinned, setPinned] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [q, setQ] = useState("");
@@ -357,13 +491,8 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
     setOpen(false);
     const st = standing(b, id);
     const m = st.kind === "none" ? null : st.match;
-    const nextTab = m && cur !== null && m.round === cur + 1 && tab === NOW ? NOW : m && m.stage.kind === "championship" ? CHAMP : t.flight - 1;
-    setTab(nextTab);
-    if (m && nextTab !== NOW) {
-      const rounds = nextTab === CHAMP ? b.championship : b.flights[nextTab].rounds;
-      const k = rounds.findIndex((r) => r.some((x) => x.key === m.key));
-      if (k >= 0) setRoundPick((p) => ({ ...p, [nextTab]: k }));
-    }
+    // In the match list, open the round of the team's match.
+    if (m) setListRound(m.round);
     if (showFinder) {
       const url = new URL(window.location.href);
       url.searchParams.set("team", id);
@@ -409,8 +538,7 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
     }
   }
 
-  const hasNow = cur !== null && !b.champion && b.all.some((m) => m.round === cur + 1);
-  const tabOrder = [...(hasNow ? [NOW] : []), ...b.flights.map((_, i) => i), ...(b.championship.length ? [CHAMP] : [])];
+  const tabOrder: View[] = ["bracket", "list"];
 
   const pinnedTeam = pinned ? teams.find((t) => t.id === pinned) : undefined;
   const st = pinned ? standing(b, pinned) : null;
@@ -568,42 +696,60 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
             tabIndex={tab === t ? 0 : -1}
             onClick={() => setTab(t)}
           >
-            {t === NOW ? "This round" : t === CHAMP ? "Championship" : b.flights[t].name}
+            {t === "bracket" ? "Bracket" : "Match list"}
           </button>
         ))}
         {tabsExtra && <span className="sho-tabs-extra">{tabsExtra}</span>}
       </div>
 
       <div ref={viewRef} key={tab} className={`sho-view${seen ? " is-in" : ""}`}>
-      {tab === NOW && cur !== null && (
-        <RoundBoard b={b} round={cur + 1} specs={specs} flightNames={shootout.flightNames} today={today} hl={hl} onPick={onPick} />
-      )}
+        {tab === "bracket" &&
+          (b.flights.length === 2 ? (
+            <FullBracket
+              b={b}
+              specs={specs}
+              flightNames={shootout.flightNames}
+              current={b.champion ? null : cur}
+              today={today}
+              hl={hl}
+              onHover={setHover}
+              onPick={onPick}
+            />
+          ) : (
+            // One flight, or four: each flight's tree, then the Championship's.
+            <div className="sho-stack">
+              {[...b.flights.map((f) => ({ key: `f${f.flight}`, name: f.name, rounds: f.rounds, winner: f.winner })), ...(b.championship.length ? [{ key: "c", name: "Championship", rounds: b.championship, winner: b.champion }] : [])].map((st) => (
+                <section key={st.key}>
+                  {b.flights.length > 1 && <p className="sho-full-flight">{st.name}</p>}
+                  <Tree
+                    rounds={st.rounds}
+                    specs={specs}
+                    winnerLabel={st.key === "c" || b.championship.length === 0 ? "Champions" : `${st.name} winner`}
+                    winner={st.winner}
+                    current={b.champion ? null : cur}
+                    today={today}
+                    hl={hl}
+                    onHover={setHover}
+                    onPick={onPick}
+                  />
+                </section>
+              ))}
+            </div>
+          ))}
 
-      {stageRounds.length > 0 && (
-        <>
-          <Tree
-            rounds={stageRounds}
-            specs={specs}
-            winnerLabel={tab === CHAMP || b.championship.length === 0 ? "Champions" : `${b.flights[tab].name} winner`}
-            winner={tab === CHAMP ? b.champion : b.flights[tab].winner}
-            current={cur}
-            today={today}
-            hl={hl}
-            onHover={setHover}
-            onPick={onPick}
-          />
-          <RoundList
-            rounds={stageRounds}
-            specs={specs}
-            current={cur}
-            today={today}
-            hl={pinned}
-            onPick={onPick}
-            pick={roundPick[tab] ?? defaultRound(stageRounds, cur)}
-            setPick={(k) => setRoundPick((p) => ({ ...p, [tab]: k }))}
-          />
-        </>
-      )}
+        {tab === "list" && (
+          <>
+            <div className="sho-rounds" role="group" aria-label="Round">
+              {specs.map((r, i) => (
+                <button key={i} type="button" className="sho-chip" aria-pressed={listRound === i + 1} onClick={() => setListRound(i + 1)}>
+                  {r.name}
+                  {cur === i && !b.champion ? <span className="dot" aria-label="(in play)" /> : null}
+                </button>
+              ))}
+            </div>
+            <RoundBoard b={b} round={listRound} specs={specs} flightNames={shootout.flightNames} today={today} hl={hl} onPick={onPick} />
+          </>
+        )}
       </div>
     </div>
   );

@@ -293,6 +293,7 @@
 /* ---- The board: the bracket on fairway green ------------------------------- */
 
 .sho-board-sec {
+  padding-bottom: 48px !important;
   background:
     radial-gradient(1200px 500px at 15% 0%, rgba(79, 122, 90, 0.18), transparent 60%),
     linear-gradient(180deg, var(--fairway) 0%, var(--night) 100%);
@@ -835,14 +836,7 @@ button.sho-match:hover .sho-match-head .st {
   font-size: 15px;
 }
 
-@media (max-width: 860px) {
-  .sho-tree-scroll {
-    display: none;
-  }
-  .sho-list {
-    display: block;
-  }
-}
+/* Trees scroll sideways on narrow screens (the match list is the phone's default view). */
 
 
 /* ---- The board, dark: overrides for the public bracket ---------------------
@@ -1449,8 +1443,30 @@ button.sho-match:hover .sho-match-head .st {
 /* ---- Phones ------------------------------------------------------------------ */
 
 @media (max-width: 900px) {
+  /* The rail scrolls sideways on a phone rather than squeezing five
+     rounds into 350px; RailScroller brings the round in play into view. */
+  .sho-rail {
+    grid-auto-columns: 112px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    margin: 0 -18px;
+    padding: 0 18px 4px;
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+  }
+  .sho-rail::-webkit-scrollbar {
+    display: none;
+  }
+  .sho-rail::before {
+    left: 25px;
+    right: auto;
+    width: calc(112px * 4);
+  }
+  .sho-rail li {
+    scroll-snap-align: start;
+  }
   .sho-rail .dt {
-    font-size: 11px;
+    font-size: 12px;
   }
   .sho-hero-inner {
     min-height: 0;
@@ -1575,7 +1591,9 @@ button.sho-match:hover .sho-match-head .st {
   opacity: 0.7;
 }
 .sho-admin-head {
-  background: linear-gradient(180deg, var(--night), #24321a);
+  background:
+    linear-gradient(180deg, rgba(12, 31, 21, 0.82), rgba(18, 48, 31, 0.96)),
+    url("/invitational/img/today-aerial-dawn.jpg") center 58% / cover;
   color: var(--cream);
   padding: 22px 0 0;
 }
@@ -2369,5 +2387,233 @@ button.sho-match:hover .sho-match-head .st {
   .sho-print .sho-match-head {
     padding: 2px 8px;
     font-size: 10.5px;
+  }
+}
+
+/* The champions, at the top of the page once the final is recorded. */
+.sho-champion {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  color: var(--chalk);
+  animation: sho-rise 1s var(--ease) 0.6s both;
+}
+.sho-champion svg {
+  color: var(--gold);
+  flex: none;
+  margin-top: 4px;
+}
+.sho-champion p {
+  margin: 0;
+}
+.sho-champion .lbl {
+  font-size: 15px;
+  color: var(--gold);
+}
+.sho-champion .who {
+  font-family: var(--display);
+  font-size: clamp(28px, 3.2vw, 40px);
+  line-height: 1.1;
+  margin-top: 4px;
+}
+.sho-champion .how {
+  margin-top: 8px;
+  font-size: 15px;
+  color: var(--chalk-dim);
+}
+
+
+/* ---- The whole draw: Flight 1 from the left, Flight 2 mirrored from the right --- */
+
+.sho-full-fit {
+  position: relative;
+  overflow: hidden;
+}
+/* On the public page the bracket is allowed wider than the text column. */
+.sho-board-sec .sho-full-fit {
+  width: min(calc(100vw - 48px), 1720px);
+  margin-left: calc(50% - min(50vw - 24px, 860px));
+}
+.sho-full-fit.is-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+.sho-full {
+  --gap: 28px;
+  display: flex;
+  align-items: stretch;
+  gap: var(--gap);
+  width: max-content;
+  transform-origin: top left;
+}
+.sho-full .sho-tree {
+  --gap: 28px;
+  --cell: 86px;
+}
+.sho-full-tree {
+  grid-auto-flow: column;
+  grid-auto-columns: 184px;
+}
+.sho-full-side {
+  display: flex;
+  flex-direction: column;
+}
+.sho-full-flight {
+  height: 28px;
+  margin: 0 0 8px;
+  font-family: var(--display);
+  font-size: 24px;
+  line-height: 28px;
+  color: var(--fairway);
+}
+.sho-board-sec .sho-full-flight {
+  color: var(--chalk);
+}
+.sho-full-flight.is-right {
+  text-align: right;
+}
+.sho-full-center {
+  width: 196px;
+  padding-top: 36px;
+}
+.sho-full-final {
+  position: relative;
+}
+.sho-full-final .sho-winner {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 44px);
+}
+.sho-full .sho-line {
+  min-height: 26px;
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+.sho-board-sec .sho-full .sho-match {
+  margin: 15px 0;
+}
+
+/* Mirrored: lines leave to the left, enter from the right, bracket on the left. */
+.sho-full .is-mirror .sho-pair::after {
+  right: auto;
+  left: calc(var(--gap) / -2);
+}
+.sho-full .is-mirror .sho-cell.has-out::after {
+  right: auto;
+  left: calc(var(--gap) / -2);
+}
+.sho-full .is-mirror .sho-cell.has-in::before {
+  left: auto;
+  right: calc(var(--gap) / -2);
+}
+.sho-full .sho-cell.has-in-r::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: calc(var(--gap) / -2);
+  width: calc(var(--gap) / 2);
+  border-top: 2px solid var(--line-strong);
+}
+.sho-board-sec .sho-full .sho-cell.has-in-r::after {
+  border-color: var(--moss-dim);
+}
+.sho-full .sho-cell.lit-in-r::after {
+  border-color: var(--gold) !important;
+}
+.sho-board-sec .sho-full .is-mirror .sho-match {
+  border-right: 0;
+  border-left: 1.5px solid rgba(242, 238, 226, 0.5);
+  border-radius: 3px 0 0 3px;
+}
+.sho-board-sec .sho-full .is-mirror .sho-match.is-waiting,
+.sho-board-sec .sho-full .is-mirror .sho-match.is-bye,
+.sho-board-sec .sho-full .is-mirror .sho-match.is-empty {
+  border-left-color: rgba(242, 238, 226, 0.24);
+}
+.sho-board-sec .sho-full .is-mirror .sho-match.is-hl {
+  border-left-color: var(--gold);
+}
+.sho-board-sec .sho-full .is-mirror .sho-line {
+  padding-left: 10px;
+  padding-right: 2px;
+}
+.sho-board-sec .sho-full-center .sho-match {
+  border-left: 1.5px solid rgba(242, 238, 226, 0.5);
+  border-radius: 3px;
+}
+.sho-board-sec .sho-full-center .sho-line {
+  padding-left: 10px;
+}
+/* The draw-in runs from both edges toward the Championship. */
+.sho-view.is-in .sho-full .is-mirror .sho-cell.has-out::after,
+.sho-view.is-in .sho-full .is-mirror .sho-cell.has-in::before,
+.sho-view.is-in .sho-full .sho-cell.has-in-r::after {
+  transform-origin: right center;
+  animation: sho-draw-x 0.5s var(--ease) both;
+  animation-delay: calc(var(--c, 0) * 110ms + 380ms);
+}
+.sho-view.is-in .sho-full .is-mirror .sho-col {
+  animation-name: sho-col-in-r;
+}
+@keyframes sho-col-in-r {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Match list: one round at a time, chosen from the round buttons. */
+.sho-view > .sho-rounds {
+  margin: 0 0 18px;
+  padding: 0;
+  flex-wrap: wrap;
+}
+.sho-chip .dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: var(--gold);
+  vertical-align: 2px;
+}
+.sho-stack {
+  display: grid;
+  gap: 28px;
+}
+.sho-stack .sho-full-flight {
+  margin-bottom: 4px;
+}
+@media (max-width: 760px) {
+  .sho-view > .sho-rounds {
+    flex-wrap: nowrap;
+    margin: 0 -18px 16px;
+    padding: 0 18px;
+  }
+}
+
+.sho-swipe {
+  text-align: right;
+  margin: -8px 0 10px;
+  font-size: 13.5px;
+  color: var(--ink-soft);
+}
+.sho-board-sec .sho-swipe {
+  color: var(--chalk-dim);
+}
+.sho-board-sec .sho-swipe .sho-link {
+  color: var(--gold) !important;
+  font-weight: 500;
+}
+@media (max-width: 760px) {
+  .sho-swipe {
+    text-align: left;
+    margin-top: 0;
   }
 }
