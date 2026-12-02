@@ -1,8 +1,19 @@
-import { Barlow_Condensed, Libre_Franklin } from "next/font/google";
+import { Barlow_Condensed, Libre_Caslon_Display, Libre_Franklin } from "next/font/google";
 
-// The Shootouts' two faces: Barlow Condensed for the scoreboard — round names,
-// seeds, scores, the title — and Libre Franklin for everything you read.
+// The Shootouts' three faces, each with one job:
+// - Libre Caslon Display: the title and section heads — the voice of a
+//   tournament programme, for a club founded in 1929.
+// - Barlow Condensed: the scoreboard — names on the plates, seeds, scores and
+//   the round in play.
+// - Libre Franklin: everything you read.
 // Exposed as CSS variables on the `.sho` wrapper only.
+export const display = Libre_Caslon_Display({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--sho-display",
+  display: "swap",
+});
+
 export const board = Barlow_Condensed({
   subsets: ["latin"],
   weight: ["500", "600", "700"],
@@ -17,4 +28,4 @@ export const text = Libre_Franklin({
   display: "swap",
 });
 
-export const shootoutFonts = `${board.variable} ${text.variable}`;
+export const shootoutFonts = `${display.variable} ${board.variable} ${text.variable}`;

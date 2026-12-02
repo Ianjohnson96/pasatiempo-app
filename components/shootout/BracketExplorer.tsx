@@ -106,7 +106,7 @@ function Tree({
           const pairs: Match[][] = [];
           if (round.length > 1) for (let i = 0; i < round.length; i += 2) pairs.push([round[i], round[i + 1]]);
           return (
-            <div className="sho-col" key={r}>
+            <div className="sho-col" key={r} style={{ "--c": r } as React.CSSProperties}>
               <div className={`sho-col-head${isCur ? " is-current" : done ? " is-done" : ""}`}>
                 <div className="r">{spec?.name ?? `Round ${round[0].round}`}</div>
                 <div className="d">{spec ? windowLabel(spec.startsOn, spec.endsOn) : ""}</div>
@@ -124,7 +124,7 @@ function Tree({
             </div>
           );
         })}
-        <div className="sho-col">
+        <div className="sho-col sho-col-end" style={{ "--c": rounds.length } as React.CSSProperties}>
           <div className="sho-col-head ghost">
             <div className="r">{winnerLabel}</div>
             <div className="d">&nbsp;</div>
@@ -266,6 +266,24 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
   const [open, setOpen] = useState(false);
   const [sel, setSel] = useState(0);
   const boxRef = useRef<HTMLDivElement>(null);
+  // The bracket draws itself in once, the first time it scrolls into view.
+  const viewRef = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = viewRef.current;
+    if (!el || seen) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setSeen(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.15 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [seen, tab]);
   const hl = hover ?? pinned;
 
   // A returning visitor's own team, remembered on this device only.
@@ -491,6 +509,7 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
         {tabsExtra && <span className="sho-tabs-extra">{tabsExtra}</span>}
       </div>
 
+      <div ref={viewRef} key={tab} className={`sho-view${seen ? " is-in" : ""}`}>
       {tab === NOW && cur !== null && (
         <RoundBoard b={b} round={cur + 1} specs={specs} flightNames={shootout.flightNames} today={today} hl={hl} onPick={onPick} />
       )}
@@ -520,6 +539,7 @@ export default function BracketExplorer({ shootout, teams, results, today, stora
           />
         </>
       )}
+      </div>
     </div>
   );
 }
