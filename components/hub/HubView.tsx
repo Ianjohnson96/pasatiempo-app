@@ -22,6 +22,7 @@ export interface HubData {
   sites: Record<string, boolean>;
   reports: { period: { key: string; label: string }; left: number; status: string }[];
   lsn: { clients: number; unpaid: number; pending: number; runningOut: number; ok: boolean } | null;
+  sho?: { name: string | null; teams: number; decided: number; total: number; round: string | null; ok: boolean } | null;
 }
 
 const DENIED: Record<string, string> = {
@@ -29,13 +30,14 @@ const DENIED: Record<string, string> = {
   caddie: "You don't have access to the Caddie Program.",
   merch: "You don't have access to the Merchandise Program.",
   lessons: "The Lesson Book is the teaching pro's own.",
+  shootout: "You don't have access to the Shootouts.",
   super: "That page is for the super admin.",
   people: "Managing people is for app admins.",
 };
 
 const ROLE_LABEL: Record<string, string> = { admin: "admin", manager: "manager", staff: "staff", owner: "owner", viewer: "viewer" };
 
-export default function HubView({ email, isSuper, managesPeople, denied, apps, roles, ev, mhi, cad, sites, reports, lsn }: HubData) {
+export default function HubView({ email, isSuper, managesPeople, denied, apps, roles, ev, mhi, cad, sites, reports, lsn, sho }: HubData) {
   const see = (app: AppKey) => !!apps[app];
   const reportsLate = reports.some((r) => r.status === "overdue");
   const role = (app: AppKey) => {
@@ -43,7 +45,7 @@ export default function HubView({ email, isSuper, managesPeople, denied, apps, r
     return r ? <span className="badge gray">{isSuper ? "super admin" : ROLE_LABEL[r] ?? r}</span> : null;
   };
   const siteSwitch = (key: SiteKey) => (isSuper ? <SiteSwitch site={key} enabled={sites[key] !== false} /> : null);
-  const nothing = !see("events") && !see("caddie") && !see("merch") && !isSuper;
+  const nothing = !see("events") && !see("caddie") && !see("merch") && !see("shootout") && !isSuper;
 
   // Stagger index, counted over the tiles actually shown so the arrival
   // animation never pauses for one this person cannot see.
@@ -222,6 +224,37 @@ export default function HubView({ email, isSuper, managesPeople, denied, apps, r
                   : null
               }
               cta={reports.length ? "Open reports" : "Open"}
+            />
+          )}
+
+          {sho && (
+            <HubTile
+              index={order++}
+              href="/admin/shootout"
+              title="Shootouts"
+              desc="The Men’s Club Summer and Winter match-play brackets — record results, and the public bracket moves on."
+              tag="Men’s Club"
+              // Match play is decided on the green with a handshake.
+              img="/invitational/img/event/event-handshake-green-1000.webp"
+              focus="center 40%"
+              badge={role("shootout")}
+              stats={
+                sho.name
+                  ? [
+                      { num: sho.teams, lbl: "teams" },
+                      { num: sho.decided, lbl: `of ${sho.total} played` },
+                    ]
+                  : undefined
+              }
+              meta={
+                <>
+                  {sho.name && <span>{sho.name}{sho.round ? ` — ${sho.round}` : ""}</span>}
+                  {!sho.name && sho.ok && <span>No Shootout set up yet</span>}
+                  {!sho.ok && <span className="warn">⚠︎ Couldn&apos;t reach the database</span>}
+                </>
+              }
+              cta="Manage"
+              controls={siteSwitch("shootout")}
             />
           )}
 

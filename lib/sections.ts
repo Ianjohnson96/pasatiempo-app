@@ -31,7 +31,8 @@ export type SectionKey =
   | "sombrero"
   | "invitational"
   | "caddie"
-  | "merch";
+  | "merch"
+  | "shootout";
 
 export interface Section {
   key: SectionKey;
@@ -103,6 +104,20 @@ export const SECTIONS: Section[] = [
       "invitational.example.com", // TODO: real Invitational domain
       "invitational.local",
       "invitational.local:3000",
+    ],
+  },
+  {
+    key: "shootout",
+    label: "Men's Club Shootouts",
+    schema: "shootout",
+    // Public bracket at /shootout (the current one) and /shootout/<slug>
+    // (any published one, past Shootouts included). The shop records results
+    // at /admin/shootout.
+    pathPrefix: "/shootout",
+    hosts: [
+      // Served by path for now. TODO: its own domain, if the club wants one.
+      "shootout.local",
+      "shootout.local:3000",
     ],
   },
   {

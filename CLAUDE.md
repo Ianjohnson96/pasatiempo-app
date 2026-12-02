@@ -54,3 +54,21 @@ The opening title sequence on the Invitational page is
   1929 photographs and year card). To revert, set `DEFAULT_VARIANT` to either.
 
 The club holds the licence for the Keane recording (confirmed November 2026).
+
+## Men's Club Shootouts (Summer and Winter)
+
+Two-man member match play, single elimination in flights, flight winners
+meeting for the title. Public bracket at `/shootout` (the current one) and
+`/shootout/<slug>` (any published one, past Shootouts included); the shop
+records results at `/admin/shootout` (hub app `shootout`, roles admin | staff).
+
+- Data: schema `shootout` (`supabase/migration-shootout.sql`, which also loads
+  the 2026–27 Winter draw). Only the draw and the results are stored; who plays
+  whom, byes, the Championship and the champion are worked out by
+  `lib/shootout/bracket.ts` (tested), so a corrected result never leaves a
+  stale name further along. Results that stop fitting are swept on every save.
+- Players' email addresses are on `shootout.teams` for the result updates; the
+  public page gets teams through `publicTeams()`, which drops them.
+- Result emails to every entrant are the next step (not built yet):
+  `recordResult` in `lib/shootout/actions.ts` is where they hook in, using
+  `lib/mail.ts`.
