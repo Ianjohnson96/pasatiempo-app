@@ -237,6 +237,29 @@ body:has(> .sho) {
   flex-direction: column;
   gap: 2px;
 }
+.sho-rail-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .sho-rail-btn:hover .nm {
+    text-decoration: underline;
+    text-decoration-color: var(--gold);
+    text-underline-offset: 4px;
+  }
+}
+.sho-rail-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
 .sho-rail .dot {
   width: 14px;
   height: 14px;
@@ -1461,14 +1484,16 @@ button.sho-match:hover .sho-match-head .st {
 
 @media (max-width: 900px) {
   /* The rail scrolls sideways on a phone rather than squeezing five
-     rounds into 350px; RailScroller brings the round in play into view. */
+     rounds into 350px; RailScroller keeps it in step with the bracket. */
   .sho-rail {
     grid-auto-columns: 112px;
     overflow-x: auto;
     scrollbar-width: none;
     margin: 0 -18px;
     padding: 0 18px 4px;
-    mask-image: linear-gradient(90deg, #000 85%, transparent);
+    /* Fades at both edges: a round sliding past, as the schedule follows the
+       bracket, fades out rather than being cut off at the screen edge. */
+    mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 48px), transparent 100%);
   }
   .sho-rail::-webkit-scrollbar {
     display: none;
@@ -2606,9 +2631,33 @@ button.sho-match:hover .sho-match-head .st {
 .sho-board-sec .sho-draw-flight span {
   color: var(--gold);
 }
+/* Swiping the draw lands on a round: each round column snaps to the left,
+   just past the flight rail. RailScroller keeps the schedule in step. */
+.sho-draw-scroll {
+  scroll-snap-type: x mandatory;
+}
+.sho-draw-scroll.has-rail {
+  scroll-padding-left: 50px;
+}
+.sho-draw > .sho-col:not(.sho-draw-rail) {
+  scroll-snap-align: start;
+}
 /* The rail sits beside the scroller's left edge on a phone, so it stays put. */
 @media (max-width: 760px) {
   .sho-draw {
     --gap: 20px;
+  }
+  .sho-draw-scroll.has-rail {
+    scroll-padding-left: 46px;
+  }
+  /* The schedule can bring any round, even the last, to the left margin, and
+     lands on a round like the draw does, so the two line up at rest. */
+  .sho-rail {
+    padding-right: calc(100vw - 130px);
+    scroll-snap-type: x mandatory;
+    scroll-padding-left: 18px;
+  }
+  .sho-rail li {
+    scroll-snap-align: start;
   }
 }

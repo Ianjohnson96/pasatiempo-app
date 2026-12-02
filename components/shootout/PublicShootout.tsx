@@ -167,11 +167,13 @@ export default function PublicShootout({ shootout: s, teams, results, today, oth
                 const now = !b.champion && cur?.index === i && cur.phase !== "before";
                 return (
                   <li key={i} className={done ? "done" : now ? "now" : ""} aria-current={now ? "step" : undefined}>
-                    <span className="dot" aria-hidden />
-                    <span className="nm">{r.name}</span>
-                    <span className="dt">
-                      {r.startsOn && r.endsOn ? `${monthDay(r.startsOn)} – ${monthDay(r.endsOn)}` : r.endsOn ? `By ${monthDay(r.endsOn)}` : "Dates to come"}
-                    </span>
+                    <button type="button" className="sho-rail-btn" aria-label={`${r.name}: show in the draw`}>
+                      <span className="dot" aria-hidden />
+                      <span className="nm">{r.name}</span>
+                      <span className="dt">
+                        {r.startsOn && r.endsOn ? `${monthDay(r.startsOn)} – ${monthDay(r.endsOn)}` : r.endsOn ? `By ${monthDay(r.endsOn)}` : "Dates to come"}
+                      </span>
+                    </button>
                   </li>
                 );
               })}
