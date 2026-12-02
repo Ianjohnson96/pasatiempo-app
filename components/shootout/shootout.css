@@ -3,39 +3,48 @@
    staff screens. Everything is scoped under .sho so it never touches the
    other apps.
 
-   Colours are the club logo's own (CLAUDE.md): palm green for the masthead
-   and structure, sand for what's due, sombrero red only for a match won.
-   Type: Libre Franklin for reading, Barlow Condensed only where a scoreboard
-   would use it — names, seeds and scores in the bracket. Sentence case
-   throughout; the identity comes from the club's brush-script wordmark.
+   The page is built like the course's scoreboard: deep fairway green (darker
+   than the logo's palm, so the logo still reads against it), plates for the
+   teams, gold for a path you're following, sombrero red only for a score.
+   One orchestrated moment of motion: the title rises in, and the bracket
+   draws itself the first time it comes into view.
    ========================================================================== */
 
 .sho {
+  --night: #0c1f15;
+  --fairway: #12301f;
+  --fairway-2: #183d28;
+  --moss: #4f7a5a;
+  --moss-dim: rgba(160, 190, 160, 0.28);
+  --chalk: #f2eee2;
+  --chalk-dim: rgba(242, 238, 226, 0.66);
+  --gold: #d4b177;
+  --gold-deep: #b8914f;
   --palm: #546434;
-  --palm-deep: #36431f;
-  --palm-ink: #2a3418;
-  --palm-tint: #eef0e4;
-  --sand: #c49c6c;
-  --sand-soft: #f3e9d8;
-  --red: #b41c14;
-  --paper: #fbfaf6;
+  --palm-deep: #12301f;
+  --palm-ink: #0c1f15;
+  --palm-tint: #eef1ea;
+  --sand: #cfae76;
+  --sand-soft: #f4ead6;
+  --red: #b8231a;
+  --paper: #f6f5f0;
   --card: #ffffff;
-  --ink: #23281c;
-  --ink-soft: #565c4b;
-  --muted: #868a7b;
-  --line: #e2dfd3;
-  --line-strong: #cbc7b6;
-  --hl: #fbf1d9;
-  /* Names the staff screens use. */
-  --night: var(--palm-ink);
-  --cream: #f5f0e2;
+  --ink: #17201a;
+  --ink-soft: #4f5a51;
+  --muted: #7f877f;
+  --line: #e1e2da;
+  --line-strong: #c9cbbf;
+  --hl: #fbf0d4;
+  --cream: #f2eee2;
+  --display: var(--sho-display), "Iowan Old Style", Georgia, serif;
   --board: var(--sho-board), "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
   --text: var(--sho-text), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --shadow: 0 1px 2px rgba(35, 40, 28, 0.06), 0 10px 26px -16px rgba(35, 40, 28, 0.28);
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --shadow: 0 1px 2px rgba(12, 31, 21, 0.08), 0 14px 34px -18px rgba(12, 31, 21, 0.45);
+  --ease: cubic-bezier(0.2, 0.75, 0.2, 1);
   font-family: var(--text);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 .sho *,
 .sho *::before,
@@ -47,47 +56,74 @@
   color: inherit;
 }
 .sho a {
-  color: var(--palm);
+  color: var(--fairway);
 }
 .sho :focus-visible {
-  outline: 2px solid var(--palm);
+  outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
-@media (prefers-reduced-motion: reduce) {
-  .sho * {
-    transition: none !important;
-    animation: none !important;
-  }
+.sho h1,
+.sho h2,
+.sho h3 {
+  text-wrap: balance;
+}
+.sho p,
+.sho li {
+  text-wrap: pretty;
 }
 
-/* ---- Public page shell -------------------------------------------------- */
+/* ---- Page ------------------------------------------------------------------- */
 
 .sho-page {
   min-height: 100vh;
   background: var(--paper);
 }
 
-.sho-mast {
-  background: var(--palm-deep);
-  color: #f5f0e2;
+/* ---- Hero: the aerial at dawn ---------------------------------------------- */
+
+.sho-hero {
+  position: relative;
+  isolation: isolate;
+  color: var(--chalk);
+  background: var(--fairway);
+  overflow: hidden;
 }
-.sho-mast-inner {
+.sho-hero-img {
+  z-index: -2;
+  object-fit: cover;
+  object-position: center 58%;
+  transform: scale(1.04);
+  animation: sho-settle 2.4s var(--ease) both;
+}
+.sho-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, rgba(12, 31, 21, 0.55) 0%, rgba(12, 31, 21, 0.1) 26%, rgba(12, 31, 21, 0.25) 52%, rgba(18, 48, 31, 0.97) 88%, var(--fairway) 100%),
+    linear-gradient(90deg, rgba(12, 31, 21, 0.7) 0%, rgba(12, 31, 21, 0) 60%);
+}
+.sho-hero-inner {
   max-width: 1240px;
   margin: 0 auto;
-  padding: 14px 20px 0;
+  padding: 18px 24px 0;
+  min-height: min(760px, 92vh);
+  display: flex;
+  flex-direction: column;
 }
-.sho-mast-top {
+.sho-hero-top {
   display: flex;
   align-items: center;
   gap: 20px;
 }
-.sho-mast-brand {
+.sho-brand {
   display: flex;
   align-items: flex-end;
   gap: 10px;
   text-decoration: none;
 }
-.sho-mast-brand img:first-child {
+.sho-brand img:first-child {
   width: 30px;
   height: auto;
 }
@@ -97,98 +133,199 @@
   display: block;
   margin-bottom: 4px;
 }
-.sho-mast-nav {
+.sho-hero-nav {
   margin-left: auto;
   display: flex;
   gap: 2px;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
-.sho-mast-nav::-webkit-scrollbar {
-  display: none;
-}
-.sho-mast-nav a {
-  color: rgba(245, 240, 226, 0.8);
+.sho-hero-nav a {
+  color: var(--chalk) !important;
+  opacity: 0.82;
   text-decoration: none;
   font-size: 14.5px;
-  padding: 7px 11px;
-  border-radius: 7px;
-  white-space: nowrap;
+  padding: 8px 12px;
+  border-radius: 999px;
+  transition-property: background-color, opacity;
+  transition-duration: 160ms;
 }
-.sho-mast-nav a:hover {
-  color: #fff;
-  background: rgba(245, 240, 226, 0.1);
+.sho-hero-nav a:hover {
+  opacity: 1;
+  background: rgba(242, 238, 226, 0.12);
 }
-.sho-mast-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
-  gap: 40px;
-  align-items: end;
-  padding: 34px 0 0;
+.sho-hero-title {
+  margin-top: auto;
+  padding-top: 120px;
+}
+.sho-kicker {
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 22px;
+  margin: 0 0 4px;
+  color: var(--gold);
+  animation: sho-rise 0.9s var(--ease) 0.1s both;
 }
 .sho-h1 {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(52px, 9.2vw, 128px);
+  line-height: 0.92;
+  letter-spacing: -0.02em;
+  margin: 0;
+  animation: sho-rise 1s var(--ease) 0.2s both;
+}
+.sho-sub {
+  margin: 16px 0 0;
+  font-size: 16.5px;
+  color: var(--chalk-dim);
+  animation: sho-rise 1s var(--ease) 0.35s both;
+}
+
+/* The plaque: where things stand, and the rounds in order. */
+.sho-plaque {
+  margin-top: 34px;
+  padding: 22px 0 30px;
+  border-top: 1px solid rgba(212, 177, 119, 0.35);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 40px;
+  align-items: end;
+  animation: sho-rise 1s var(--ease) 0.5s both;
+}
+.sho-plaque-status {
+  font-family: var(--display);
+  font-size: clamp(22px, 2.4vw, 30px);
+  line-height: 1.2;
+  margin: 0;
+  max-width: 24ch;
+}
+.sho-plaque-count {
+  margin: 10px 0 0;
+  font-size: 15px;
+  color: var(--chalk-dim);
+}
+.sho-plaque-count .n {
   font-family: var(--board);
   font-weight: 700;
-  font-size: clamp(36px, 5.4vw, 64px);
-  line-height: 0.98;
-  letter-spacing: -0.005em;
+  font-size: 21px;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.sho-rail {
+  list-style: none;
   margin: 0;
-  max-width: 14ch;
-}
-.sho-h1 .yr {
-  font-weight: 500;
-  opacity: 0.7;
-  white-space: nowrap;
-}
-.sho-format {
-  margin: 12px 0 0;
-  font-size: 15.5px;
-  color: rgba(245, 240, 226, 0.74);
-}
-.sho-status {
-  margin: 26px 0 0;
-  padding: 16px 0 30px;
-  border-top: 1px solid rgba(245, 240, 226, 0.16);
-  font-size: 18px;
-  line-height: 1.5;
-  max-width: 62ch;
-  color: rgba(245, 240, 226, 0.82);
-}
-.sho-status strong {
-  color: #fff;
-  font-weight: 600;
-}
-.sho-mast-photo {
+  padding: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   position: relative;
-  height: 240px;
-  border-radius: 12px 12px 0 0;
-  overflow: hidden;
 }
-.sho-mast-photo img {
-  object-fit: cover;
-  object-position: center 35%;
+.sho-rail::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  top: 6px;
+  height: 2px;
+  background: rgba(242, 238, 226, 0.2);
+}
+.sho-rail li {
+  position: relative;
+  padding-right: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sho-rail .dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--fairway);
+  border: 2px solid rgba(242, 238, 226, 0.45);
+  margin-bottom: 8px;
+  position: relative;
+}
+.sho-rail li.done .dot {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+.sho-rail li.now .dot {
+  background: var(--chalk);
+  border-color: var(--chalk);
+  box-shadow: 0 0 0 0 rgba(212, 177, 119, 0.6);
+  animation: sho-pulse 2.4s ease-out infinite;
+}
+.sho-rail .nm {
+  font-family: var(--board);
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--chalk-dim);
+  line-height: 1.1;
+}
+.sho-rail li.now .nm,
+.sho-rail li.done .nm {
+  color: var(--chalk);
+}
+.sho-rail .dt {
+  font-size: 12.5px;
+  color: rgba(242, 238, 226, 0.5);
+}
+.sho-rail li.now .dt {
+  color: var(--gold);
 }
 
-.sho-main {
+@keyframes sho-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes sho-settle {
+  from {
+    transform: scale(1.1);
+  }
+  to {
+    transform: scale(1.04);
+  }
+}
+@keyframes sho-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(212, 177, 119, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(212, 177, 119, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(212, 177, 119, 0);
+  }
+}
+
+/* ---- The board: the bracket on fairway green ------------------------------- */
+
+.sho-board-sec {
+  background:
+    radial-gradient(1200px 500px at 15% 0%, rgba(79, 122, 90, 0.18), transparent 60%),
+    linear-gradient(180deg, var(--fairway) 0%, var(--night) 100%);
+  color: var(--chalk);
+  padding: 8px 0 72px;
+  scroll-margin-top: 0;
+}
+.sho-board-inner {
   max-width: 1240px;
   margin: 0 auto;
-  padding: 0 20px 80px;
+  padding: 0 24px;
 }
-.sho-bracket-sec {
-  scroll-margin-top: 16px;
+.sho-board-empty {
+  color: var(--chalk-dim);
+  font-size: 17px;
+  padding: 40px 0;
+  margin: 0;
 }
-.sho-section {
-  padding-top: 56px;
-  scroll-margin-top: 16px;
-}
-.sho-h2 {
-  font-family: var(--text);
-  font-weight: 700;
-  font-size: 24px;
-  letter-spacing: -0.01em;
-  margin: 0 0 16px;
-}
-
 /* ---- Find your team ------------------------------------------------------ */
 
 .sho-finder {
@@ -722,12 +859,331 @@ button.sho-match:hover .sho-match-head .st {
   }
 }
 
-/* ---- Results, schedule, rules, champions --------------------------------- */
 
+/* ---- The board, dark: overrides for the public bracket ---------------------
+   The plates and lines above are the light versions the staff screens use
+   inside white panels; on the public board they sit on fairway green. */
+
+.sho-board-sec .sho-finder {
+  margin-top: 0;
+  background: rgba(242, 238, 226, 0.06);
+  border: 1px solid rgba(242, 238, 226, 0.14);
+  border-radius: 16px;
+  box-shadow: none;
+  backdrop-filter: blur(6px);
+}
+.sho-board-sec .sho-finder label {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 22px;
+  color: var(--chalk);
+}
+.sho-board-sec .sho-search input {
+  background: rgba(12, 31, 21, 0.55);
+  border-color: rgba(242, 238, 226, 0.22);
+  color: var(--chalk);
+  transition-property: border-color, box-shadow, background-color;
+  transition-duration: 160ms;
+}
+.sho-board-sec .sho-search input::placeholder {
+  color: rgba(242, 238, 226, 0.5);
+}
+.sho-board-sec .sho-search input:focus {
+  background: rgba(12, 31, 21, 0.8);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(212, 177, 119, 0.22);
+}
+.sho-board-sec .sho-search svg {
+  color: rgba(242, 238, 226, 0.6);
+}
+.sho-board-sec .sho-suggest {
+  color: var(--ink);
+}
+.sho-board-sec .sho-standing {
+  background: var(--chalk);
+  color: var(--ink);
+  border-left: 4px solid var(--gold);
+  animation: sho-rise 0.45s var(--ease) both;
+}
+.sho-board-sec .sho-standing.out {
+  border-left-color: var(--muted);
+}
+.sho-board-sec .sho-standing .sho-link {
+  color: var(--fairway) !important;
+}
+
+.sho-board-sec .sho-tabs {
+  border-bottom-color: rgba(242, 238, 226, 0.16);
+}
+.sho-board-sec .sho-tab {
+  color: var(--chalk-dim) !important;
+  font-size: 16px;
+  transition-property: color, border-color;
+  transition-duration: 160ms;
+}
+.sho-board-sec .sho-tab:hover {
+  color: var(--chalk) !important;
+}
+.sho-board-sec .sho-tab[aria-selected="true"] {
+  color: var(--chalk) !important;
+  border-bottom-color: var(--gold);
+}
+.sho-board-sec .sho-tabs-extra .sho-link {
+  color: var(--gold) !important;
+}
+
+/* Column heads: the round, its dates; the round in play marked in gold. */
+.sho-board-sec .sho-col-head {
+  border-bottom-color: rgba(242, 238, 226, 0.16);
+}
+.sho-board-sec .sho-col-head .r {
+  font-family: var(--board);
+  font-weight: 600;
+  font-size: 18px;
+}
+.sho-board-sec .sho-col-head .d {
+  color: var(--chalk-dim);
+}
+.sho-board-sec .sho-col-head.is-current {
+  border-bottom-color: var(--gold);
+}
+.sho-board-sec .sho-col-head.is-current .d {
+  color: var(--gold);
+}
+.sho-board-sec .sho-col-head.is-current .r::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: var(--gold);
+  vertical-align: 3px;
+  animation: sho-pulse 2.4s ease-out infinite;
+}
+
+/* Lines between matches: moss on the board, gold on a path you follow. */
+.sho-board-sec .sho-pair::after,
+.sho-board-sec .sho-cell.has-out::after,
+.sho-board-sec .sho-cell.has-in::before {
+  border-color: var(--moss-dim);
+}
+.sho-board-sec .sho-cell.lit::after,
+.sho-board-sec .sho-cell.lit-in::before {
+  border-color: var(--gold);
+}
+.sho-board-sec .sho-pair.lit-top::after {
+  background: linear-gradient(var(--gold) 0 50%, var(--moss-dim) 50%);
+}
+.sho-board-sec .sho-pair.lit-bottom::after {
+  background: linear-gradient(var(--moss-dim) 0 50%, var(--gold) 50%);
+}
+
+/* The plates. */
+.sho-board-sec .sho-match {
+  color: var(--ink);
+  background: var(--chalk);
+  border-color: transparent;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 8px 20px -12px rgba(0, 0, 0, 0.6);
+  transition-property: transform, box-shadow;
+  transition-duration: 180ms;
+  transition-timing-function: var(--ease);
+}
+.sho-board-sec .sho-match:hover {
+  transform: translateY(-1px);
+}
+.sho-board-sec .sho-match-head {
+  border-bottom-color: rgba(23, 32, 26, 0.08);
+  color: #6f776d;
+}
+.sho-board-sec .sho-match-head .st.due {
+  color: var(--fairway-2);
+}
+.sho-board-sec .sho-line + .sho-line {
+  border-top-color: rgba(23, 32, 26, 0.07);
+}
+.sho-board-sec .sho-match.is-waiting,
+.sho-board-sec .sho-match.is-empty,
+.sho-board-sec .sho-match.is-bye {
+  background: rgba(242, 238, 226, 0.04);
+  border: 1px dashed rgba(242, 238, 226, 0.22);
+  box-shadow: none;
+  color: var(--chalk);
+}
+.sho-board-sec .sho-match.is-waiting .sho-match-head,
+.sho-board-sec .sho-match.is-bye .sho-match-head {
+  color: var(--chalk-dim);
+  border-bottom-color: rgba(242, 238, 226, 0.1);
+}
+.sho-board-sec .sho-match.is-waiting .sho-line + .sho-line,
+.sho-board-sec .sho-match.is-bye .sho-line + .sho-line {
+  border-top-color: rgba(242, 238, 226, 0.08);
+}
+.sho-board-sec .sho-match.is-waiting .sho-line .name,
+.sho-board-sec .sho-match.is-waiting .sho-line .seed {
+  color: var(--chalk);
+}
+.sho-board-sec .sho-match.is-waiting .sho-line.is-tbd .name,
+.sho-board-sec .sho-match.is-bye .sho-line .name {
+  color: var(--chalk-dim);
+}
+.sho-board-sec .sho-match.is-hl {
+  box-shadow: 0 0 0 2px var(--gold), 0 0 28px -4px rgba(212, 177, 119, 0.55);
+}
+.sho-board-sec .sho-line.is-hl {
+  background: #f8e9c6;
+}
+.sho-board-sec .sho-match.is-waiting .sho-line.is-hl {
+  background: rgba(212, 177, 119, 0.18);
+}
+
+.sho-board-sec .sho-winner {
+  background: linear-gradient(160deg, #1d4a31, var(--night));
+  border: 1px solid rgba(212, 177, 119, 0.5);
+  box-shadow: 0 0 40px -10px rgba(212, 177, 119, 0.35);
+}
+.sho-board-sec .sho-winner.is-pending {
+  background: rgba(242, 238, 226, 0.04);
+  border: 1px dashed rgba(212, 177, 119, 0.4);
+  box-shadow: none;
+  color: var(--chalk-dim);
+}
+.sho-board-sec .sho-winner .lbl,
+.sho-board-sec .sho-winner svg {
+  color: var(--gold);
+}
+
+.sho-board-sec .sho-board-group h3 {
+  font-family: var(--board);
+  font-weight: 600;
+  font-size: 19px;
+  color: var(--chalk);
+}
+.sho-board-sec .sho-list-head {
+  color: var(--chalk-dim);
+}
+.sho-board-sec .sho-list-head b {
+  color: var(--chalk);
+  font-family: var(--board);
+  font-size: 21px;
+}
+.sho-board-sec .sho-chip {
+  background: transparent;
+  border-color: rgba(242, 238, 226, 0.28);
+  color: var(--chalk) !important;
+}
+.sho-board-sec .sho-chip[aria-pressed="true"] {
+  background: var(--chalk);
+  border-color: var(--chalk);
+  color: var(--ink) !important;
+}
+
+/* ---- The one orchestrated moment: the bracket draws itself in ------------- */
+
+.sho-view {
+  animation: sho-fade 220ms ease-out both;
+}
+@keyframes sho-fade {
+  from {
+    opacity: 0;
+  }
+}
+.sho-view .sho-col {
+  opacity: 0;
+}
+.sho-view.is-in .sho-col {
+  animation: sho-col-in 0.7s var(--ease) both;
+  animation-delay: calc(var(--c, 0) * 110ms);
+}
+.sho-view.is-in .sho-cell.has-out::after,
+.sho-view.is-in .sho-cell.has-in::before {
+  transform-origin: left center;
+  animation: sho-draw-x 0.5s var(--ease) both;
+  animation-delay: calc(var(--c, 0) * 110ms + 380ms);
+}
+.sho-view.is-in .sho-pair::after {
+  transform-origin: center center;
+  animation: sho-draw-y 0.45s var(--ease) both;
+  animation-delay: calc(var(--c, 0) * 110ms + 520ms);
+}
+.sho-view.is-in .sho-board-grid > *,
+.sho-view.is-in .sho-list-grid > * {
+  animation: sho-rise 0.55s var(--ease) both;
+}
+.sho-view.is-in .sho-board-grid > :nth-child(2),
+.sho-view.is-in .sho-list-grid > :nth-child(2) {
+  animation-delay: 60ms;
+}
+.sho-view.is-in .sho-board-grid > :nth-child(3),
+.sho-view.is-in .sho-list-grid > :nth-child(3) {
+  animation-delay: 120ms;
+}
+.sho-view.is-in .sho-board-grid > :nth-child(n + 4),
+.sho-view.is-in .sho-list-grid > :nth-child(n + 4) {
+  animation-delay: 180ms;
+}
+.sho-view:not(.is-in) .sho-board-grid,
+.sho-view:not(.is-in) .sho-list-grid {
+  opacity: 0;
+}
+@keyframes sho-col-in {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sho-draw-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes sho-draw-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sho *,
+  .sho *::before,
+  .sho *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .sho-view .sho-col,
+  .sho-view .sho-board-grid,
+  .sho-view .sho-list-grid {
+    opacity: 1 !important;
+  }
+}
+
+/* ---- Below the board: results, schedule, rules ----------------------------- */
+
+.sho-main {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 24px 72px;
+}
+.sho-section {
+  padding-top: 64px;
+  scroll-margin-top: 16px;
+}
+.sho-h2 {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(30px, 3.4vw, 42px);
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  margin: 0 0 20px;
+  color: var(--fairway);
+}
 .sho-two {
   display: grid;
   grid-template-columns: 1.2fr 1fr;
-  gap: 56px;
+  gap: 64px;
 }
 .sho-feed {
   list-style: none;
@@ -736,45 +1192,44 @@ button.sho-match:hover .sho-match-head .st {
 }
 .sho-feed li {
   display: grid;
-  grid-template-columns: 56px 1fr;
-  gap: 14px;
-  padding: 11px 0;
+  grid-template-columns: 76px 1fr;
+  gap: 16px;
+  align-items: start;
+  padding: 14px 0;
   border-bottom: 1px solid var(--line);
-}
-.sho-feed .when {
-  font-size: 14px;
-  color: var(--ink-soft);
-  padding-top: 1px;
-}
-.sho-feed .what {
-  font-size: 15.5px;
-}
-.sho-feed .what b {
-  font-weight: 700;
 }
 .sho-feed .score {
   font-family: var(--board);
   font-weight: 700;
-  font-size: 1.08em;
-  color: var(--red);
-  white-space: nowrap;
+  font-size: 22px;
+  line-height: 1;
+  color: #fff;
+  background: var(--fairway);
+  border-radius: 8px;
+  padding: 9px 6px 8px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.sho-feed .what {
+  font-size: 16px;
+  padding-top: 2px;
+}
+.sho-feed .what b {
+  font-weight: 700;
 }
 .sho-feed .ctx {
   display: block;
   font-size: 13.5px;
   color: var(--muted);
-  margin-top: 1px;
+  margin-top: 3px;
 }
 .sho-empty {
   color: var(--ink-soft);
   background: var(--palm-tint);
-  border-radius: 10px;
-  padding: 16px 18px;
-  font-size: 15px;
+  border-radius: 12px;
+  padding: 18px 20px;
+  font-size: 15.5px;
   margin: 0;
-}
-.sho-bracket-sec > .sho-empty {
-  margin-top: 28px;
 }
 
 .sho-sched {
@@ -785,52 +1240,62 @@ button.sho-match:hover .sho-match-head .st {
 .sho-sched li {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 0 16px;
-  padding: 11px 0 11px 14px;
+  gap: 2px 16px;
+  padding: 13px 14px;
   border-bottom: 1px solid var(--line);
-  border-left: 3px solid transparent;
+  border-radius: 0;
 }
 .sho-sched li.now {
-  border-left-color: var(--palm);
-  background: var(--palm-tint);
+  background: var(--fairway);
+  color: var(--chalk);
+  border-radius: 10px;
+  border-bottom-color: transparent;
 }
 .sho-sched .r {
+  font-family: var(--board);
   font-weight: 600;
-  font-size: 15.5px;
+  font-size: 19px;
+  line-height: 1.15;
 }
 .sho-sched .d {
   font-size: 14px;
   color: var(--ink-soft);
   text-align: right;
+  align-self: center;
+}
+.sho-sched li.now .d {
+  color: var(--chalk-dim);
 }
 .sho-sched .p {
   grid-column: 1 / -1;
   font-size: 13.5px;
-  color: var(--palm);
+  color: var(--fairway-2);
 }
-.sho-sched .p:empty {
-  display: none;
+.sho-sched li.now .p {
+  color: var(--gold);
 }
 .sho-sched li.done .r {
   color: var(--ink-soft);
 }
 
 .sho-rules {
-  max-width: 1000px;
+  max-width: 1040px;
   columns: 2 380px;
-  column-gap: 56px;
+  column-gap: 64px;
   font-size: 15.5px;
-  line-height: 1.65;
-  color: #30352a;
+  line-height: 1.7;
+  color: #2b332c;
 }
 .sho-rules h3 {
-  font-size: 17px;
-  font-weight: 700;
+  font-family: var(--board);
+  font-weight: 600;
+  font-size: 21px;
   margin: 0 0 6px;
+  color: var(--fairway);
   break-after: avoid;
 }
 .sho-rules h3:not(:first-child) {
-  margin-top: 24px;
+  margin-top: 26px;
 }
 .sho-rules p {
   margin: 0 0 12px;
@@ -840,43 +1305,101 @@ button.sho-match:hover .sho-match-head .st {
   padding-left: 18px;
 }
 .sho-rules li {
-  margin-bottom: 6px;
+  margin-bottom: 7px;
   break-inside: avoid;
 }
 .sho-rules li::marker {
-  color: var(--palm);
+  color: var(--gold-deep);
 }
 
+/* ---- Champions, with 1929 beside them --------------------------------------- */
+
+.sho-heritage {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--night);
+  color: var(--chalk);
+  scroll-margin-top: 0;
+}
+.sho-heritage-photo {
+  position: relative;
+  margin: 0;
+  min-height: 460px;
+}
+.sho-heritage-photo img {
+  object-fit: cover;
+  object-position: center 18%;
+  filter: sepia(0.25) contrast(1.05);
+}
+.sho-heritage-photo figcaption {
+  position: absolute;
+  left: 20px;
+  bottom: 16px;
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 17px;
+  color: var(--chalk);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+}
+.sho-heritage-text {
+  padding: 64px clamp(24px, 5vw, 72px);
+  align-self: center;
+}
+.sho-heritage .sho-h2 {
+  color: var(--chalk);
+}
+.sho-heritage-now {
+  margin: 0 0 20px;
+  font-family: var(--display);
+  font-size: 30px;
+  line-height: 1.15;
+}
+.sho-heritage-now span {
+  display: block;
+  font-family: var(--text);
+  font-size: 14px;
+  color: var(--gold);
+  margin-bottom: 4px;
+}
+.sho-heritage-note {
+  color: var(--chalk-dim);
+  font-size: 16px;
+  margin: 0;
+  max-width: 40ch;
+}
 .sho-champs {
   list-style: none;
   margin: 0;
   padding: 0;
-  max-width: 720px;
 }
 .sho-champs a {
   display: grid;
-  grid-template-columns: 150px 1fr;
+  grid-template-columns: 140px 1fr;
   gap: 16px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--line);
+  padding: 14px 0;
+  border-bottom: 1px solid rgba(242, 238, 226, 0.14);
   text-decoration: none;
-  color: inherit !important;
+  color: var(--chalk) !important;
 }
 .sho-champs a:hover .w {
-  text-decoration: underline;
+  color: var(--gold);
 }
 .sho-champs .s {
-  color: var(--ink-soft);
+  color: var(--chalk-dim);
   font-size: 14.5px;
 }
 .sho-champs .w {
+  font-family: var(--board);
   font-weight: 600;
+  font-size: 20px;
+  transition: color 160ms;
 }
 
 .sho-foot {
-  background: var(--palm-deep);
-  color: rgba(245, 240, 226, 0.78);
-  padding: 28px 20px 36px;
+  background: var(--night);
+  border-top: 1px solid rgba(242, 238, 226, 0.08);
+  color: var(--chalk-dim);
+  padding: 26px 24px 34px;
   font-size: 14px;
 }
 .sho-foot-inner {
@@ -888,36 +1411,59 @@ button.sho-match:hover .sho-match-head .st {
 }
 .sho-foot p {
   margin: 0;
-  max-width: 70ch;
-}
-.sho-foot a {
-  color: var(--sand);
+  max-width: 72ch;
 }
 
+/* ---- Phones ------------------------------------------------------------------ */
+
 @media (max-width: 900px) {
-  .sho-mast-body {
-    grid-template-columns: 1fr;
-    padding-top: 22px;
+  .sho-hero-inner {
+    min-height: 0;
+    padding: 14px 18px 0;
   }
-  .sho-mast-photo {
-    display: none;
+  .sho-hero-title {
+    padding-top: 96px;
   }
-  .sho-mast-nav a:not([href="#bracket"]):not([href="#rules"]) {
+  .sho-hero-nav a:not([href="#bracket"]):not([href="#rules"]) {
     display: none;
   }
   .sho-wordmark {
     width: 124px;
   }
-  .sho-status {
-    font-size: 16.5px;
-    padding-bottom: 22px;
+  .sho-kicker {
+    font-size: 19px;
+  }
+  .sho-plaque {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .sho-rail .nm {
+    font-size: 14px;
+  }
+  .sho-rail .dt {
+    display: none;
+  }
+  .sho-board-inner,
+  .sho-main {
+    padding-left: 18px;
+    padding-right: 18px;
   }
   .sho-two {
     grid-template-columns: 1fr;
     gap: 0;
   }
-  .sho-finder {
-    padding: 14px 16px 16px;
+  .sho-heritage {
+    grid-template-columns: 1fr;
+  }
+  .sho-heritage-photo {
+    min-height: 280px;
+  }
+  .sho-heritage-text {
+    padding: 40px 18px 48px;
+  }
+  .sho-champs a {
+    grid-template-columns: 1fr;
+    gap: 2px;
   }
   .sho-finder-row {
     flex-direction: column;
@@ -938,15 +1484,10 @@ button.sho-match:hover .sho-match-head .st {
     grid-column: 1;
     grid-row: auto;
   }
-  .sho-champs a {
-    grid-template-columns: 1fr;
-    gap: 2px;
-  }
   .sho-section {
-    padding-top: 42px;
+    padding-top: 48px;
   }
 }
-
 
 /* ==========================================================================
    Staff screens (/admin/shootout) — on top of the admin design system.
