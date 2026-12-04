@@ -1,18 +1,25 @@
 import nodemailer, { type Transporter } from "nodemailer";
 
-// Outgoing email for the app's own messages (report reminders). It uses the
-// same kind of SMTP mailbox Supabase sends password resets through
-// (supabase/auth-email-setup.md), e.g. noreply@pasatiempo.com on Microsoft 365:
+// Outgoing email for the app's own messages (Fix Me alerts and summary, report
+// reminders). Plain SMTP, so any provider works. The club uses Resend:
 //
-//   SMTP_HOST=smtp.office365.com  SMTP_PORT=587  SMTP_USER=noreply@pasatiempo.com
-//   SMTP_PASS=…  MAIL_FROM="Pasatiempo Pro Shop <noreply@pasatiempo.com>"
+//   SMTP_HOST=smtp.resend.com  SMTP_PORT=465  SMTP_USER=resend
+//   SMTP_PASS=<Resend API key>  MAIL_FROM="Pasatiempo <noreply@pasatiempo.com>"
 //
-// Without SMTP_HOST, SMTP_USER and SMTP_PASS nothing is sent, and callers say so.
+// MAIL_FROM must be on a domain verified in Resend. It is required whenever
+// SMTP_USER isn't itself an email address (with Resend it's the word "resend").
+// Without these nothing is sent, and callers say so.
 
 let transport: Transporter | null = null;
 
+/** The From address: MAIL_FROM, else the SMTP user when that is an address (Microsoft 365 style). */
+function fromAddress(): string | null {
+  if (process.env.MAIL_FROM) return process.env.MAIL_FROM;
+  return process.env.SMTP_USER?.includes("@") ? process.env.SMTP_USER : null;
+}
+
 export function mailConfigured(): boolean {
-  return !!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+  return !!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS && fromAddress());
 }
 
 function transporter(): Transporter {
@@ -44,7 +51,7 @@ export interface Mail {
 export async function sendMail(m: Mail): Promise<string | null> {
   if (!mailConfigured()) return "Email isn't set up.";
   try {
-    await transporter().sendMail({ from: process.env.MAIL_FROM || process.env.SMTP_USER, ...m });
+    await transporter().sendMail({ from: fromAddress()!, ...m });
     return null;
   } catch (e) {
     return e instanceof Error ? e.message : String(e);
