@@ -214,7 +214,7 @@ export default function ReportForm({
           ))}
         </div>
         {priority === "urgent" && (
-          <p className="fx-hint" style={{ color: "#b3262c", marginTop: 8 }}>
+          <p className="fx-hint" style={{ color: "var(--red)", marginTop: 8 }}>
             Urgent alerts the whole team right away, day or night. If anyone could get hurt, also call the manager on duty.
           </p>
         )}

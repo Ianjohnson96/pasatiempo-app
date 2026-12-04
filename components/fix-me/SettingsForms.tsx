@@ -70,8 +70,8 @@ export function MyAlerts({ vapidKey, prefs }: { vapidKey: string | null; prefs: 
         </span>
         <input type="checkbox" checked={p.digest} onChange={(e) => set({ ...p, digest: e.target.checked })} />
       </label>
-      {push.error && <p className="fx-hint" style={{ color: "#b3262c" }}>{push.error}</p>}
-      {error && <p className="fx-hint" style={{ color: "#b3262c" }}>{error}</p>}
+      {push.error && <p className="fx-hint" style={{ color: "var(--red)" }}>{push.error}</p>}
+      {error && <p className="fx-hint" style={{ color: "var(--red)" }}>{error}</p>}
       {saved && <p className="fx-hint">Saved.</p>}
     </div>
   );
@@ -273,7 +273,7 @@ export function AreasEditor({ areas }: { areas: Area[] }) {
       >
         Add area
       </button>
-      {error && <p className="fx-hint" style={{ color: "#b3262c" }}>{error}</p>}
+      {error && <p className="fx-hint" style={{ color: "var(--red)" }}>{error}</p>}
     </div>
   );
 }

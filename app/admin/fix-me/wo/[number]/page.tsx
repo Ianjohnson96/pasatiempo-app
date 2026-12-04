@@ -1,26 +1,25 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Avatar, PrioTag, shortDate, StatusPill } from "@/components/fix-me/bits";
+import { Avatar, shortDate, stamp, standing, Track } from "@/components/fix-me/bits";
 import CommentBox from "@/components/fix-me/CommentBox";
 import Gallery from "@/components/fix-me/Gallery";
 import Icon from "@/components/fix-me/Icon";
 import JobControls from "@/components/fix-me/JobControls";
+import { FollowToggle, JobFacts, JobManage } from "@/components/fix-me/JobExtras";
 import { getWorkOrder, markSeen } from "@/lib/maintenance/data";
 import { pageCtx } from "@/lib/maintenance/page";
-import { age, isOverdue, nameOf } from "@/lib/maintenance/rules";
+import { isOverdue, nameOf } from "@/lib/maintenance/rules";
 import { PRIORITY_LABEL, STATUS_LABEL, type MxPerson, type Priority, type Status, type WoEvent } from "@/lib/maintenance/types";
 
-// One job: the photo first (a tech recognises the job before reading it),
-// then what, where and who, the controls, and the thread — comments and
-// every change, in order.
+// One job, set like a work ticket: the number and what's wrong, the four-step
+// track (reported, seen, working on it or waiting, fixed) that answers the
+// reporter's question before they read anything else, the description and
+// photos, the team's buttons, the facts, then the thread — comments and every
+// change, in order.
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ number: string }> }) {
   return { title: `#${(await params).number}` };
-}
-
-function when(iso: string): string {
-  return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Los_Angeles" });
 }
 
 function activity(e: WoEvent, people: MxPerson[]): string {
@@ -60,7 +59,10 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   const heroPhotos = photos.filter((p) => !p.eventId || events.find((e) => e.id === p.eventId)?.kind === "created");
   const following = watchers.includes(ctx.email) || wo.reportedBy === ctx.email || wo.assignee === ctx.email;
   const late = isOverdue(wo, ctx.today);
-  const reporter = wo.reportedBy === "scheduled" ? "Recurring schedule" : nameOf(wo.reportedBy, ctx.people);
+  const reporter = wo.reportedBy === "scheduled" ? "Recurring schedule" : wo.reportedBy === ctx.email ? "You" : nameOf(wo.reportedBy, ctx.people);
+  const st = standing(wo, ctx.people);
+  const where = [wo.areaName, wo.itemName].filter(Boolean).join(", ");
+  const flag = active && (wo.priority === "urgent" || wo.priority === "high") ? PRIORITY_LABEL[wo.priority] : null;
 
   return (
     <main className="fx-page">
@@ -76,73 +78,42 @@ export default async function JobPage({ params, searchParams }: { params: Promis
       )}
       {sp.metoo && <div className="fx-notice ok">Added your note to this job, so it isn&apos;t reported twice.</div>}
 
+      <header className={`fx-jobhead tone-${st.tone}`}>
+        <span className="no">
+          <span className="sr">Job </span>
+          {wo.number}
+        </span>
+        <div className="txt">
+          <h1>{wo.title}</h1>
+          {where && <p className="where">{where}</p>}
+          {(flag || wo.scheduleId || wo.status === "cancelled") && (
+            <p className="fx-ticket-meta">
+              {flag && <span className={`flag ${wo.priority}`}>{flag}</span>}
+              {wo.status === "cancelled" && <span className="state">Cancelled</span>}
+              {wo.scheduleId && <span className="due">Recurring</span>}
+            </p>
+          )}
+        </div>
+      </header>
+
+      <Track wo={wo} people={ctx.people} me={ctx.email} today={ctx.today} />
+      {wo.status === "on_hold" && (
+        <p className="fx-holdnote">
+          {wo.holdReason ?? "Waiting"}.
+          {wo.expectedOn && <strong> {wo.expectedOn < ctx.today ? `Was expected ${shortDate(wo.expectedOn)}.` : `Expected ${shortDate(wo.expectedOn)}.`}</strong>}
+        </p>
+      )}
+
+      {wo.details && <p className="fx-details">{wo.details}</p>}
       <Gallery photos={heroPhotos} hero />
 
-      <div className="fx-wo-head">
-        <span className="fx-wo-num">#{wo.number}</span>
-        <StatusPill status={wo.status} />
-        <PrioTag priority={wo.priority} />
-        {wo.scheduleId && <span className="fx-badge gray">Recurring</span>}
-      </div>
-      <h1 className="fx-wo-title">{wo.title}</h1>
-      {active && (
-        <div className="fx-stands">
-          {wo.seenAt ? (
-            <span>
-              <strong>Seen</strong> by {nameOf(wo.seenBy, ctx.people)} · {when(wo.seenAt)}
-            </span>
-          ) : (
-            <span className="no">Not seen by the maintenance team yet</span>
-          )}
-          {wo.status === "in_progress" && wo.assignee && (
-            <span>
-              <strong>{wo.assignee === ctx.email ? "You're" : `${nameOf(wo.assignee, ctx.people)}'s`}</strong> on it
-            </span>
-          )}
-        </div>
-      )}
-      {wo.status === "on_hold" && (
-        <div className="fx-hold">
-          Waiting{wo.holdReason ? `: ${wo.holdReason}` : ""}
-          {wo.expectedOn && (
-            <div style={{ fontWeight: 650, marginTop: 2 }}>
-              {wo.expectedOn < ctx.today ? `Was expected ${shortDate(wo.expectedOn)}` : `Expected ${shortDate(wo.expectedOn)}`}
-            </div>
-          )}
-        </div>
-      )}
-      {wo.details && <p className="fx-details">{wo.details}</p>}
+      <JobControls wo={wo} role={ctx.role} me={ctx.email} people={ctx.people} today={ctx.today} />
+      <JobFacts wo={wo} role={ctx.role} me={ctx.email} reporter={reporter} late={late} />
 
-      <div className="fx-facts">
-        <div className="fx-fact">
-          <div className="k">Where</div>
-          <div className="v">
-            {wo.areaName ?? "Not given"}
-            {wo.spot && <div className="fx-hint">{wo.spot}</div>}
-          </div>
-        </div>
-        <div className="fx-fact">
-          <div className="k">Equipment</div>
-          <div className="v">{wo.itemId ? <Link href={`/admin/fix-me/equipment/${wo.itemId}`}>{wo.itemName}</Link> : "—"}</div>
-        </div>
-        <div className="fx-fact">
-          <div className="k">Reported</div>
-          <div className="v">
-            {reporter}, {age(wo.createdAt)} ago
-          </div>
-        </div>
-        <div className="fx-fact">
-          <div className="k">When</div>
-          <div className="v" style={late ? { color: "#b3262c", fontWeight: 650 } : undefined}>
-            {wo.dueOn ? `${late ? "Overdue · needed " : "Needed by "}${shortDate(wo.dueOn)}` : "No date"}
-            {wo.timingNote && <div className="fx-hint">Best time: {wo.timingNote}</div>}
-          </div>
-        </div>
-      </div>
-
-      <JobControls wo={wo} role={ctx.role} me={ctx.email} people={ctx.people} following={following} today={ctx.today} />
-
-      <h2 className="fx-h2">Updates</h2>
+      <h2 className="fx-h2">
+        Updates
+        <FollowToggle id={wo.id} following={following} />
+      </h2>
       <ol className="fx-thread">
         {events.map((e) =>
           e.kind === "comment" ? (
@@ -150,7 +121,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
               <Avatar email={e.actor} people={ctx.people} />
               <div>
                 <div className="fx-ev-head">
-                  <strong>{nameOf(e.actor, ctx.people)}</strong> · {when(e.createdAt)}
+                  <strong>{nameOf(e.actor, ctx.people)}</strong> <time dateTime={e.createdAt}>{stamp(e.createdAt)}</time>
                 </div>
                 {e.body && <div className="fx-ev-body">{e.body}</div>}
                 {e.photos.length > 0 && <Gallery photos={e.photos} />}
@@ -161,7 +132,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
               <span className="dot" />
               <div>
                 <div className="fx-ev-head">
-                  <strong>{e.actor ? nameOf(e.actor, ctx.people) : "Fix Me"}</strong> {activity(e, ctx.people)} · {when(e.createdAt)}
+                  <strong>{e.actor ? nameOf(e.actor, ctx.people) : "Fix Me"}</strong> {activity(e, ctx.people)} <time dateTime={e.createdAt}>{stamp(e.createdAt)}</time>
                 </div>
                 {e.kind === "status" && e.toValue !== "on_hold" && e.body && <div className="fx-ev-body">{e.body}</div>}
               </div>
@@ -170,6 +141,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
         )}
       </ol>
       <CommentBox id={wo.id} />
+      <JobManage wo={wo} role={ctx.role} me={ctx.email} team={ctx.team} />
     </main>
   );
 }

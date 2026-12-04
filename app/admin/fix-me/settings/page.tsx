@@ -55,7 +55,7 @@ export default async function SettingsPage() {
           </div>
           <p className="fx-hint" style={{ marginTop: 14 }}>
             Who can use Fix Me, and as what (admin, maintenance team or reporter), is set in{" "}
-            <Link href="/admin/people" style={{ color: "#4b5a33", fontWeight: 650 }}>
+            <Link href="/admin/people" style={{ color: "var(--olive)", fontWeight: 650 }}>
               People &amp; access
             </Link>
             .

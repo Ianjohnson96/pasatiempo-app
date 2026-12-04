@@ -145,7 +145,7 @@ export default function InstallCard({ vapidKey }: { vapidKey: string | null }) {
             </p>
           </>
         )}
-        {error && <p className="fx-hint" style={{ color: "#b3262c" }}>{error}</p>}
+        {error && <p className="fx-hint" style={{ color: "var(--red)" }}>{error}</p>}
         <button className="fx-linkbtn" onClick={dismiss}>
           Not now
         </button>

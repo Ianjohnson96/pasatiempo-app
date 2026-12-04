@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { age, compareWorkOrders, FILTER_LABEL, initials, isActive, isOverdue, matchesFilter, matchesSearch, nameOf, type ListFilter } from "@/lib/maintenance/rules";
+import { age, compareWorkOrders, FILTER_LABEL, isActive, isOverdue, matchesFilter, matchesSearch, nameOf, type ListFilter } from "@/lib/maintenance/rules";
 import { DEPARTMENT_LABEL, PRIORITY_LABEL, STATUS_LABEL, type Area, type Department, type MxPerson, type WorkOrder } from "@/lib/maintenance/types";
-import { SeenMark, whereItStands } from "./bits";
-import Icon from "./Icon";
+import { JobRow, standing } from "./bits";
 
 // The Jobs tab: every job, filterable in one tap. Urgent sorts to the top.
 // Phones get rows with photos; a desk screen gets a sortable table.
@@ -125,44 +124,9 @@ export default function JobList({ jobs, people, areas, me, today, team }: { jobs
       ) : (
         <>
           <div className="fx-list fx-only-narrow">
-            {shown.map((w) => {
-              const late = isOverdue(w, today);
-              return (
-                <Link key={w.id} href={`/admin/fix-me/wo/${w.number}`} className={`fx-row${w.priority === "urgent" && isActive(w.status) ? " urgent" : ""}`}>
-                  {w.thumb ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL; next/image would cache it
-                    <img className="fx-thumb" src={w.thumb} alt="" loading="lazy" />
-                  ) : (
-                    <span className="fx-thumb">
-                      <Icon name={w.scheduleId ? "repeat" : "wrench"} />
-                    </span>
-                  )}
-                  <span className="fx-row-main">
-                    <span className="fx-row-title">{w.title}</span>
-                    <span className="fx-row-meta">
-                      <span>#{w.number}</span>
-                      {w.areaName && <span>{w.areaName}</span>}
-                      {w.dueOn && isActive(w.status) ? (
-                        <span className={late ? "late" : undefined}>{late ? "Overdue" : w.dueOn === today ? "Needed today" : `By ${Number(w.dueOn.slice(5, 7))}/${Number(w.dueOn.slice(8))}`}</span>
-                      ) : (
-                        <span>{age(w.createdAt)} ago</span>
-                      )}
-                    </span>
-                    {whereItStands(w, people) && <span className="fx-row-stands">{whereItStands(w, people)}</span>}
-                  </span>
-                  <span className="fx-row-side">
-                    {(w.priority === "urgent" || w.priority === "high") && isActive(w.status) && <span className={`fx-prio ${w.priority}`}>{PRIORITY_LABEL[w.priority]}</span>}
-                    <span className={`fx-status ${w.status}`}>{STATUS_LABEL[w.status]}</span>
-                    {w.status === "open" && <SeenMark wo={w} people={people} />}
-                    {w.assignee && w.status === "in_progress" && (
-                      <span className="fx-avatar" title={`${nameOf(w.assignee, people)} is on it`}>
-                        {initials(nameOf(w.assignee, people))}
-                      </span>
-                    )}
-                  </span>
-                </Link>
-              );
-            })}
+            {shown.map((w) => (
+              <JobRow key={w.id} wo={w} people={people} today={today} />
+            ))}
           </div>
           <div className="fx-only-wide">
             <table className="fx-table">
@@ -191,7 +155,7 @@ export default function JobList({ jobs, people, areas, me, today, team }: { jobs
                       <span className={`fx-prio ${w.priority}`}>{PRIORITY_LABEL[w.priority]}</span>
                     </td>
                     <td>
-                      <span className={`fx-status ${w.status}`}>{STATUS_LABEL[w.status]}</span>
+                      <span className={`fx-state tone-${standing(w, people).tone}`}>{STATUS_LABEL[w.status]}</span>
                     </td>
                     <td>
                       {w.assignee && isActive(w.status) ? (

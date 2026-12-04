@@ -155,7 +155,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         <div className="fx-list">
           {dayEvents.map((e) => (
             <Link key={e.key} href={e.href} className="fx-row fx-item-row">
-              <span className="fx-item-ico" style={e.kind === "late" ? { background: "#f8e6e4", color: "#b3262c" } : undefined}>
+              <span className="fx-item-ico" style={e.kind === "late" ? { background: "var(--red-tint)", color: "var(--red)" } : undefined}>
                 <Icon name={e.kind === "planned" ? "repeat" : e.kind === "done" ? "check" : "wrench"} />
               </span>
               <span className="fx-row-main">

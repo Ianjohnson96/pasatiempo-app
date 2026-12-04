@@ -2,9 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { deleteWorkOrder, setDueDate, setPriority, setStatus, toggleFollow } from "@/lib/maintenance/actions";
-import { can, nameOf, primaryStep } from "@/lib/maintenance/rules";
-import { HOLD_REASONS, PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, type MxPerson, type MxRole, type Priority, type Status, type WorkOrder } from "@/lib/maintenance/types";
+import { setStatus } from "@/lib/maintenance/actions";
+import { can, nameOf } from "@/lib/maintenance/rules";
+import { HOLD_REASONS, STATUS_LABEL, type MxPerson, type MxRole, type Status, type WorkOrder } from "@/lib/maintenance/types";
 import Icon from "./Icon";
 
 // Everything you can do to a job, sized for a thumb.
@@ -16,7 +16,8 @@ import Icon from "./Icon";
 // The person who reported it: Mark completed (it's sorted) while it's open,
 // and Still broken once the team has marked it done.
 //
-// Every button maps to a server action that checks the role again.
+// Every button maps to a server action that checks the role again. The
+// facts (urgency, needed by), Follow and Cancel/Delete live in JobExtras.
 
 type Panel = null | "hold" | "done" | "complete" | "reopen";
 
@@ -27,14 +28,12 @@ export default function JobControls({
   role,
   me,
   people,
-  following,
   today,
 }: {
   wo: WorkOrder;
   role: MxRole;
   me: string;
   people: MxPerson[];
-  following: boolean;
   today: string;
 }) {
   const router = useRouter();
@@ -53,8 +52,6 @@ export default function JobControls({
   const team = can(role, "status", me, wo);
   const canComplete = !team && can(role, "complete", me, wo);
   const canReopen = !team && can(role, "reopen", me, wo);
-  const canCancel = can(role, "cancel", me, wo) && wo.status !== "cancelled" && wo.status !== "done";
-  const canDelete = can(role, "delete", me, wo);
   const active = wo.status === "open" || wo.status === "in_progress" || wo.status === "on_hold";
   const toggle = (p: Panel) => setPanel((cur) => (cur === p ? null : p));
 
@@ -89,37 +86,45 @@ export default function JobControls({
               : `Moved to ${STATUS_LABEL[to]}`,
     );
 
-  const step = primaryStep(wo.status);
-  const onIt = wo.assignee ? (wo.assignee === me ? "You" : nameOf(wo.assignee, people)) : null;
+  if (!team && !canComplete && !canReopen) return null;
+
+  // The team's one obvious next step, big; the others beside it.
+  const primary: { label: string; act: () => void; icon?: boolean } | null = !active
+    ? null
+    : wo.status === "in_progress"
+      ? { label: "Mark done", act: () => toggle("done"), icon: true }
+      : { label: wo.status === "on_hold" ? "Back to work" : "Start", act: () => move("in_progress") };
 
   return (
-    <div className="fx-card" style={{ marginTop: 12 }}>
+    <section className="fx-actions" aria-label="Update this job">
       {team && (
         <>
-          <div className="fx-steps">
-            {active ? (
-              <>
+          {active ? (
+            <div className="fx-actbar">
+              {primary && (
+                <button className="fx-btn big" disabled={pending} aria-expanded={primary.icon ? panel === "done" : undefined} onClick={primary.act}>
+                  {primary.icon && <Icon name="check" />} {primary.label}
+                </button>
+              )}
+              <div className="fx-actbar-row">
+                <button className="fx-btn ghost" disabled={pending} aria-expanded={panel === "hold"} onClick={() => toggle("hold")}>
+                  {wo.status === "on_hold" ? "Update waiting" : "Waiting on something"}
+                </button>
                 {wo.status !== "in_progress" && (
-                  <button className="fx-btn" disabled={pending} onClick={() => move("in_progress")}>
-                    {step.to === "in_progress" ? step.label : "Start"}
+                  <button className="fx-btn ghost" disabled={pending} aria-expanded={panel === "done"} onClick={() => toggle("done")}>
+                    <Icon name="check" /> Mark done
                   </button>
                 )}
-                <button className={`fx-btn${wo.status === "in_progress" ? "" : " ghost"}`} disabled={pending} onClick={() => toggle("done")}>
-                  <Icon name="check" /> Mark done
-                </button>
-                <button className="fx-btn ghost" disabled={pending} onClick={() => toggle("hold")}>
-                  {wo.status === "on_hold" ? "Update waiting" : "Waiting…"}
-                </button>
-              </>
-            ) : (
-              <button className="fx-btn ghost" disabled={pending} onClick={() => move("open")}>
-                Reopen
-              </button>
-            )}
-          </div>
+              </div>
+            </div>
+          ) : (
+            <button className="fx-btn ghost" disabled={pending} onClick={() => move("open")}>
+              Reopen
+            </button>
+          )}
 
           {panel === "done" && (
-            <div className="fx-holdbox">
+            <div className="fx-panel">
               <label className="fx-field">
                 <span className="fx-label">
                   What was done? <span className="opt">optional, but it builds the equipment&apos;s history</span>
@@ -136,7 +141,7 @@ export default function JobControls({
           )}
 
           {panel === "hold" && (
-            <div className="fx-holdbox">
+            <div className="fx-panel">
               <span className="fx-label">What is it waiting on?</span>
               <div className="fx-pick" style={{ marginBottom: 10 }}>
                 {HOLD_REASONS.map((r) => (
@@ -187,7 +192,7 @@ export default function JobControls({
             <Icon name="check" /> Mark completed
           </button>
           {panel === "complete" && (
-            <div className="fx-holdbox">
+            <div className="fx-panel">
               <span className="fx-label">Is it sorted?</span>
               <div className="fx-pick" style={{ marginBottom: 10 }}>
                 {COMPLETE_REASONS.map((r) => (
@@ -214,7 +219,7 @@ export default function JobControls({
             Still broken
           </button>
           {panel === "reopen" && (
-            <div className="fx-holdbox">
+            <div className="fx-panel">
               <label className="fx-field">
                 <span className="fx-label">What&apos;s still wrong?</span>
                 <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Leaking again this morning." />
@@ -230,76 +235,8 @@ export default function JobControls({
         </>
       )}
 
-      <div className="fx-facts" style={{ margin: team || canComplete || canReopen ? "14px 0 0" : 0 }}>
-        <div className="fx-fact">
-          <div className="k">On it</div>
-          <div className="v">{active && onIt ? onIt : active ? "Nobody yet" : "—"}</div>
-        </div>
-        <div className="fx-fact">
-          <div className="k">Urgency</div>
-          {can(role, "priority", me, wo) ? (
-            <select value={wo.priority} disabled={pending} onChange={(e) => run(() => setPriority(wo.id, e.target.value as Priority), "Urgency changed")}>
-              {PRIORITIES.map((p) => (
-                <option key={p} value={p}>
-                  {PRIORITY_LABEL[p]}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <div className="v">{PRIORITY_LABEL[wo.priority]}</div>
-          )}
-        </div>
-        <div className="fx-fact">
-          <div className="k">Needed by</div>
-          {can(role, "priority", me, wo) ? (
-            <input type="date" defaultValue={wo.dueOn ?? ""} disabled={pending} onBlur={(e) => e.target.value !== (wo.dueOn ?? "") && run(() => setDueDate(wo.id, e.target.value || null), "Date saved")} />
-          ) : (
-            <div className="v">{wo.dueOn ?? "No date"}</div>
-          )}
-        </div>
-        <div className="fx-fact">
-          <div className="k">Updates</div>
-          <button className="fx-linkbtn" disabled={pending} onClick={() => run(() => toggleFollow(wo.id), following ? "Unfollowed" : "Following")}>
-            {following ? "Following ✓" : "Follow this job"}
-          </button>
-        </div>
-      </div>
-
-      {(canCancel || canDelete) && (
-        <div className="fx-btns" style={{ marginTop: 12 }}>
-          {canCancel && (
-            <button
-              className="fx-btn ghost small"
-              disabled={pending}
-              onClick={() => {
-                const reason = prompt("Why cancel it? (Duplicate, not a problem…)", "Duplicate");
-                if (reason !== null) move("cancelled", reason);
-              }}
-            >
-              {team ? "Cancel job" : "Cancel my report"}
-            </button>
-          )}
-          {canDelete && (
-            <button
-              className="fx-btn danger small"
-              disabled={pending}
-              onClick={() => {
-                if (!confirm(`Delete #${wo.number} and its photos for good? Cancelling keeps the history; deleting doesn't.`)) return;
-                start(async () => {
-                  const r = await deleteWorkOrder(wo.id);
-                  if (!r.ok) return setError(r.error);
-                  router.push("/admin/fix-me/jobs");
-                });
-              }}
-            >
-              Delete
-            </button>
-          )}
-        </div>
-      )}
-
       {error && (
-        <div className="fx-notice err" role="alert" style={{ marginTop: 12, marginBottom: 0 }}>
+        <div className="fx-notice err" role="alert" style={{ marginTop: 10, marginBottom: 0 }}>
           {error}
         </div>
       )}
@@ -308,6 +245,6 @@ export default function JobControls({
           {toast}
         </div>
       )}
-    </div>
+    </section>
   );
 }

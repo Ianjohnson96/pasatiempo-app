@@ -13,27 +13,39 @@
    ========================================================================== */
 
 .fx {
-  --olive: #4b5a33;
-  --olive-deep: #2f3a20;
-  --olive-tint: #eef0e6;
-  --sand: #b8966a;
-  --sand-soft: #e7d9c3;
-  --sand-tint: #f5eee2;
-  --red: #b3262c;
-  --red-tint: #f8e6e4;
-  --slate: #5d6470;
-  --slate-tint: #eceef1;
-  --cream: #f6f2e9;
-  --paper: #fffdf8;
-  --ink: #1f2419;
-  --muted: #6b6a5c;
-  --line: #e4dccb;
-  --serif: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif;
-  --radius: 14px;
+  /* Colour comes off the club's logo: palm green, pine, sand and the
+     sombrero's red. The ground is a cool grey-green (a working tool, not
+     stationery); surfaces are white. Red means Urgent and nothing else. */
+  --olive: #546434; /* palm green: actions, "working on it" */
+  --olive-deep: #1e2916; /* pine: top bar, ink-strong, done */
+  --olive-tint: #e4e9da;
+  --sand: #a8814f; /* sand, darkened enough to read as text */
+  --sand-soft: #e6d8c2;
+  --sand-tint: #f5f0e7;
+  --red: #b41c14;
+  --red-tint: #fbe8e6;
+  --slate: #4f5b6b; /* waiting */
+  --slate-tint: #e7ebf0;
+  --cream: #eceee7; /* page ground */
+  --paper: #ffffff;
+  --ink: #1b2114;
+  --muted: #5d6555;
+  --line: #d9ddd0;
+  --hover: #f4f6f0;
+  /* Barlow: modelled on California's highway signs. Plain, sturdy and easy
+     to read in sun in the cart barn. The semi-condensed cut sets job
+     numbers and headings; the regular cut everything else. */
+  --sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --display: "Barlow Semi Condensed", "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --serif: var(--display); /* old name, kept so every heading follows */
+  --radius: 10px;
+  --radius-sm: 6px;
   --tap: 48px;
   --tabbar: 68px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--cream);
@@ -77,8 +89,10 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-family: var(--serif);
-  font-size: 20px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 21px;
+  letter-spacing: 0.01em;
   color: #fff !important;
   white-space: nowrap;
 }
@@ -239,10 +253,11 @@
   max-width: 1080px;
 }
 .fx-h1 {
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: 28px;
-  line-height: 1.15;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 30px;
+  line-height: 1.1;
+  letter-spacing: -0.005em;
   margin: 0 0 4px;
 }
 .fx-sub {
@@ -251,8 +266,8 @@
   font-size: 15px;
 }
 .fx-h2 {
-  font-family: var(--serif);
-  font-weight: 400;
+  font-family: var(--display);
+  font-weight: 600;
   font-size: 20px;
   margin: 26px 0 10px;
   display: flex;
@@ -267,7 +282,7 @@
   margin-left: auto;
   font-size: 14px;
   color: var(--olive) !important;
-  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--sans);
   font-weight: 600;
 }
 .fx-back {
@@ -469,7 +484,7 @@
 }
 .fx-status.open {
   background: var(--sand-tint);
-  color: #8a6a3f;
+  color: #7a5c33;
 }
 .fx-status.in_progress {
   background: var(--olive-tint);
@@ -585,7 +600,7 @@
 }
 .fx-card-title {
   font-family: var(--serif);
-  font-weight: 400;
+  font-weight: 600;
   font-size: 18px;
   margin: 0 0 12px;
 }
@@ -622,7 +637,7 @@
 .fx textarea {
   width: 100%;
   min-height: var(--tap);
-  border: 1px solid #d7ccb6;
+  border: 1px solid #c9cfbf;
   border-radius: 10px;
   background: #fff;
   padding: 10px 12px;
@@ -737,7 +752,7 @@
   gap: 8px;
   min-height: var(--tap);
   padding: 0 20px;
-  border-radius: 999px;
+  border-radius: 8px;
   border: 1px solid transparent;
   background: var(--olive);
   color: #fff !important;
@@ -814,7 +829,7 @@
   gap: 6px;
   width: 100%;
   min-height: 132px;
-  border: 2px dashed #d7ccb6;
+  border: 2px dashed #c9cfbf;
   border-radius: var(--radius);
   background: var(--sand-tint);
   color: var(--olive-deep);
@@ -871,7 +886,7 @@
 .fx-photo-add {
   aspect-ratio: 1;
   border-radius: 10px;
-  border: 2px dashed #d7ccb6;
+  border: 2px dashed #c9cfbf;
   background: transparent;
   color: var(--olive);
   font: inherit;
@@ -969,7 +984,7 @@
 }
 .fx-wo-title {
   font-family: var(--serif);
-  font-weight: 400;
+  font-weight: 600;
   font-size: 26px;
   line-height: 1.2;
   margin: 0 0 8px;
@@ -1127,7 +1142,7 @@
   padding: 3px 9px;
   border-radius: 999px;
   background: var(--sand-tint);
-  color: #8a6a3f;
+  color: #7a5c33;
   white-space: nowrap;
 }
 .fx-badge.red {
@@ -1153,7 +1168,7 @@
 }
 .fx-cal-head h2 {
   font-family: var(--serif);
-  font-weight: 400;
+  font-weight: 600;
   font-size: 22px;
   margin: 0;
   flex: 1;
@@ -1226,7 +1241,7 @@
 .fx-cal-ev.planned {
   background: transparent;
   border: 1px dashed var(--sand);
-  color: #8a6a3f;
+  color: #7a5c33;
 }
 .fx-cal-ev.late {
   background: var(--red-tint);
@@ -1390,7 +1405,7 @@
   width: 48px;
   height: 28px;
   border-radius: 999px;
-  background: #d7ccb6;
+  background: #c9cfbf;
   position: relative;
   flex: none;
   cursor: pointer;
@@ -1448,7 +1463,7 @@
   display: block;
   color: var(--ink);
   font-family: var(--serif);
-  font-weight: 400;
+  font-weight: 600;
   font-size: 18px;
   margin-bottom: 4px;
 }
@@ -1621,7 +1636,7 @@
   font-weight: 650;
 }
 .fx-stands .no {
-  color: #8a6a3f;
+  color: #7a5c33;
 }
 .fx-mine-box {
   border-top: 1px solid var(--line);
@@ -1632,4 +1647,571 @@
   margin: 0 0 10px;
   font-size: 14px;
   color: var(--muted);
+}
+
+/* ==========================================================================
+   Round 3: the work-ticket look.
+   ========================================================================== */
+
+/* ---- A job in a list: a work ticket ------------------------------------- */
+
+.fx-ticket {
+  --tone: var(--sand);
+  display: grid;
+  grid-template-columns: 58px 1fr auto;
+  gap: 2px 12px;
+  align-items: start;
+  padding: 14px 14px 14px 0;
+  border-top: 1px solid var(--line);
+  position: relative;
+  min-height: 72px;
+}
+.fx-ticket:first-child {
+  border-top: 0;
+}
+.fx-ticket::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--tone);
+}
+.fx-ticket.tone-urgent {
+  --tone: var(--red);
+}
+.fx-ticket.tone-working {
+  --tone: var(--olive);
+}
+.fx-ticket.tone-waiting {
+  --tone: var(--slate);
+}
+.fx-ticket.tone-done,
+.fx-ticket.tone-cancelled {
+  --tone: var(--line);
+}
+@media (hover: hover) {
+  .fx-ticket:hover {
+    background: var(--hover);
+  }
+}
+.fx-ticket:active {
+  background: var(--hover);
+}
+/* The job number, set like the number on a printed work ticket. */
+.fx-ticket-no {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 19px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  text-align: right;
+  padding-right: 2px;
+}
+.fx-ticket.tone-urgent .fx-ticket-no {
+  color: var(--red);
+}
+.fx-ticket-main {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.fx-ticket-title {
+  font-weight: 600;
+  font-size: 16.5px;
+  line-height: 1.3;
+  color: var(--ink);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.fx-ticket.tone-done .fx-ticket-title,
+.fx-ticket.tone-cancelled .fx-ticket-title {
+  color: var(--muted);
+}
+.fx-ticket-where {
+  font-size: 14px;
+  color: var(--muted);
+}
+.fx-ticket-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  font-size: 14px;
+  margin-top: 4px;
+}
+.fx-ticket-meta .state {
+  font-weight: 600;
+  color: var(--ink);
+}
+.fx-ticket.tone-new .state {
+  color: #7a5c33;
+}
+.fx-ticket.tone-working .state {
+  color: var(--olive);
+}
+.fx-ticket.tone-waiting .state {
+  color: var(--slate);
+}
+.fx-ticket.tone-done .state,
+.fx-ticket.tone-cancelled .state {
+  color: var(--muted);
+  font-weight: 500;
+}
+.fx-ticket-meta .due {
+  color: var(--muted);
+}
+.fx-ticket-meta .late {
+  color: var(--red);
+  font-weight: 600;
+}
+.fx-ticket-meta .flag {
+  font-weight: 700;
+}
+.fx-ticket-meta .flag.urgent {
+  color: #fff;
+  background: var(--red);
+  border-radius: 4px;
+  padding: 0 6px;
+}
+.fx-ticket-meta .flag.high {
+  color: var(--red);
+}
+.fx-ticket-photo {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+/* The status word in the desk table. */
+.fx-state {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.fx-state.tone-urgent {
+  color: var(--red);
+}
+.fx-state.tone-new {
+  color: #7a5c33;
+}
+.fx-state.tone-working {
+  color: var(--olive);
+}
+.fx-state.tone-waiting {
+  color: var(--slate);
+}
+.fx-state.tone-done,
+.fx-state.tone-cancelled {
+  color: var(--muted);
+}
+
+/* ---- Home: the board strip (where everything stands, in one line) -------- */
+
+.fx-board {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin: 14px 0 6px;
+}
+.fx-board a {
+  padding: 10px 12px 11px;
+  border-left: 1px solid var(--line);
+  display: grid;
+  gap: 1px;
+}
+.fx-board a:first-child {
+  border-left: 0;
+}
+.fx-board .n {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 26px;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.fx-board .l {
+  font-size: 13.5px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.fx-board a.zero .n {
+  color: #a3a99a;
+}
+.fx-board a.urgent:not(.zero) {
+  background: var(--red);
+  color: #fff;
+}
+.fx-board a.urgent:not(.zero) .l {
+  color: #ffdcd8;
+}
+@media (hover: hover) {
+  .fx-board a:hover {
+    background: var(--hover);
+  }
+  .fx-board a.urgent:not(.zero):hover {
+    background: #9c170f;
+  }
+}
+.fx-board-note {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 0 0 4px;
+}
+.fx-board-note a {
+  color: var(--red) !important;
+  font-weight: 600;
+}
+
+/* A section heading's count sits beside it, quietly. */
+.fx-h2 .count {
+  font-family: var(--sans);
+  font-weight: 500;
+}
+
+/* The reporter's main action on Home. */
+.fx-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 56px;
+  border-radius: var(--radius);
+  background: var(--olive-deep);
+  color: #fff !important;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 19px;
+  margin: 14px 0 4px;
+}
+.fx-cta svg {
+  width: 22px;
+  height: 22px;
+}
+@media (hover: hover) {
+  .fx-cta:hover {
+    background: var(--olive);
+  }
+}
+
+/* ---- One job: the ticket header, the track, the facts --------------------- */
+
+.fx .sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.fx-jobhead {
+  --tone: var(--sand);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 14px;
+  align-items: start;
+  margin: 4px 0 18px;
+}
+.fx-jobhead.tone-urgent {
+  --tone: var(--red);
+}
+.fx-jobhead.tone-working {
+  --tone: var(--olive);
+}
+.fx-jobhead.tone-waiting {
+  --tone: var(--slate);
+}
+.fx-jobhead.tone-done,
+.fx-jobhead.tone-cancelled {
+  --tone: var(--muted);
+}
+/* The number as it would be stamped on a paper work ticket: big, in the
+   colour of where the job stands, with a bar under it. */
+.fx-jobhead .no {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 34px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--tone);
+  padding: 2px 0 6px;
+  border-bottom: 4px solid var(--tone);
+}
+.fx-jobhead h1 {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 25px;
+  line-height: 1.15;
+  margin: 0;
+  text-wrap: balance;
+}
+.fx-jobhead .where {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+.fx-jobhead .fx-ticket-meta {
+  margin: 6px 0 0;
+}
+
+/* Reported, Seen, Working on it (or Waiting), Fixed. */
+.fx-track {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 14px 12px 12px;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.3fr 0.75fr;
+  gap: 6px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.fx-track li {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  min-width: 0;
+  padding-top: 22px;
+}
+/* The line running between the steps: drawn from each node to the next. */
+.fx-track li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 16px;
+  right: -8px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.fx-track li.done:not(:last-child)::after {
+  background: var(--olive);
+}
+.fx-track .node {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 3px solid var(--line);
+  background: var(--paper);
+  z-index: 1;
+}
+.fx-track li.done .node {
+  background: var(--olive);
+  border-color: var(--olive);
+}
+.fx-track li.now .node {
+  border-color: var(--sand);
+  box-shadow: 0 0 0 4px var(--sand-tint);
+}
+.fx-track li.now.waiting .node {
+  border-color: var(--slate);
+  background: var(--slate);
+  box-shadow: 0 0 0 4px var(--slate-tint);
+}
+.fx-track li.now.urgent .node {
+  border-color: var(--red);
+  box-shadow: 0 0 0 4px var(--red-tint);
+}
+.fx-track .label {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.15;
+}
+.fx-track li.todo .label {
+  color: var(--muted);
+  font-weight: 500;
+}
+.fx-track li.now.waiting .label {
+  color: var(--slate);
+}
+.fx-track li.now.urgent .label {
+  color: var(--red);
+}
+.fx-track .detail {
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.fx-track .at {
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.fx-track li.now.waiting .detail,
+.fx-track li.now.waiting .at {
+  color: var(--slate);
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fx-track li.now .node {
+    animation: fx-now 2.4s var(--ease) infinite;
+  }
+}
+@keyframes fx-now {
+  50% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+@media (min-width: 600px) {
+  .fx-track {
+    padding: 18px 18px 16px;
+  }
+  .fx-track .label {
+    font-size: 17px;
+  }
+  .fx-track .detail,
+  .fx-track .at {
+    font-size: 13.5px;
+  }
+}
+
+.fx-holdnote {
+  margin: -6px 0 16px;
+  padding: 2px 0 2px 12px;
+  border-left: 3px solid var(--slate);
+  color: var(--slate);
+  font-size: 15px;
+}
+.fx-holdnote strong {
+  font-weight: 700;
+}
+.fx-details {
+  font-size: 16.5px;
+  margin: 0 0 14px;
+}
+
+/* The team's buttons: the one next step, full width; the rest beneath. */
+.fx-actions {
+  margin: 16px 0 6px;
+}
+.fx-actbar {
+  display: grid;
+  gap: 8px;
+}
+.fx-actbar-row {
+  display: flex;
+  gap: 8px;
+}
+.fx-actbar-row .fx-btn {
+  flex: 1 1 0;
+  padding: 0 12px;
+}
+.fx-btn.big {
+  min-height: 54px;
+  font-size: 17px;
+  width: 100%;
+}
+.fx-actions > .fx-btn.ghost {
+  width: 100%;
+}
+.fx-panel {
+  margin-top: 10px;
+  padding: 14px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+/* Facts: a plain list, label on the left. */
+.fx-dl {
+  margin: 18px 0 0;
+  border-top: 1px solid var(--line);
+}
+.fx-dl > div {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  gap: 12px;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.fx-dl dt {
+  color: var(--muted);
+  font-size: 14.5px;
+}
+.fx-dl dd {
+  margin: 0;
+  font-size: 15.5px;
+  min-width: 0;
+}
+.fx-dl dd .sub {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+}
+.fx-dl dd .urgent,
+.fx-dl dd .late,
+.fx-dl input.late {
+  color: var(--red) !important;
+  font-weight: 600;
+}
+.fx-dl select,
+.fx-dl input {
+  min-height: 40px !important;
+  padding: 6px 10px !important;
+  font-size: 15.5px !important;
+  max-width: 220px;
+}
+.fx .fx-link {
+  color: var(--olive) !important;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.fx-follow {
+  margin-left: auto;
+  font: inherit;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+.fx-follow[aria-pressed="true"] {
+  background: var(--olive-tint);
+  border-color: transparent;
+  color: var(--olive);
+}
+.fx-ev-head time {
+  margin-left: 6px;
+  white-space: nowrap;
+}
+.fx-ev.activity .fx-ev-head time {
+  display: block;
+  margin: 1px 0 0;
+  font-size: 12.5px;
+}
+
+.fx-manage {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-top: 28px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.fx-linkbtn.danger {
+  color: var(--red) !important;
 }

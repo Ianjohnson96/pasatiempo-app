@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Empty, JobRow } from "@/components/fix-me/bits";
+import Icon from "@/components/fix-me/Icon";
 import InstallCard from "@/components/fix-me/InstallCard";
 import { listWorkOrders } from "@/lib/maintenance/data";
 import { vapidPublicKey } from "@/lib/maintenance/notify";
@@ -12,11 +13,6 @@ import type { WorkOrder } from "@/lib/maintenance/types";
 // waiting. For reporters, where the things they sent in stand (seen? on it?
 // waiting on parts?) — the question this app exists to answer without a call.
 export const dynamic = "force-dynamic";
-
-function greeting(): string {
-  const h = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "America/Los_Angeles" }).format(new Date()));
-  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
-}
 
 export default async function FixMeHome() {
   const ctx = await pageCtx();
@@ -57,97 +53,71 @@ export default async function FixMeHome() {
       </>
     );
 
+  const count = (st: string) => open.filter((w) => w.status === st).length;
+  const board = [
+    { key: "urgent", n: urgent.length, label: "Urgent", href: "/admin/fix-me/jobs?f=urgent" },
+    { key: "new", n: count("open"), label: "New", href: "/admin/fix-me/jobs?f=new" },
+    { key: "working", n: count("in_progress"), label: "Working", href: "/admin/fix-me/jobs?f=in_progress" },
+    { key: "waiting", n: count("on_hold"), label: "Waiting", href: "/admin/fix-me/jobs?f=on_hold" },
+  ];
+  const mineOpen = myReports.filter((w) => isActive(w.status));
+
   return (
     <main className="fx-page">
-      <h1 className="fx-h1">
-        {greeting()}, {first.charAt(0).toUpperCase() + first.slice(1)}
-      </h1>
-      <p className="fx-sub">
-        {team
-          ? open.length
-            ? [
-                urgent.length && `${urgent.length} urgent`,
-                `${open.filter((w) => w.status === "open").length} new`,
-                `${open.filter((w) => w.status === "on_hold").length} waiting`,
-                overdue.length && `${overdue.length} overdue`,
-              ]
-                .filter(Boolean)
-                .join(" · ")
-            : "Nothing open right now."
-          : "Report what's broken, and see where your reports stand."}
-      </p>
-
       {failed && (
         <div className="fx-notice err">
-          Couldn&apos;t reach the Fix Me database. If this is new, run supabase/migration-maintenance.sql and add <code>maintenance</code> to the exposed schemas.
+          Fix Me can&apos;t reach its database right now, so this list may be out of date. Try again in a minute; if it keeps happening, tell Ian.
         </div>
       )}
 
-      <InstallCard vapidKey={vapidPublicKey()} />
-
-      <div className="fx-stats">
-        <Link href="/admin/fix-me/jobs?f=open" className="fx-stat">
-          <div className="n">{open.length}</div>
-          <div className="l">Open</div>
-        </Link>
-        <Link href="/admin/fix-me/jobs?f=urgent" className={`fx-stat${urgent.length ? " alert" : ""}`}>
-          <div className="n">{urgent.length}</div>
-          <div className="l">Urgent</div>
-        </Link>
-        {team ? (
-          <>
-            <Link href="/admin/fix-me/jobs?f=new" className="fx-stat">
-              <div className="n">{open.filter((w) => w.status === "open").length}</div>
-              <div className="l">New</div>
-            </Link>
-            <Link href="/admin/fix-me/jobs?f=on_hold" className="fx-stat">
-              <div className="n">{open.filter((w) => w.status === "on_hold").length}</div>
-              <div className="l">Waiting</div>
-            </Link>
-          </>
-        ) : (
-          <>
-            <Link href="/admin/fix-me/jobs?f=overdue" className="fx-stat">
-              <div className="n">{overdue.length}</div>
-              <div className="l">Overdue</div>
-            </Link>
-            <Link href="/admin/fix-me/jobs?f=reported" className="fx-stat">
-              <div className="n">{myReports.filter((w) => isActive(w.status)).length}</div>
-              <div className="l">My reports</div>
-            </Link>
-          </>
-        )}
-      </div>
-
       {team ? (
         <>
+          <h1 className="fx-h1">Open jobs</h1>
+          <nav className="fx-board" aria-label="Open jobs by stage">
+            {board.map((b) => (
+              <Link key={b.key} href={b.href} className={`${b.key}${b.n ? "" : " zero"}`}>
+                <span className="n">{b.n}</span>
+                <span className="l">{b.label}</span>
+              </Link>
+            ))}
+          </nav>
+          {overdue.length > 0 && (
+            <p className="fx-board-note">
+              <Link href="/admin/fix-me/jobs?f=overdue">
+                {overdue.length} past {overdue.length === 1 ? "its" : "their"} needed-by date
+              </Link>
+            </p>
+          )}
+          <InstallCard vapidKey={vapidPublicKey()} />
           {section("Urgent", urgent, "/admin/fix-me/jobs?f=urgent")}
           {section("New", fresh, "/admin/fix-me/jobs?f=new")}
-          {section("Working on it", working, "/admin/fix-me/jobs?f=in_progress")}
+          {section("Working on", working, "/admin/fix-me/jobs?f=in_progress")}
           {section("Waiting", waiting, "/admin/fix-me/jobs?f=on_hold")}
           {!failed && open.length === 0 && (
             <div style={{ marginTop: 20 }}>
-              <Empty title="All clear" action={{ href: "/admin/fix-me/report", label: "Report a problem" }}>
-                Nothing open anywhere on the property.
+              <Empty title="Nothing open" action={{ href: "/admin/fix-me/report", label: "Report a problem" }}>
+                Every job on the property is done. New reports show up here, and on your phone if alerts are on.
               </Empty>
             </div>
           )}
         </>
       ) : (
         <>
-          {section("Urgent right now", urgent, "/admin/fix-me/jobs?f=urgent", 3)}
-          {myReports.length ? (
-            section("Your reports", myReports, "/admin/fix-me/jobs?f=reported", 8)
-          ) : (
-            <div style={{ marginTop: 20 }}>
-              <Empty title="Spotted something broken?" action={{ href: "/admin/fix-me/report", label: "Report a problem" }}>
-                Snap a photo, say what&apos;s wrong, and it goes straight to the maintenance team.
-              </Empty>
-            </div>
-          )}
+          <h1 className="fx-h1">Hi {first.charAt(0).toUpperCase() + first.slice(1)}</h1>
+          <p className="fx-sub" style={{ marginBottom: 0 }}>
+            {mineOpen.length
+              ? `You have ${mineOpen.length} open ${mineOpen.length === 1 ? "report" : "reports"}.`
+              : "Spot something broken? Send it to maintenance."}
+          </p>
+          <Link href="/admin/fix-me/report" className="fx-cta">
+            <Icon name="plus" /> Report a problem
+          </Link>
+          <InstallCard vapidKey={vapidPublicKey()} />
+          {section("Your reports", myReports, "/admin/fix-me/jobs?f=reported", 8)}
+          {section("Urgent right now", urgent.filter((w) => w.reportedBy !== email), "/admin/fix-me/jobs?f=urgent", 3)}
         </>
       )}
-      {section("Recently fixed", recentlyDone, "/admin/fix-me/jobs?f=done", 5)}
+      {section("Recently fixed", recentlyDone, "/admin/fix-me/jobs?f=done", 4)}
     </main>
   );
 }
