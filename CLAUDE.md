@@ -100,6 +100,16 @@ tech | reporter), screens at `/admin/fix-me`, installable as its own phone app
   Working on it / Waiting / Done. Round 2 needs
   `supabase/migration-maintenance-2.sql` (additive columns) run first.
 
+## Email
+
+`lib/mail.ts` sends through **Resend's API** when `RESEND_API_KEY` is set
+(Vercel → Integrations → Resend sets it; from defaults to
+`Pasatiempo <noreply@pasatiempo.com>`, override with `MAIL_FROM`; the domain
+must be verified in Resend, DNS is on AWS Route 53). Otherwise it falls back
+to SMTP (`SMTP_*`). The app lives at `https://app.pasatiempo.com`
+(`NEXT_PUBLIC_SITE_URL`). Supabase's own auth emails (invite, reset) use the
+SMTP settings in the Supabase dashboard: see `supabase/auth-email-setup.md`.
+
 ## People & access: sign-ins
 
 `/admin/people` can send someone a sign-in instead of setting a password:

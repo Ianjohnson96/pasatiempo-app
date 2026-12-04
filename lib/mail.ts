@@ -1,27 +1,60 @@
 import nodemailer, { type Transporter } from "nodemailer";
 
 // Outgoing email for the app's own messages (Fix Me alerts and summary, report
-// reminders). Plain SMTP, so any provider works. The club uses Resend:
+// reminders, caddie and event emails). Two ways, in this order:
 //
-//   SMTP_HOST=smtp.resend.com  SMTP_PORT=465  SMTP_USER=resend
-//   SMTP_PASS=<Resend API key>  MAIL_FROM="Pasatiempo <noreply@pasatiempo.com>"
+// 1. Resend's API (the club's sender). Connect Resend to the Vercel project
+//    (Vercel → Integrations → Resend), which sets RESEND_API_KEY, or add the
+//    key by hand. From defaults to "Pasatiempo <noreply@pasatiempo.com>";
+//    override with MAIL_FROM. The from domain must be verified in Resend (the
+//    app lives at app.pasatiempo.com; mail comes from pasatiempo.com).
 //
-// MAIL_FROM must be on a domain verified in Resend (the app lives at
-// app.pasatiempo.com; mail can come from pasatiempo.com). MAIL_FROM is
-// required whenever SMTP_USER isn't itself an email address (with Resend it's
-// the word "resend").
-// Without these nothing is sent, and callers say so.
+// 2. Plain SMTP, any provider (e.g. Microsoft 365):
+//      SMTP_HOST  SMTP_PORT (587)  SMTP_USER  SMTP_PASS  MAIL_FROM
+//    MAIL_FROM is required when SMTP_USER isn't itself an email address.
+//
+// With neither, nothing is sent, and callers say so.
 
 let transport: Transporter | null = null;
 
-/** The From address: MAIL_FROM, else the SMTP user when that is an address (Microsoft 365 style). */
+export const DEFAULT_FROM = "Pasatiempo <noreply@pasatiempo.com>";
+
+const resendOn = () => !!process.env.RESEND_API_KEY;
+
+/** The From address: MAIL_FROM; with Resend, the club default; with SMTP, the SMTP user when that is an address. */
 function fromAddress(): string | null {
   if (process.env.MAIL_FROM) return process.env.MAIL_FROM;
+  if (resendOn()) return DEFAULT_FROM;
   return process.env.SMTP_USER?.includes("@") ? process.env.SMTP_USER : null;
 }
 
 export function mailConfigured(): boolean {
+  if (resendOn()) return true;
   return !!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS && fromAddress());
+}
+
+/** Which sender is in use, for settings pages. */
+export function mailProvider(): "resend" | "smtp" | null {
+  return resendOn() ? "resend" : mailConfigured() ? "smtp" : null;
+}
+
+/** Send through Resend's HTTP API (https://resend.com/docs/api-reference/emails/send-email). */
+async function sendWithResend(m: Mail, from: string): Promise<string | null> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 15_000); // a slow API must not stall a registration
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [m.to], subject: m.subject, text: m.text, html: m.html }),
+      signal: ctrl.signal,
+    });
+    if (res.ok) return null;
+    const body = (await res.json().catch(() => null)) as { message?: string } | null;
+    return `Resend refused the email (${res.status})${body?.message ? `: ${body.message}` : ""}`;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function transporter(): Transporter {
@@ -53,6 +86,7 @@ export interface Mail {
 export async function sendMail(m: Mail): Promise<string | null> {
   if (!mailConfigured()) return "Email isn't set up.";
   try {
+    if (resendOn()) return await sendWithResend(m, fromAddress()!);
     await transporter().sendMail({ from: fromAddress()!, ...m });
     return null;
   } catch (e) {

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AppSettings, AreasEditor, MyAlerts } from "@/components/fix-me/SettingsForms";
 import { db, listAreas } from "@/lib/maintenance/data";
+import { mailProvider } from "@/lib/mail";
 import { vapidPublicKey } from "@/lib/maintenance/notify";
 import { pageCtx } from "@/lib/maintenance/page";
 import { getSettings } from "@/lib/maintenance/run";
@@ -36,6 +37,18 @@ export default async function SettingsPage() {
       {ctx.admin && (
         <>
           <h2 className="fx-h2">For everyone</h2>
+          {(() => {
+            const via = mailProvider();
+            return (
+              <div className={`fx-notice ${via ? "ok" : "err"}`}>
+                {via === "resend"
+                  ? "Email: connected to Resend. Alerts and the summary send from the club's address."
+                  : via === "smtp"
+                    ? "Email: sending through SMTP."
+                    : "Email isn't set up, so alerts and the summary only go out as phone alerts. Connect Resend to the Vercel project (Integrations → Resend), then redeploy."}
+              </div>
+            );
+          })()}
           <AppSettings initial={settings} />
           <div style={{ marginTop: 12 }}>
             <AreasEditor areas={areas} />
