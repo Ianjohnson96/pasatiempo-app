@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { APPS, type AppKey } from "@/lib/hub/apps";
-import { addPerson, resetPassword, setAccess, setPersonFlags, type Result } from "@/lib/hub/actions";
+import { addPerson, emailInvite, resetPassword, setAccess, setPersonFlags, signInLink, type Result } from "@/lib/hub/actions";
 
 export interface PersonRow {
   email: string;
@@ -17,13 +17,24 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 // Ticking an app starts at its everyday role (manager / staff); the top role is a deliberate choice.
 const startRole = (a: AppKey) => APPS[a].roles[1] ?? APPS[a].roles[0];
 
+// How a new person gets in. A copied link is the default: it needs no email set-up and no password to pass on.
+type Login = "link" | "email" | "password" | "none";
+const LOGIN_CHOICES: { value: Login; label: string }[] = [
+  { value: "link", label: "Make a sign-in link to send them" },
+  { value: "email", label: "Email them an invite" },
+  { value: "password", label: "Set a starting password" },
+  { value: "none", label: "Nothing — they already sign in" },
+];
+
 export default function PeopleManager({ me, isSuper, apps, rows }: { me: string; isSuper: boolean; apps: AppKey[]; rows: PersonRow[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pwFor, setPwFor] = useState<string | null>(null);
   const [pw, setPw] = useState("");
-  const blank = { name: "", email: "", password: "", grants: {} as Partial<Record<AppKey, string>> };
+  const [linkBox, setLinkBox] = useState<{ who: string; link: string; reset: boolean } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const blank = { name: "", email: "", password: "", login: "link" as Login, grants: {} as Partial<Record<AppKey, string>> };
   const [form, setForm] = useState(blank);
   const setGrant = (a: AppKey, role: string | null) => {
     const grants = { ...form.grants };
@@ -45,11 +56,65 @@ export default function PeopleManager({ me, isSuper, apps, rows }: { me: string;
   }
   const label = (r: PersonRow) => r.name || r.email;
 
+  /** Make a sign-in link (or send the invite email) and say so. `prefix` leads the message, e.g. "Pat is added." */
+  async function sendLogin(email: string, who: string, how: "link" | "email", prefix = ""): Promise<void> {
+    const lead = prefix ? prefix + " " : "";
+    if (how === "link") {
+      const r = await signInLink(email);
+      if (!r.ok) return setMsg({ ok: false, text: lead + r.error });
+      setCopied(false);
+      setLinkBox({ who, link: r.link, reset: r.type === "recovery" });
+      setMsg({ ok: true, text: `${lead}Sign-in link for ${who} is below. Copy it and send it to them.` });
+    } else {
+      const r = await emailInvite(email);
+      if (!r.ok) return setMsg({ ok: false, text: lead + r.error });
+      setMsg({
+        ok: true,
+        text: `${lead}${r.type === "invite" ? "Invite" : "Password reset email"} sent to ${email}. The link in it lets ${who} choose a password.`,
+      });
+    }
+  }
+  function login(r: PersonRow, how: "link" | "email") {
+    if (how === "email" && !confirm(`Email ${label(r)} a sign-in link at ${r.email}?`)) return;
+    setLinkBox(null);
+    start(() => sendLogin(r.email, label(r), how));
+  }
+  async function copy() {
+    if (!linkBox) return;
+    try {
+      await navigator.clipboard.writeText(linkBox.link);
+      setCopied(true);
+    } catch {
+      setMsg({ ok: false, text: "Couldn't copy. Select the link and copy it yourself." });
+    }
+  }
+
   return (
     <>
       {msg && (
         <div className="notice" style={{ marginBottom: 14, borderColor: msg.ok ? undefined : "var(--danger)", color: msg.ok ? undefined : "var(--danger)" }}>
           {msg.text}
+        </div>
+      )}
+
+      {linkBox && (
+        <div className="card" style={{ marginBottom: 14 }}>
+          <div style={{ fontWeight: 600, marginBottom: 6 }}>
+            {linkBox.reset ? "Password reset link" : "Sign-in link"} for {linkBox.who}
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <input type="text" readOnly value={linkBox.link} onFocus={(e) => e.target.select()} aria-label={`Sign-in link for ${linkBox.who}`} style={{ flex: "1 1 320px", fontSize: 13 }} />
+            <button className="btn small" type="button" onClick={copy}>
+              {copied ? "Copied" : "Copy link"}
+            </button>
+            <button className="btn small secondary" type="button" onClick={() => setLinkBox(null)}>
+              Done
+            </button>
+          </div>
+          <div className="hint">
+            Send it by text, Teams or email. It opens a page where they choose their password. It works once and expires after an hour, so make a
+            new one if it&apos;s late. Don&apos;t open it yourself: it would sign you in as them.
+          </div>
         </div>
       )}
 
@@ -142,9 +207,17 @@ export default function PeopleManager({ me, isSuper, apps, rows }: { me: string;
                   ) : (
                     <>
                       {r.active && (!r.isSuper || isSuper) && (
-                        <button className="btn small secondary" type="button" onClick={() => setPwFor(r.email)}>
-                          Set password
-                        </button>
+                        <>
+                          <button className="btn small secondary" type="button" disabled={pending} title="A one-time link to send them; they choose their own password" onClick={() => login(r, "link")}>
+                            Copy sign-in link
+                          </button>{" "}
+                          <button className="btn small secondary" type="button" disabled={pending} title="Supabase emails them the link (needs custom SMTP)" onClick={() => login(r, "email")}>
+                            Email invite
+                          </button>{" "}
+                          <button className="btn small secondary" type="button" onClick={() => setPwFor(r.email)}>
+                            Set password
+                          </button>
+                        </>
                       )}{" "}
                       {isSuper && r.email !== me && (
                         <button
@@ -174,11 +247,19 @@ export default function PeopleManager({ me, isSuper, apps, rows }: { me: string;
         onSubmit={(e) => {
           e.preventDefault();
           const names = chosen.map((a) => APPS[a].label);
-          run(
-            addPerson(form),
-            `${form.name || form.email} is added${names.length ? ` with ${names.join(", ").replace(/, ([^,]*)$/, " and $1")}` : ""}. Give them the web address, their email and the password you set.`,
-            () => setForm(blank),
-          );
+          const who = form.name.trim() || form.email.trim();
+          const email = form.email.trim().toLowerCase();
+          const added = `${who} is added${names.length ? ` with ${names.join(", ").replace(/, ([^,]*)$/, " and $1")}` : ""}.`;
+          const f = form;
+          setLinkBox(null);
+          start(async () => {
+            const r = await addPerson({ email: f.email, name: f.name, grants: f.grants, password: f.login === "password" ? f.password : undefined });
+            if (!r.ok) return setMsg({ ok: false, text: r.error });
+            setForm(blank);
+            router.refresh();
+            if (f.login === "link" || f.login === "email") await sendLogin(email, who, f.login, added);
+            else setMsg({ ok: true, text: f.login === "password" ? `${added} Give them the web address, their email and the password you set.` : added });
+          });
         }}
       >
         <div className="section-title" style={{ marginTop: 0 }}>Add someone</div>
@@ -192,10 +273,27 @@ export default function PeopleManager({ me, isSuper, apps, rows }: { me: string;
             <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
           </div>
           <div className="field">
-            <label>Starting password</label>
-            <input type="text" minLength={8} value={form.password} placeholder="8+ characters" onChange={(e) => setForm({ ...form, password: e.target.value })} />
-            <div className="hint">Leave blank if they already sign in to a Pasatiempo app.</div>
+            <label>How they&apos;ll sign in</label>
+            <select value={form.login} onChange={(e) => setForm({ ...form, login: e.target.value as Login })}>
+              {LOGIN_CHOICES.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+            <div className="hint">
+              {form.login === "link" && "You'll get a link to copy and send. They choose their own password."}
+              {form.login === "email" && "Supabase emails them a link. Needs custom SMTP set up in Supabase."}
+              {form.login === "password" && "You pick it and tell them. They can change it later."}
+              {form.login === "none" && "For people who already sign in to a Pasatiempo app."}
+            </div>
           </div>
+          {form.login === "password" && (
+            <div className="field">
+              <label>Starting password</label>
+              <input type="text" minLength={8} required value={form.password} placeholder="8+ characters" onChange={(e) => setForm({ ...form, password: e.target.value })} />
+            </div>
+          )}
         </div>
         <div className="field">
           <label>Apps they can open</label>

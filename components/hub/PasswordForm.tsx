@@ -6,7 +6,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { recordOwnPasswordChange } from "@/lib/hub/password";
 
-export default function PasswordForm({ email, fromReset }: { email: string; fromReset: boolean }) {
+export default function PasswordForm({ email, fromReset, firstTime = false }: { email: string; fromReset: boolean; firstTime?: boolean }) {
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -29,7 +29,7 @@ export default function PasswordForm({ email, fromReset }: { email: string; from
   return (
     <main className="wrap" style={{ maxWidth: 420 }}>
       <p className="eyebrow">Pasatiempo</p>
-      <h1>{fromReset ? "Set a new password" : "Change your password"}</h1>
+      <h1>{firstTime ? "Choose your password" : fromReset ? "Set a new password" : "Change your password"}</h1>
       <p style={{ color: "var(--muted)" }}>Signed in as {email}</p>
       <form onSubmit={onSubmit} style={{ marginTop: 20 }}>
         {msg && <p style={{ color: msg.ok ? "var(--accent)" : "#e8887b", marginTop: 0 }}>{msg.text}</p>}
