@@ -38,7 +38,7 @@ describe("sendMail", () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("https://api.resend.com/emails");
     expect(init.headers.Authorization).toBe("Bearer re_test");
-    expect(JSON.parse(init.body)).toEqual({ from: "Pasatiempo <noreply@pasatiempo.com>", to: ["pat@pasatiempo.com"], subject: "Hi", text: "Hello", html: "<p>Hello</p>" });
+    expect(JSON.parse(init.body)).toEqual({ from: "Pasatiempo <noreply@app.pasatiempo.com>", to: ["pat@pasatiempo.com"], subject: "Hi", text: "Hello", html: "<p>Hello</p>" });
   });
 
   it("uses MAIL_FROM when given", async () => {
@@ -62,7 +62,7 @@ describe("sendMail", () => {
     Object.assign(process.env, { SMTP_HOST: "smtp.resend.com", SMTP_USER: "resend", SMTP_PASS: "x" });
     const { mailConfigured } = await import("./mail");
     expect(mailConfigured()).toBe(false);
-    process.env.MAIL_FROM = "Pasatiempo <noreply@pasatiempo.com>";
+    process.env.MAIL_FROM = "Pasatiempo <noreply@app.pasatiempo.com>";
     expect(mailConfigured()).toBe(true);
   });
 });

@@ -12,9 +12,8 @@ only a few emails an hour. For staff to receive resets, set up your own SMTP:
 **Authentication → Emails → SMTP Settings → Enable custom SMTP**
 
 The club uses **Resend**: host `smtp.resend.com`, port `465`, username
-`resend`, password = a Resend API key, sender `noreply@pasatiempo.com` (the
-domain must be verified in Resend; `app.pasatiempo.com` is only where the app
-lives, so the mail domain can be `pasatiempo.com` or a subdomain of it). Any SMTP service works: Microsoft 365 (`smtp.office365.com`, port 587, a
+`resend`, password = a Resend API key, sender `noreply@app.pasatiempo.com` (the
+verified Resend domain is `app.pasatiempo.com`, so the sender must be on it). Any SMTP service works: Microsoft 365 (`smtp.office365.com`, port 587, a
 mailbox such as `noreply@pasatiempo.com` with SMTP AUTH turned on), Resend,
 SendGrid, Postmark. Set the sender name to "Pasatiempo".
 

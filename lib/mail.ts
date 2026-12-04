@@ -5,9 +5,9 @@ import nodemailer, { type Transporter } from "nodemailer";
 //
 // 1. Resend's API (the club's sender). Connect Resend to the Vercel project
 //    (Vercel → Integrations → Resend), which sets RESEND_API_KEY, or add the
-//    key by hand. From defaults to "Pasatiempo <noreply@pasatiempo.com>";
-//    override with MAIL_FROM. The from domain must be verified in Resend (the
-//    app lives at app.pasatiempo.com; mail comes from pasatiempo.com).
+//    key by hand. From defaults to "Pasatiempo <noreply@app.pasatiempo.com>";
+//    override with MAIL_FROM. The from domain must be verified in Resend:
+//    app.pasatiempo.com is (verified 2026-12-04), so send from @app.pasatiempo.com.
 //
 // 2. Plain SMTP, any provider (e.g. Microsoft 365):
 //      SMTP_HOST  SMTP_PORT (587)  SMTP_USER  SMTP_PASS  MAIL_FROM
@@ -17,7 +17,7 @@ import nodemailer, { type Transporter } from "nodemailer";
 
 let transport: Transporter | null = null;
 
-export const DEFAULT_FROM = "Pasatiempo <noreply@pasatiempo.com>";
+export const DEFAULT_FROM = "Pasatiempo <noreply@app.pasatiempo.com>";
 
 const resendOn = () => !!process.env.RESEND_API_KEY;
 
