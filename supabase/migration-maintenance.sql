@@ -8,7 +8,7 @@
 -- Registers the hub app `maintenance` with roles admin | tech | reporter
 -- (lib/hub/apps.ts) and creates the PRIVATE storage bucket
 -- `maintenance-photos` (photos are read through short-lived signed URLs).
--- Spec: docs/superpowers/specs/2026-12-04-maintenance-work-orders-design.md
+-- Spec: docs/superpowers/specs/2026-12-04-fix-me-design.md
 -- ============================================================================
 
 create extension if not exists pgcrypto;

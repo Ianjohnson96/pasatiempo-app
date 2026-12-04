@@ -59,11 +59,13 @@ export const APPS = {
   maintenance: {
     label: "Fix Me",
     home: "/admin/fix-me",
-    roles: ["admin", "tech", "reporter"],
+    // Reporter is second so it's the starting role when someone is added
+    // (PeopleManager starts on roles[1]): most people added only report.
+    roles: ["admin", "reporter", "tech"],
     roleHelp: {
       admin: "Everything: assign, close, equipment, schedules and people",
-      tech: "The maintenance team: take jobs, update status, edit equipment",
       reporter: "Report problems, follow them and comment",
+      tech: "The maintenance team: receives jobs, updates status, fixes them",
     },
   },
 } as const;
