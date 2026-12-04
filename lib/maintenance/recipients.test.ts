@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { recipients } from "./recipients";
+import type { MxPerson } from "./types";
+
+const people: MxPerson[] = [
+  { email: "ian@x", name: "Ian", role: "admin" },
+  { email: "tom@x", name: "Tom", role: "tech" },
+  { email: "rae@x", name: "Rae", role: "reporter" },
+];
+const base = { reportedBy: "rae@x", assignee: null, watchers: [], people };
+
+describe("alert recipients", () => {
+  it("tells the team about new work but not the reporter who sent it", () => {
+    const r = recipients({ kind: "created", priority: "normal" }, { ...base, actor: "rae@x" });
+    expect(r.push.sort()).toEqual(["ian@x", "tom@x"]);
+    expect(r.email).toEqual([]);
+  });
+
+  it("emails admins about urgent work", () => {
+    const r = recipients({ kind: "created", priority: "urgent" }, { ...base, actor: "rae@x" });
+    expect(r.email).toEqual(["ian@x"]);
+  });
+
+  it("never alerts the person who made the change", () => {
+    const r = recipients({ kind: "created", priority: "urgent" }, { ...base, actor: "ian@x" });
+    expect(r.push).toEqual(["tom@x"]);
+    expect(r.email).toEqual([]);
+  });
+
+  it("tells the assignee", () => {
+    const r = recipients({ kind: "assigned", to: "tom@x" }, { ...base, actor: "ian@x" });
+    expect(r).toEqual({ push: ["tom@x"], email: ["tom@x"] });
+  });
+
+  it("emails the reporter when it's done", () => {
+    const r = recipients({ kind: "status", to: "done" }, { ...base, assignee: "tom@x", watchers: ["ian@x"], actor: "tom@x" });
+    expect(r.push.sort()).toEqual(["ian@x", "rae@x"]);
+    expect(r.email).toEqual(["rae@x"]);
+  });
+
+  it("sends scheduled jobs to the assignee, else the techs", () => {
+    expect(recipients({ kind: "scheduled" }, { ...base, assignee: "ian@x", actor: null }).push).toEqual(["ian@x"]);
+    expect(recipients({ kind: "scheduled" }, { ...base, actor: null }).push).toEqual(["tom@x"]);
+  });
+});

@@ -1,0 +1,270 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
+import { addComment, createWorkOrder } from "@/lib/maintenance/actions";
+import { age } from "@/lib/maintenance/rules";
+import { DEPARTMENT_LABEL, DEPARTMENTS, PRIORITIES, PRIORITY_HINT, PRIORITY_LABEL, type Area, type Item, type MxPerson, type Priority, type WorkOrder } from "@/lib/maintenance/types";
+import PhotoPicker, { type Shot } from "./PhotoPicker";
+
+// Report a problem. One screen, start anywhere: a photo, what's wrong, where,
+// or the piece of equipment. Only "what's wrong" is required — if the form
+// asks for more than a text would, people go back to texting.
+//
+// Picking an area (or equipment) shows what's already open there, with "Me
+// too": adding to the existing job instead of reporting it twice.
+
+export default function ReportForm({
+  areas,
+  items,
+  open,
+  people,
+  team,
+  presetItem,
+  presetArea,
+}: {
+  areas: Area[];
+  items: Item[];
+  open: WorkOrder[];
+  people: MxPerson[];
+  team: boolean;
+  presetItem?: string;
+  presetArea?: string;
+}) {
+  const router = useRouter();
+  const preItem = items.find((i) => i.id === presetItem);
+  const [shots, setShots] = useState<Shot[]>([]);
+  const [title, setTitle] = useState("");
+  const [details, setDetails] = useState("");
+  const [areaId, setAreaId] = useState(preItem?.areaId ?? presetArea ?? "");
+  const [itemId, setItemId] = useState(preItem?.id ?? "");
+  const [spot, setSpot] = useState("");
+  const [priority, setPriority] = useState<Priority>("normal");
+  const [assignee, setAssignee] = useState("");
+  const [dueOn, setDueOn] = useState("");
+  const [more, setMore] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [metoo, setMetoo] = useState<string | null>(null);
+
+  const areaItems = useMemo(() => items.filter((i) => !areaId || i.areaId === areaId), [items, areaId]);
+  const dupes = useMemo(
+    () => (itemId ? open.filter((w) => w.itemId === itemId) : areaId ? open.filter((w) => w.areaId === areaId) : []).slice(0, 4),
+    [open, areaId, itemId],
+  );
+
+  function pickItem(id: string) {
+    setItemId(id);
+    const it = items.find((i) => i.id === id);
+    if (it?.areaId) setAreaId(it.areaId);
+  }
+
+  async function send() {
+    if (!title.trim()) {
+      setError("Say what's wrong in a few words.");
+      document.getElementById("fx-title")?.focus();
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const fd = new FormData();
+    fd.set("title", title);
+    fd.set("details", details);
+    fd.set("areaId", areaId);
+    fd.set("itemId", itemId);
+    fd.set("spot", spot);
+    fd.set("priority", priority);
+    if (team) {
+      fd.set("assignee", assignee);
+      fd.set("dueOn", dueOn);
+    }
+    for (const s of shots) fd.append("photos", s.file);
+    const res = await createWorkOrder(fd);
+    setBusy(false);
+    if (!res.ok) return setError(res.error);
+    router.push(`/admin/fix-me/wo/${res.value.number}?sent=1`);
+  }
+
+  async function meToo(wo: WorkOrder) {
+    setBusy(true);
+    setError(null);
+    const fd = new FormData();
+    fd.set("id", wo.id);
+    fd.set("body", title.trim() || details.trim() ? `Me too: ${[title.trim(), details.trim()].filter(Boolean).join(". ")}` : "Me too: still a problem.");
+    for (const s of shots) fd.append("photos", s.file);
+    const res = await addComment(fd);
+    setBusy(false);
+    if (!res.ok) return setError(res.error);
+    setMetoo(wo.title);
+    router.push(`/admin/fix-me/wo/${wo.number}?metoo=1`);
+  }
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        send();
+      }}
+    >
+      <div className="fx-card">
+        <PhotoPicker shots={shots} onChange={setShots} big />
+      </div>
+
+      <div className="fx-card">
+        <label className="fx-field">
+          <span className="fx-label">What&apos;s wrong?</span>
+          <input
+            id="fx-title"
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Ice machine leaking under the counter"
+            maxLength={140}
+            autoComplete="off"
+            enterKeyHint="next"
+          />
+        </label>
+        <label className="fx-field">
+          <span className="fx-label">
+            More detail <span className="opt">optional</span>
+          </span>
+          <textarea value={details} onChange={(e) => setDetails(e.target.value)} placeholder="When it started, what you tried, anything the team should know." rows={3} />
+        </label>
+      </div>
+
+      <div className="fx-card">
+        <span className="fx-label">Where?</span>
+        {DEPARTMENTS.map((d) => {
+          const list = areas.filter((a) => a.department === d);
+          if (!list.length) return null;
+          return (
+            <div key={d}>
+              <div className="fx-pick-group">{DEPARTMENT_LABEL[d]}</div>
+              <div className="fx-pick" role="group" aria-label={DEPARTMENT_LABEL[d]}>
+                {list.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    aria-pressed={areaId === a.id}
+                    onClick={() => {
+                      setAreaId(areaId === a.id ? "" : a.id);
+                      if (itemId && items.find((i) => i.id === itemId)?.areaId !== a.id) setItemId("");
+                    }}
+                  >
+                    {a.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+        <div className="fx-row2" style={{ marginTop: 14 }}>
+          <label className="fx-field">
+            <span className="fx-label">
+              Equipment <span className="opt">optional</span>
+            </span>
+            <select value={itemId} onChange={(e) => pickItem(e.target.value)}>
+              <option value="">{areaItems.length ? "Pick equipment…" : areaId ? "No equipment listed here" : "Pick an area first, or choose…"}</option>
+              {(areaId ? areaItems : items).map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.name}
+                  {i.tag ? ` (${i.tag})` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="fx-field">
+            <span className="fx-label">
+              Exactly where <span className="opt">optional</span>
+            </span>
+            <input type="text" value={spot} onChange={(e) => setSpot(e.target.value)} placeholder="Back corner, by the walk-in" maxLength={200} />
+          </label>
+        </div>
+
+        {dupes.length > 0 && (
+          <div className="fx-dupes">
+            <h3>Already reported here?</h3>
+            <p className="fx-hint" style={{ margin: "0 0 6px" }}>
+              If it&apos;s one of these, tap Me too. Your note and photos are added to that job instead.
+            </p>
+            {dupes.map((w) => (
+              <div key={w.id} className="fx-dupe">
+                <span className="t">
+                  <Link href={`/admin/fix-me/wo/${w.number}`}>{w.title}</Link>
+                  <small>
+                    #{w.number} · reported {age(w.createdAt)} ago
+                  </small>
+                </span>
+                <button type="button" className="fx-btn ghost small" onClick={() => meToo(w)} disabled={busy}>
+                  Me too
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="fx-card">
+        <span className="fx-label">How urgent?</span>
+        <div className="fx-seg stack-sm" style={{ "--n": 4 } as React.CSSProperties} role="group" aria-label="Priority">
+          {PRIORITIES.map((p) => (
+            <button key={p} type="button" className={p === "urgent" ? "urgent" : undefined} aria-pressed={priority === p} onClick={() => setPriority(p)}>
+              {PRIORITY_LABEL[p]}
+              <small>{PRIORITY_HINT[p]}</small>
+            </button>
+          ))}
+        </div>
+        {priority === "urgent" && (
+          <p className="fx-hint" style={{ color: "#b3262c", marginTop: 8 }}>
+            Urgent alerts the whole team right away, day or night. If anyone could get hurt, also call the manager on duty.
+          </p>
+        )}
+
+        {team && (
+          <>
+            {!more ? (
+              <button type="button" className="fx-linkbtn" style={{ marginTop: 10 }} onClick={() => setMore(true)}>
+                Assign it or set a due date
+              </button>
+            ) : (
+              <div className="fx-row2" style={{ marginTop: 14 }}>
+                <label className="fx-field">
+                  <span className="fx-label">Assign to</span>
+                  <select value={assignee} onChange={(e) => setAssignee(e.target.value)}>
+                    <option value="">Nobody yet</option>
+                    {people
+                      .filter((p) => p.role !== "reporter")
+                      .map((p) => (
+                        <option key={p.email} value={p.email}>
+                          {p.name || p.email}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <label className="fx-field">
+                  <span className="fx-label">Due</span>
+                  <input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
+                  <span className="fx-hint">Blank uses the usual target for this priority.</span>
+                </label>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {error && (
+        <div className="fx-notice err" role="alert" style={{ marginTop: 12 }}>
+          {error}
+        </div>
+      )}
+      {metoo && <div className="fx-notice ok">Added to &ldquo;{metoo}&rdquo;.</div>}
+
+      <div className="fx-actionbar">
+        <button type="submit" className="fx-btn block" disabled={busy}>
+          {busy ? "Sending…" : "Send to maintenance"}
+        </button>
+      </div>
+    </form>
+  );
+}

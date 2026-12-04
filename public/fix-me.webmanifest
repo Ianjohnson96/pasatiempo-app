@@ -1,0 +1,16 @@
+{
+  "name": "Pasatiempo Fix Me",
+  "short_name": "Fix Me",
+  "description": "Report what's broken and track every fix to done.",
+  "id": "/admin/fix-me",
+  "start_url": "/admin/fix-me",
+  "scope": "/admin/fix-me",
+  "display": "standalone",
+  "background_color": "#f6f2e9",
+  "theme_color": "#2f3a20",
+  "icons": [
+    { "src": "/fix-me-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/fix-me-icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/fix-me-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

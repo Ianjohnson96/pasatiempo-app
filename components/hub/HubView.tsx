@@ -23,6 +23,7 @@ export interface HubData {
   reports: { period: { key: string; label: string }; left: number; status: string }[];
   lsn: { clients: number; unpaid: number; pending: number; runningOut: number; ok: boolean } | null;
   sho?: { name: string | null; teams: number; decided: number; total: number; round: string | null; ok: boolean } | null;
+  mx?: { open: number; urgent: number; overdue: number; mine: number; ok: boolean } | null;
 }
 
 const DENIED: Record<string, string> = {
@@ -31,13 +32,22 @@ const DENIED: Record<string, string> = {
   merch: "You don't have access to the Merchandise Program.",
   lessons: "The Lesson Book is the teaching pro's own.",
   shootout: "You don't have access to the Shootouts.",
+  maintenance: "You don't have access to Fix Me.",
   super: "That page is for the super admin.",
   people: "Managing people is for app admins.",
 };
 
-const ROLE_LABEL: Record<string, string> = { admin: "admin", manager: "manager", staff: "staff", owner: "owner", viewer: "viewer" };
+const ROLE_LABEL: Record<string, string> = {
+  admin: "admin",
+  manager: "manager",
+  staff: "staff",
+  owner: "owner",
+  viewer: "viewer",
+  tech: "maintenance team",
+  reporter: "reporter",
+};
 
-export default function HubView({ email, isSuper, managesPeople, denied, apps, roles, ev, mhi, cad, sites, reports, lsn, sho }: HubData) {
+export default function HubView({ email, isSuper, managesPeople, denied, apps, roles, ev, mhi, cad, sites, reports, lsn, sho, mx }: HubData) {
   const see = (app: AppKey) => !!apps[app];
   const reportsLate = reports.some((r) => r.status === "overdue");
   const role = (app: AppKey) => {
@@ -45,7 +55,7 @@ export default function HubView({ email, isSuper, managesPeople, denied, apps, r
     return r ? <span className="badge gray">{isSuper ? "super admin" : ROLE_LABEL[r] ?? r}</span> : null;
   };
   const siteSwitch = (key: SiteKey) => (isSuper ? <SiteSwitch site={key} enabled={sites[key] !== false} /> : null);
-  const nothing = !see("events") && !see("caddie") && !see("merch") && !see("shootout") && !isSuper;
+  const nothing = !see("events") && !see("caddie") && !see("merch") && !see("shootout") && !see("maintenance") && !isSuper;
 
   // Stagger index, counted over the tiles actually shown so the arrival
   // animation never pauses for one this person cannot see.
@@ -188,6 +198,37 @@ export default function HubView({ email, isSuper, managesPeople, denied, apps, r
                 </>
               }
               cta="Manage"
+            />
+          )}
+
+          {mx && (
+            <HubTile
+              index={order++}
+              href="/admin/fix-me"
+              title="Fix Me"
+              desc="Report what’s broken with a photo, and track every fix to done — carts, the shop and the clubhouse."
+              tag="Staff"
+              staffTag
+              // The fleet in the morning: the cart barn is where most of the work is.
+              img="/invitational/img/event/event-cart-wave-1000.webp"
+              focus="center 45%"
+              badge={
+                <>
+                  {role("maintenance")}
+                  {mx.urgent > 0 && <span className="badge closed">{mx.urgent} urgent</span>}
+                </>
+              }
+              stats={[
+                { num: mx.open, lbl: "open" },
+                { num: mx.overdue, lbl: "overdue" },
+              ]}
+              meta={
+                <>
+                  {mx.mine > 0 && <span>{mx.mine} assigned to you</span>}
+                  {!mx.ok && <span className="warn">⚠︎ Couldn&apos;t reach the database</span>}
+                </>
+              }
+              cta={mx.open ? "See open jobs" : "Open"}
             />
           )}
 

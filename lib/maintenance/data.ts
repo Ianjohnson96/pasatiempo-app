@@ -1,0 +1,335 @@
+import { createAdminClient, createHubClient } from "@/lib/supabase/admin";
+import { pacificToday } from "@/lib/merch/schedule";
+import { compareWorkOrders, isOverdue } from "./rules";
+import type { RepeatRule } from "./schedule";
+export { toSchedule };
+import type {
+  Area,
+  Category,
+  Department,
+  Item,
+  MxPerson,
+  MxRole,
+  Photo,
+  Priority,
+  Schedule,
+  Status,
+  WoEvent,
+  WorkOrder,
+} from "./types";
+
+// Reads for Fix Me. Everything goes through the service-role
+// client pinned to the `maintenance` schema (supabase/migration-maintenance.sql);
+// who may see and do what is decided in lib/hub/access.ts and ./rules.ts.
+
+export const PHOTO_BUCKET = "maintenance-photos";
+/** Signed photo links last an hour: long enough to read a job, short enough not to leak. */
+const SIGNED_SECONDS = 3600;
+
+export function db() {
+  return createAdminClient("maintenance");
+}
+
+export function clubToday(): string {
+  return pacificToday();
+}
+
+type Row = Record<string, unknown>;
+const s = (v: unknown): string | null => (v == null || v === "" ? null : String(v));
+
+function joined(r: Row, key: string): Row | null {
+  const v = r[key];
+  if (Array.isArray(v)) return (v[0] as Row) ?? null;
+  return (v as Row) ?? null;
+}
+
+const WO_SELECT = "*, area:areas(name, department), item:items(name)";
+
+export function toWorkOrder(r: Row): WorkOrder {
+  const area = joined(r, "area");
+  const item = joined(r, "item");
+  return {
+    id: String(r.id),
+    number: Number(r.number),
+    title: String(r.title),
+    details: s(r.details),
+    areaId: s(r.area_id),
+    areaName: area ? s(area.name) : null,
+    department: area ? ((area.department as Department) ?? null) : null,
+    spot: s(r.spot),
+    itemId: s(r.item_id),
+    itemName: item ? s(item.name) : null,
+    priority: r.priority as Priority,
+    status: r.status as Status,
+    holdReason: s(r.hold_reason),
+    assignee: s(r.assignee_email),
+    reportedBy: String(r.reported_by),
+    dueOn: s(r.due_on),
+    scheduleId: s(r.schedule_id),
+    scheduledFor: s(r.scheduled_for),
+    createdAt: String(r.created_at),
+    updatedAt: String(r.updated_at),
+    startedAt: s(r.started_at),
+    doneAt: s(r.done_at),
+  };
+}
+
+function toItem(r: Row): Item {
+  const area = joined(r, "area");
+  return {
+    id: String(r.id),
+    name: String(r.name),
+    areaId: s(r.area_id),
+    areaName: area ? s(area.name) : null,
+    category: r.category as Category,
+    tag: s(r.tag),
+    make: s(r.make),
+    model: s(r.model),
+    serial: s(r.serial),
+    purchasedOn: s(r.purchased_on),
+    warrantyEndsOn: s(r.warranty_ends_on),
+    warrantyNotes: s(r.warranty_notes),
+    vendorName: s(r.vendor_name),
+    vendorPhone: s(r.vendor_phone),
+    vendorEmail: s(r.vendor_email),
+    notes: s(r.notes),
+    active: r.active !== false,
+  };
+}
+
+function toSchedule(r: Row): Schedule {
+  const area = joined(r, "area");
+  const item = joined(r, "item");
+  return {
+    id: String(r.id),
+    title: String(r.title),
+    details: s(r.details),
+    areaId: s(r.area_id),
+    areaName: area ? s(area.name) : null,
+    itemId: s(r.item_id),
+    itemName: item ? s(item.name) : null,
+    priority: r.priority as Priority,
+    assignee: s(r.assignee_email),
+    rule: (r.rule ?? { freq: "month", every: 1, basis: "calendar" }) as RepeatRule,
+    startOn: String(r.start_on),
+    leadDays: Number(r.lead_days),
+    nextDueOn: s(r.next_due_on),
+    lastCreatedOn: s(r.last_created_on),
+    active: r.active !== false,
+  };
+}
+
+/** Signed links for private photos, in one round trip. Missing ones come back null. */
+export async function signPaths(paths: string[]): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>();
+  if (!paths.length) return out;
+  const { data } = await db().storage.from(PHOTO_BUCKET).createSignedUrls(paths, SIGNED_SECONDS);
+  for (const d of data ?? []) if (d.path) out.set(d.path, d.signedUrl ?? null);
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// People
+// ---------------------------------------------------------------------------
+
+/** Everyone who can use Fix Me: granted people plus super admins (as admin). */
+export async function listPeople(): Promise<MxPerson[]> {
+  const hub = createHubClient();
+  const [{ data: grants }, { data: supers }] = await Promise.all([
+    hub.from("access").select("email, role").eq("app", "maintenance"),
+    hub.from("people").select("email, name, active").eq("super_admin", true),
+  ]);
+  const emails = [...new Set((grants ?? []).map((g) => String(g.email)))];
+  const { data: people } = emails.length
+    ? await hub.from("people").select("email, name, active").in("email", emails)
+    : { data: [] as Row[] };
+  const byEmail = new Map((people ?? []).map((p) => [String(p.email), p as Row]));
+  const out = new Map<string, MxPerson>();
+  for (const g of grants ?? []) {
+    const p = byEmail.get(String(g.email));
+    if (p && p.active === false) continue;
+    out.set(String(g.email), { email: String(g.email), name: String(p?.name ?? ""), role: g.role as MxRole });
+  }
+  for (const p of supers ?? []) {
+    if (p.active === false) continue;
+    out.set(String(p.email), { email: String(p.email), name: String(p.name ?? ""), role: "admin" });
+  }
+  return [...out.values()].sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
+}
+
+// ---------------------------------------------------------------------------
+// Areas
+// ---------------------------------------------------------------------------
+
+export async function listAreas(includeInactive = false): Promise<Area[]> {
+  let q = db().from("areas").select("*").order("sort").order("name");
+  if (!includeInactive) q = q.eq("active", true);
+  const { data, error } = await q;
+  if (error) throw error;
+  return (data ?? []).map((r) => ({
+    id: String(r.id),
+    name: String(r.name),
+    department: r.department as Department,
+    sort: Number(r.sort),
+    active: r.active !== false,
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// Work orders
+// ---------------------------------------------------------------------------
+
+/** First photo of each work order, signed, for list thumbnails. */
+async function attachThumbs(list: WorkOrder[]): Promise<WorkOrder[]> {
+  if (!list.length) return list;
+  const { data } = await db()
+    .from("photos")
+    .select("work_order_id, path, created_at")
+    .in("work_order_id", list.map((w) => w.id))
+    .order("created_at");
+  const first = new Map<string, string>();
+  const count = new Map<string, number>();
+  for (const p of data ?? []) {
+    const id = String(p.work_order_id);
+    if (!first.has(id)) first.set(id, String(p.path));
+    count.set(id, (count.get(id) ?? 0) + 1);
+  }
+  const urls = await signPaths([...first.values()]);
+  return list.map((w) => ({
+    ...w,
+    thumb: first.has(w.id) ? (urls.get(first.get(w.id)!) ?? null) : null,
+    photoCount: count.get(w.id) ?? 0,
+  }));
+}
+
+/**
+ * The list every screen starts from: all open work plus what closed in the
+ * last 60 days (older closed work is on each item's history).
+ */
+export async function listWorkOrders(opts: { closedDays?: number } = {}): Promise<WorkOrder[]> {
+  const since = new Date(Date.now() - (opts.closedDays ?? 60) * 86400000).toISOString();
+  const { data, error } = await db()
+    .from("work_orders")
+    .select(WO_SELECT)
+    .or(`status.in.(open,in_progress,on_hold),updated_at.gte.${since}`)
+    .order("created_at", { ascending: false })
+    .limit(500);
+  if (error) throw error;
+  const list = (data ?? []).map(toWorkOrder).sort(compareWorkOrders(clubToday()));
+  return attachThumbs(list);
+}
+
+export interface WorkOrderDetail {
+  wo: WorkOrder;
+  events: WoEvent[];
+  photos: Photo[];
+  watchers: string[];
+}
+
+/** One work order by id or by its number (#1042), with its thread and photos. */
+export async function getWorkOrder(idOrNumber: string): Promise<WorkOrderDetail | null> {
+  const byNumber = /^\d+$/.test(idOrNumber);
+  if (!byNumber && !/^[0-9a-f-]{36}$/i.test(idOrNumber)) return null;
+  const { data: r, error } = await db()
+    .from("work_orders")
+    .select(WO_SELECT)
+    .eq(byNumber ? "number" : "id", byNumber ? Number(idOrNumber) : idOrNumber)
+    .maybeSingle();
+  if (error) throw error;
+  if (!r) return null;
+  const wo = toWorkOrder(r);
+  const [{ data: ev }, { data: ph }, { data: wa }] = await Promise.all([
+    db().from("events").select("*").eq("work_order_id", wo.id).order("created_at"),
+    db().from("photos").select("*").eq("work_order_id", wo.id).order("created_at"),
+    db().from("watchers").select("email").eq("work_order_id", wo.id),
+  ]);
+  const urls = await signPaths((ph ?? []).map((p) => String(p.path)));
+  const photos: Photo[] = (ph ?? []).map((p) => ({
+    id: String(p.id),
+    path: String(p.path),
+    url: urls.get(String(p.path)) ?? null,
+    eventId: s(p.event_id),
+    width: p.width == null ? null : Number(p.width),
+    height: p.height == null ? null : Number(p.height),
+    createdAt: String(p.created_at),
+  }));
+  const events: WoEvent[] = (ev ?? []).map((e) => ({
+    id: String(e.id),
+    kind: e.kind as WoEvent["kind"],
+    actor: s(e.actor),
+    body: s(e.body),
+    fromValue: s(e.from_value),
+    toValue: s(e.to_value),
+    createdAt: String(e.created_at),
+    photos: photos.filter((p) => p.eventId === e.id),
+  }));
+  return {
+    wo: { ...wo, photoCount: photos.length, thumb: photos[0]?.url ?? null },
+    events,
+    photos,
+    watchers: (wa ?? []).map((w) => String(w.email)),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Items
+// ---------------------------------------------------------------------------
+
+export async function listItems(): Promise<Item[]> {
+  const [{ data, error }, { data: open }] = await Promise.all([
+    db().from("items").select("*, area:areas(name)").eq("active", true).order("name"),
+    db().from("work_orders").select("item_id").in("status", ["open", "in_progress", "on_hold"]).not("item_id", "is", null),
+  ]);
+  if (error) throw error;
+  const counts = new Map<string, number>();
+  for (const o of open ?? []) counts.set(String(o.item_id), (counts.get(String(o.item_id)) ?? 0) + 1);
+  return (data ?? []).map((r) => ({ ...toItem(r), openCount: counts.get(String(r.id)) ?? 0 }));
+}
+
+export async function getItem(id: string): Promise<{ item: Item; history: WorkOrder[] } | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const { data, error } = await db().from("items").select("*, area:areas(name)").eq("id", id).maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const { data: h } = await db()
+    .from("work_orders")
+    .select(WO_SELECT)
+    .eq("item_id", id)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  return { item: toItem(data), history: await attachThumbs((h ?? []).map(toWorkOrder)) };
+}
+
+// ---------------------------------------------------------------------------
+// Schedules
+// ---------------------------------------------------------------------------
+
+export async function listSchedules(): Promise<Schedule[]> {
+  const { data, error } = await db()
+    .from("schedules")
+    .select("*, area:areas(name), item:items(name)")
+    .order("active", { ascending: false })
+    .order("next_due_on", { nullsFirst: false });
+  if (error) throw error;
+  return (data ?? []).map(toSchedule);
+}
+
+// ---------------------------------------------------------------------------
+// The hub tile
+// ---------------------------------------------------------------------------
+
+export async function hubCounts(email: string): Promise<{ open: number; urgent: number; overdue: number; mine: number }> {
+  const { data, error } = await db()
+    .from("work_orders")
+    .select("status, priority, due_on, assignee_email")
+    .in("status", ["open", "in_progress", "on_hold"]);
+  if (error) throw error;
+  const today = clubToday();
+  const rows = data ?? [];
+  return {
+    open: rows.length,
+    urgent: rows.filter((r) => r.priority === "urgent").length,
+    overdue: rows.filter((r) => isOverdue({ status: r.status as Status, dueOn: s(r.due_on) }, today)).length,
+    mine: rows.filter((r) => r.assignee_email === email).length,
+  };
+}

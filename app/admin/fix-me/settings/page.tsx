@@ -1,0 +1,54 @@
+import Link from "next/link";
+import { AppSettings, AreasEditor, MyAlerts } from "@/components/fix-me/SettingsForms";
+import { db, listAreas } from "@/lib/maintenance/data";
+import { vapidPublicKey } from "@/lib/maintenance/notify";
+import { pageCtx } from "@/lib/maintenance/page";
+import { getSettings } from "@/lib/maintenance/run";
+import { DEFAULT_SETTINGS, type MxSettings } from "@/lib/maintenance/settings";
+import type { Area } from "@/lib/maintenance/types";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Settings" };
+
+export default async function SettingsPage() {
+  const ctx = await pageCtx();
+  let prefRow: { push?: boolean; email_alerts?: boolean; digest?: boolean } | null = null;
+  try {
+    const { data } = await db().from("notify_prefs").select("push, email_alerts, digest").eq("email", ctx.email).maybeSingle();
+    prefRow = data;
+  } catch {
+    prefRow = null;
+  }
+  const prefs = { push: prefRow?.push !== false, email: prefRow?.email_alerts !== false, digest: prefRow?.digest !== false };
+  let settings: MxSettings = DEFAULT_SETTINGS;
+  let areas: Area[] = [];
+  if (ctx.admin) {
+    [settings, areas] = await Promise.all([getSettings().catch(() => DEFAULT_SETTINGS), listAreas(true).catch(() => [])]);
+  }
+  return (
+    <main className="fx-page">
+      <Link href="/admin/fix-me/calendar" className="fx-back">
+        ‹ Planner
+      </Link>
+      <h1 className="fx-h1">Settings</h1>
+      <p className="fx-sub">{ctx.admin ? "Your alerts, and how Fix Me runs for everyone." : "How Fix Me reaches you."}</p>
+      <MyAlerts vapidKey={vapidPublicKey()} prefs={prefs} />
+      {ctx.admin && (
+        <>
+          <h2 className="fx-h2">For everyone</h2>
+          <AppSettings initial={settings} />
+          <div style={{ marginTop: 12 }}>
+            <AreasEditor areas={areas} />
+          </div>
+          <p className="fx-hint" style={{ marginTop: 14 }}>
+            Who can use Fix Me, and as what (admin, maintenance team or reporter), is set in{" "}
+            <Link href="/admin/people" style={{ color: "#4b5a33", fontWeight: 650 }}>
+              People &amp; access
+            </Link>
+            .
+          </p>
+        </>
+      )}
+    </main>
+  );
+}

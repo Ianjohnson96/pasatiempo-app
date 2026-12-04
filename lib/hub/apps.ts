@@ -53,6 +53,21 @@ export const APPS = {
       owner: "Teaching book, pricing and payments",
     },
   },
+  // "Fix Me": work orders, equipment and recurring upkeep for the cart barn,
+  // golf shop and clubhouse. Reporters send problems in; the maintenance team
+  // (tech) works them; admins run the app. Internal key: maintenance.
+  maintenance: {
+    label: "Fix Me",
+    home: "/admin/fix-me",
+    // Reporter is second so it's the starting role when someone is added
+    // (PeopleManager starts on roles[1]): most people added only report.
+    roles: ["admin", "reporter", "tech"],
+    roleHelp: {
+      admin: "Everything: assign, close, equipment, schedules and people",
+      reporter: "Report problems, follow them and comment",
+      tech: "The maintenance team: receives jobs, updates status, fixes them",
+    },
+  },
 } as const;
 
 export type AppKey = keyof typeof APPS;

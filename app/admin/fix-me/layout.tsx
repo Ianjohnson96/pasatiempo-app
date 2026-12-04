@@ -1,0 +1,43 @@
+import "./fixme.css";
+import Image from "next/image";
+import Link from "next/link";
+import type { Metadata, Viewport } from "next";
+import TabBar from "@/components/fix-me/TabBar";
+import { pageCtx } from "@/lib/maintenance/page";
+
+// Fix Me: the staff app for reporting what's broken and tracking it to done.
+// Installs on a phone as its own home-screen app (public/fix-me.webmanifest),
+// which is also what lets iPhones receive its alerts.
+export const metadata: Metadata = {
+  title: { default: "Fix Me", template: "%s · Fix Me" },
+  manifest: "/fix-me.webmanifest",
+  appleWebApp: { capable: true, title: "Fix Me", statusBarStyle: "black-translucent" },
+  icons: { apple: "/fix-me-icon-180.png" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#2f3a20",
+  viewportFit: "cover",
+};
+
+export default async function FixMeLayout({ children }: { children: React.ReactNode }) {
+  const ctx = await pageCtx();
+  return (
+    <div className="fx">
+      <header className="fx-top">
+        <div className="fx-top-inner">
+          <Link href="/admin/fix-me" className="fx-brand">
+            <Image src="/logo-mark.png" alt="" width={30} height={30} />
+            Fix Me
+          </Link>
+          <span className="spacer" />
+          <Link href="/admin" className="fx-top-link">
+            Club Hub
+          </Link>
+        </div>
+      </header>
+      {children}
+      <TabBar admin={ctx.admin} />
+    </div>
+  );
+}
