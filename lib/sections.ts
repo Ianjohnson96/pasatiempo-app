@@ -32,7 +32,8 @@ export type SectionKey =
   | "invitational"
   | "caddie"
   | "merch"
-  | "shootout";
+  | "shootout"
+  | "maintenance";
 
 export interface Section {
   key: SectionKey;
@@ -134,6 +135,16 @@ export const SECTIONS: Section[] = [
     // well, so links issued before the domain existed do not break.
     pathPrefix: "/caddie",
     hosts: ["caddie.pasatiempo.com", "caddie.local", "caddie.local:3000"],
+  },
+  {
+    key: "maintenance",
+    label: "Fix Me",
+    schema: "maintenance",
+    // "Fix Me". Staff only, at /admin/fix-me. There is no public page (yet: QR
+    // reporting is planned), so nothing is served at /maintenance and no host
+    // resolves here.
+    pathPrefix: "/maintenance",
+    hosts: [],
   },
 ];
 

@@ -10,6 +10,7 @@ import { pacificToday } from "@/lib/merch/schedule";
 import { buildBracket, currentRound, progress } from "@/lib/shootout/bracket";
 import { clubToday, monthDay } from "@/lib/shootout/format";
 import { getCurrentPublished, getResults, getTeams, listShootouts } from "@/lib/shootout/data";
+import { hubCounts } from "@/lib/maintenance/data";
 
 // Staff dashboard — one home for every Pasatiempo app. The proxy makes sure
 // someone is signed in; each tile below appears only for people with access to
@@ -116,6 +117,15 @@ async function shootoutStats() {
   }
 }
 
+// Fix Me: what's open, urgent, overdue and on this person's plate.
+async function maintenanceStats(email: string) {
+  try {
+    return { ...(await hubCounts(email)), ok: true };
+  } catch {
+    return { open: 0, urgent: 0, overdue: 0, mine: 0, ok: false };
+  }
+}
+
 async function siteSwitches(): Promise<Record<string, boolean>> {
   const { data } = await createHubClient().from("sites").select("key, enabled");
   return Object.fromEntries((data ?? []).map((s) => [s.key, s.enabled]));
@@ -141,7 +151,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   const isSuper = !!person?.isSuper;
   const managesPeople = !!person && (isSuper || (Object.keys(APPS) as AppKey[]).some((a) => isAppAdmin(person, a)));
 
-  const [ev, mhi, cad, sites, reports, lsn, sho] = await Promise.all([
+  const [ev, mhi, cad, sites, reports, lsn, sho, mx] = await Promise.all([
     see("events") ? eventsStats() : null,
     isSuper ? mhiStats() : null,
     see("caddie") ? caddieStats() : null,
@@ -150,6 +160,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
     // Nobody is granted `lessons`, so only a super admin gets this far.
     see("lessons") ? lessonStats() : null,
     see("shootout") ? shootoutStats() : null,
+    see("maintenance") ? maintenanceStats(email) : null,
   ]);
   const keys = Object.keys(APPS) as AppKey[];
   return (
@@ -167,6 +178,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
       reports={reports}
       lsn={lsn}
       sho={sho}
+      mx={mx}
     />
   );
 }

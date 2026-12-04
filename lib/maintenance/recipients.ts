@@ -1,0 +1,58 @@
+import type { MxPerson, Priority, Status } from "./types";
+
+// Who hears about what. Pure and tested (recipients.test.ts); ./notify.ts does
+// the sending. The person who caused the change never gets an alert about it.
+
+export type AlertEvent =
+  | { kind: "created"; priority: Priority }
+  | { kind: "assigned"; to: string }
+  | { kind: "status"; to: Status }
+  | { kind: "comment" }
+  | { kind: "scheduled" };
+
+export interface AlertTargets {
+  push: string[];
+  email: string[];
+}
+
+interface Ctx {
+  actor: string | null;
+  reportedBy: string;
+  assignee: string | null;
+  watchers: readonly string[];
+  people: readonly MxPerson[];
+}
+
+export function recipients(ev: AlertEvent, c: Ctx): AlertTargets {
+  const team = c.people.filter((p) => p.role === "tech" || p.role === "admin").map((p) => p.email);
+  const admins = c.people.filter((p) => p.role === "admin").map((p) => p.email);
+  const followers = [c.reportedBy, c.assignee, ...c.watchers].filter(Boolean) as string[];
+
+  let push: string[] = [];
+  let email: string[] = [];
+  switch (ev.kind) {
+    case "created":
+      // The whole team hears about new work; urgent also lands in admins' inboxes.
+      push = team;
+      if (ev.priority === "urgent") email = admins;
+      break;
+    case "assigned":
+      push = [ev.to];
+      email = [ev.to];
+      break;
+    case "status":
+      push = followers;
+      // Closing the loop with whoever reported it is the moment that builds trust.
+      if (ev.to === "done") email = [c.reportedBy];
+      break;
+    case "comment":
+      push = followers;
+      break;
+    case "scheduled":
+      push = c.assignee ? [c.assignee] : team.filter((e) => c.people.find((p) => p.email === e)?.role === "tech");
+      if (!push.length) push = team;
+      break;
+  }
+  const clean = (list: string[]) => [...new Set(list.map((e) => e.toLowerCase()))].filter((e) => e !== c.actor?.toLowerCase());
+  return { push: clean(push), email: clean(email) };
+}

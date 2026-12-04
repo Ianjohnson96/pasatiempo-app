@@ -72,3 +72,21 @@ records results at `/admin/shootout` (hub app `shootout`, roles admin | staff).
 - Result emails to every entrant are the next step (not built yet):
   `recordResult` in `lib/shootout/actions.ts` is where they hook in, using
   `lib/mail.ts`.
+
+## Fix Me (maintenance work orders)
+
+Staff report what's broken (photo, description, area, equipment) and the
+maintenance team tracks it to done. Hub app key `maintenance` (roles admin |
+tech | reporter), screens at `/admin/fix-me`, installable as its own phone app
+(`public/fix-me.webmanifest`, `public/fix-me-sw.js`, scope `/admin/fix-me/`).
+
+- Data: schema `maintenance` (`supabase/migration-maintenance.sql`): areas,
+  items (equipment), work_orders, events (comments and activity in one
+  thread), photos (private bucket `maintenance-photos`, signed URLs),
+  schedules (recurring jobs), settings, push subscriptions, alert prefs.
+- Logic, all tested: `lib/maintenance/rules.ts` (who may do what, status flow,
+  sorting), `schedule.ts` (repeat rules and the daily run's catch-up),
+  `recipients.ts` (who hears about what), `csv.ts` (equipment import).
+- Daily run: `/api/cron/maintenance` creates due recurring jobs and sends the
+  summary email (frequency set in Fix Me → Settings).
+- Spec and Ian's decisions: `docs/superpowers/specs/2026-12-04-fix-me-design.md`.

@@ -53,6 +53,19 @@ export const APPS = {
       owner: "Teaching book, pricing and payments",
     },
   },
+  // "Fix Me": work orders, equipment and recurring upkeep for the cart barn,
+  // golf shop and clubhouse. Reporters send problems in; the maintenance team
+  // (tech) works them; admins run the app. Internal key: maintenance.
+  maintenance: {
+    label: "Fix Me",
+    home: "/admin/fix-me",
+    roles: ["admin", "tech", "reporter"],
+    roleHelp: {
+      admin: "Everything: assign, close, equipment, schedules and people",
+      tech: "The maintenance team: take jobs, update status, edit equipment",
+      reporter: "Report problems, follow them and comment",
+    },
+  },
 } as const;
 
 export type AppKey = keyof typeof APPS;

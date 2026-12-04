@@ -1,0 +1,637 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { after } from "next/server";
+import { revalidatePath } from "next/cache";
+import { assertApp, roleIn } from "@/lib/hub/access";
+import { logActivity } from "@/lib/hub/log";
+import { clubToday, db, PHOTO_BUCKET, toSchedule, toWorkOrder } from "./data";
+import { notify } from "./notify";
+import { can, canMove, type Action } from "./rules";
+import { getSettings, runSchedule, sendSummaryIfDue } from "./run";
+import { addDays, fromCompletion, nextOccurrence, validateRule, type RepeatRule } from "./schedule";
+import { withDefaults, type MxSettings } from "./settings";
+import { CATEGORIES, DEPARTMENTS, PRIORITIES, STATUS_LABEL, type ActionResult, type Category, type MxRole, type Priority, type Status, type WorkOrder } from "./types";
+
+// Every change to Fix Me goes through here. Each action re-checks the
+// signed-in person's role and, for a work order, what that role may do to it
+// (./rules.ts): server actions are public endpoints, so a hidden button is not
+// a permission. Alerts go out after the response (next/server `after`), so a
+// slow push service never makes "Mark done" feel slow.
+
+const BASE = "/admin/fix-me";
+const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
+const MAX_PHOTOS = 6;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const UUID_RE = /^[0-9a-f-]{36}$/i;
+
+function fail(e: unknown, fallback: string): { ok: false; error: string } {
+  if (e instanceof Error && e.message && !/fetch failed|JWT|PGRST|violates|duplicate key|relation|schema/i.test(e.message)) return { ok: false, error: e.message };
+  return { ok: false, error: fallback };
+}
+
+async function me(): Promise<{ email: string; role: MxRole }> {
+  const p = await assertApp("maintenance");
+  return { email: p.email, role: roleIn(p, "maintenance") as MxRole };
+}
+
+function refresh(wo?: { number: number }) {
+  revalidatePath("/admin");
+  revalidatePath(BASE, "layout");
+  if (wo) revalidatePath(`${BASE}/wo/${wo.number}`);
+}
+
+async function load(id: string): Promise<WorkOrder> {
+  if (!UUID_RE.test(id)) throw new Error("That job doesn't exist.");
+  const { data, error } = await db().from("work_orders").select("*, area:areas(name, department), item:items(name)").eq("id", id).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("That job no longer exists.");
+  return toWorkOrder(data);
+}
+
+function check(role: MxRole, action: Action, email: string, wo?: WorkOrder) {
+  if (!can(role, action, email, wo)) throw new Error("You don't have access to do that.");
+}
+
+async function logEvent(woId: string, kind: string, actor: string, f: { body?: string | null; from?: string | null; to?: string | null } = {}) {
+  const { data, error } = await db()
+    .from("events")
+    .insert({ work_order_id: woId, kind, actor, body: f.body ?? null, from_value: f.from ?? null, to_value: f.to ?? null })
+    .select("id")
+    .single();
+  if (error) throw error;
+  return String(data.id);
+}
+
+async function touch(id: string, patch: Record<string, unknown>) {
+  const { error } = await db().from("work_orders").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id);
+  if (error) throw error;
+}
+
+function str(fd: FormData, k: string, max = 2000): string | null {
+  const v = fd.get(k);
+  if (typeof v !== "string") return null;
+  const t = v.trim().slice(0, max);
+  return t || null;
+}
+
+function uuidOrNull(v: string | null | undefined): string | null {
+  return v && UUID_RE.test(v) ? v : null;
+}
+
+/** Photos from a form, already shrunk in the browser (components/fix-me/PhotoPicker.tsx). */
+async function savePhotos(woId: string, files: File[], eventId: string | null, actor: string): Promise<number> {
+  let n = 0;
+  for (const f of files.slice(0, MAX_PHOTOS)) {
+    if (!f.size) continue;
+    if (!/^image\/(jpeg|png|webp)$/.test(f.type)) throw new Error("Photos must be JPEG, PNG or WebP.");
+    if (f.size > MAX_PHOTO_BYTES) throw new Error("A photo is too large. Try again: the app shrinks them before sending.");
+    const ext = f.type === "image/png" ? "png" : f.type === "image/webp" ? "webp" : "jpg";
+    const path = `${woId}/${randomUUID()}.${ext}`;
+    const { error } = await db().storage.from(PHOTO_BUCKET).upload(path, Buffer.from(await f.arrayBuffer()), { contentType: f.type, upsert: false });
+    if (error) throw new Error("Couldn't save the photo. Check your signal and try again.");
+    // The picker names files "photo_<w>x<h>.jpg" so the size is known without decoding.
+    const size = f.name.match(/_(\d+)x(\d+)\./);
+    await db().from("photos").insert({ work_order_id: woId, event_id: eventId, path, width: size ? Number(size[1]) : null, height: size ? Number(size[2]) : null, taken_by: actor });
+    n += 1;
+  }
+  return n;
+}
+
+function filesFrom(fd: FormData): File[] {
+  return fd.getAll("photos").filter((f): f is File => typeof f !== "string" && f.size > 0);
+}
+
+// ---------------------------------------------------------------------------
+// Work orders
+// ---------------------------------------------------------------------------
+
+/** "Send to maintenance": a new job, with photos. Only "what's wrong" is required. */
+export async function createWorkOrder(fd: FormData): Promise<ActionResult<{ number: number }>> {
+  try {
+    const { email, role } = await me();
+    check(role, "create", email);
+    const title = str(fd, "title", 140);
+    if (!title) return { ok: false, error: "Say what's wrong in a few words." };
+    const priority = (str(fd, "priority") ?? "normal") as Priority;
+    if (!PRIORITIES.includes(priority)) return { ok: false, error: "Pick a priority." };
+    let dueOn = role === "reporter" ? null : str(fd, "dueOn");
+    if (dueOn && !DATE_RE.test(dueOn)) return { ok: false, error: "That due date doesn't look right." };
+    // No date given: the settings' target for this priority (urgent = today, normal = a week…).
+    if (!dueOn) {
+      const days = (await getSettings()).dueDays[priority];
+      if (days != null) dueOn = addDays(clubToday(), days);
+    }
+    const assignee = role === "reporter" ? null : str(fd, "assignee");
+
+    const { data, error } = await db()
+      .from("work_orders")
+      .insert({
+        title,
+        details: str(fd, "details"),
+        area_id: uuidOrNull(str(fd, "areaId")),
+        item_id: uuidOrNull(str(fd, "itemId")),
+        spot: str(fd, "spot", 200),
+        priority,
+        reported_by: email,
+        assignee_email: assignee,
+        due_on: dueOn,
+      })
+      .select("id")
+      .single();
+    if (error) throw error;
+    const id = String(data.id);
+    const eventId = await logEvent(id, "created", email);
+    await savePhotos(id, filesFrom(fd), eventId, email);
+    const wo = await load(id);
+    refresh(wo);
+    after(async () => {
+      await notify({ kind: "created", priority }, wo, email);
+      if (assignee && assignee !== email) await notify({ kind: "assigned", to: assignee }, wo, email);
+    });
+    return { ok: true, value: { number: wo.number } };
+  } catch (e) {
+    return fail(e, "Couldn't send the report. Check your signal and try again.");
+  }
+}
+
+export async function setStatus(id: string, to: Status, reason?: string | null): Promise<ActionResult> {
+  try {
+    const { email, role } = await me();
+    const wo = await load(id);
+    check(role, to === "cancelled" ? "cancel" : "status", email, wo);
+    if (wo.status === to) return { ok: true, value: undefined };
+    if (!canMove(wo.status, to)) return { ok: false, error: `A ${STATUS_LABEL[wo.status].toLowerCase()} job can't go straight to ${STATUS_LABEL[to].toLowerCase()}.` };
+    if (to === "on_hold" && !reason?.trim()) return { ok: false, error: "Say what it's waiting on." };
+
+    const now = new Date().toISOString();
+    const patch: Record<string, unknown> = { status: to, hold_reason: to === "on_hold" ? reason!.trim().slice(0, 200) : null };
+    if (to === "in_progress") {
+      patch.started_at = wo.startedAt ?? now;
+      if (!wo.assignee) patch.assignee_email = email; // starting an unassigned job takes it
+    }
+    if (to === "done") patch.done_at = now;
+    if (to === "open") patch.done_at = null;
+    await touch(id, patch);
+    await logEvent(id, "status", email, { from: wo.status, to, body: reason?.trim() || null });
+
+    // A from-completion schedule starts counting again from today.
+    if (to === "done" && wo.scheduleId) {
+      const { data: srow } = await db().from("schedules").select("*").eq("id", wo.scheduleId).maybeSingle();
+      if (srow) {
+        const sch = toSchedule(srow);
+        if (sch.rule.basis === "completion" && !sch.nextDueOn) {
+          const next = fromCompletion(sch.rule, clubToday());
+          await db().from("schedules").update({ start_on: next.startOn, next_due_on: next.nextDueOn, updated_at: now }).eq("id", sch.id);
+        }
+      }
+    }
+
+    const next = await load(id);
+    refresh(next);
+    after(async () => {
+      await notify({ kind: "status", to }, next, email);
+      if (!wo.assignee && next.assignee && next.assignee !== email) await notify({ kind: "assigned", to: next.assignee }, next, email);
+    });
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't update the status.");
+  }
+}
+
+/** Assign (or unassign with null). "Take it" is assigning yourself. */
+export async function assign(id: string, to: string | null): Promise<ActionResult> {
+  try {
+    const { email, role } = await me();
+    const wo = await load(id);
+    check(role, "assign", email, wo);
+    const target = to ? to.trim().toLowerCase() : null;
+    if (wo.assignee === target) return { ok: true, value: undefined };
+    await touch(id, { assignee_email: target });
+    await logEvent(id, "assign", email, { from: wo.assignee, to: target });
+    const next = await load(id);
+    refresh(next);
+    if (target && target !== email) after(() => notify({ kind: "assigned", to: target }, next, email));
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't change who it's assigned to.");
+  }
+}
+
+export async function setPriority(id: string, p: Priority): Promise<ActionResult> {
+  try {
+    const { email, role } = await me();
+    const wo = await load(id);
+    check(role, "priority", email, wo);
+    if (!PRIORITIES.includes(p)) return { ok: false, error: "Pick a priority." };
+    if (wo.priority === p) return { ok: true, value: undefined };
+    await touch(id, { priority: p });
+    await logEvent(id, "priority", email, { from: wo.priority, to: p });
+    refresh(wo);
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't change the priority.");
+  }
+}
+
+export async function setDueDate(id: string, dueOn: string | null): Promise<ActionResult> {
+  try {
+    const { email, role } = await me();
+    const wo = await load(id);
+    check(role, "priority", email, wo);
+    if (dueOn && !DATE_RE.test(dueOn)) return { ok: false, error: "That date doesn't look right." };
+    await touch(id, { due_on: dueOn || null });
+    await logEvent(id, "edit", email, { body: dueOn ? `Due date set to ${dueOn}` : "Due date removed" });
+    refresh(wo);
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't change the due date.");
+  }
+}
+
+export async function editWorkOrder(fd: FormData): Promise<ActionResult> {
+  try {
+    const { email, role } = await me();
+    const wo = await load(str(fd, "id") ?? "");
+    check(role, "edit", email, wo);
+    const title = str(fd, "title", 140);
+    if (!title) return { ok: false, error: "A job needs a title." };
+    await touch(wo.id, {
+      title,
+      details: str(fd, "details"),
+      spot: str(fd, "spot", 200),
+      area_id: uuidOrNull(str(fd, "areaId")),
+      item_id: uuidOrNull(str(fd, "itemId")),
+    });
+    await logEvent(wo.id, "edit", email, { body: "Edited the details" });
+    refresh(wo);
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't save the changes.");
+  }
+}
+
+/** A comment, optionally with photos. Also "Me too" from the report screen. */
+export async function addComment(fd: FormData): Promise<ActionResult> {
+  try {
+    const { email, role } = await me();
+    const wo = await load(str(fd, "id") ?? "");
+    check(role, "comment", email, wo);
+    const body = str(fd, "body", 4000);
+    const files = filesFrom(fd);
+    if (!body && !files.length) return { ok: false, error: "Write something or add a photo." };
+    const eventId = await logEvent(wo.id, "comment", email, { body });
+    await savePhotos(wo.id, files, eventId, email);
+    await touch(wo.id, {});
+    // Commenting on a job means you care how it ends.
+    if (email !== wo.reportedBy && email !== wo.assignee)
+      await db().from("watchers").upsert({ work_order_id: wo.id, email }, { onConflict: "work_order_id,email" });
+    refresh(wo);
+    after(() => notify({ kind: "comment" }, wo, email, { comment: body ?? undefined }));
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't post that. Check your signal and try again.");
+  }
+}
+
+export async function toggleFollow(id: string): Promise<ActionResult<{ following: boolean }>> {
+  try {
+    const { email, role } = await me();
+    const wo = await load(id);
+    check(role, "follow", email, wo);
+    const { data } = await db().from("watchers").select("email").eq("work_order_id", id).eq("email", email).maybeSingle();
+    if (data) await db().from("watchers").delete().eq("work_order_id", id).eq("email", email);
+    else await db().from("watchers").insert({ work_order_id: id, email });
+    refresh(wo);
+    return { ok: true, value: { following: !data } };
+  } catch (e) {
+    return fail(e, "Couldn't change that.");
+  }
+}
+
+export async function deleteWorkOrder(id: string): Promise<ActionResult> {
+  try {
+    const { email, role } = await me();
+    const wo = await load(id);
+    check(role, "delete", email, wo);
+    const { data: files } = await db().storage.from(PHOTO_BUCKET).list(id);
+    if (files?.length) await db().storage.from(PHOTO_BUCKET).remove(files.map((f) => `${id}/${f.name}`));
+    const { error } = await db().from("work_orders").delete().eq("id", id);
+    if (error) throw error;
+    await logActivity({ actor: email, app: "maintenance", action: "work_order.delete", target: `#${wo.number}`, detail: { title: wo.title } });
+    refresh();
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't delete it.");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Equipment
+// ---------------------------------------------------------------------------
+
+export async function saveItem(fd: FormData): Promise<ActionResult<{ id: string }>> {
+  try {
+    const { email, role } = await me();
+    check(role, "items", email);
+    const id = str(fd, "id");
+    const name = str(fd, "name", 120);
+    if (!name) return { ok: false, error: "Give the equipment a name." };
+    const category = (str(fd, "category") ?? "other") as Category;
+    if (!CATEGORIES.includes(category)) return { ok: false, error: "Pick a category." };
+    const purchased = str(fd, "purchasedOn");
+    const warranty = str(fd, "warrantyEndsOn");
+    if ((purchased && !DATE_RE.test(purchased)) || (warranty && !DATE_RE.test(warranty))) return { ok: false, error: "Check the dates." };
+    const row = {
+      name,
+      category,
+      area_id: uuidOrNull(str(fd, "areaId")),
+      tag: str(fd, "tag", 40),
+      make: str(fd, "make", 80),
+      model: str(fd, "model", 80),
+      serial: str(fd, "serial", 80),
+      purchased_on: purchased,
+      warranty_ends_on: warranty,
+      warranty_notes: str(fd, "warrantyNotes", 500),
+      vendor_name: str(fd, "vendorName", 120),
+      vendor_phone: str(fd, "vendorPhone", 40),
+      vendor_email: str(fd, "vendorEmail", 120),
+      notes: str(fd, "notes"),
+      updated_at: new Date().toISOString(),
+    };
+    let saved = id;
+    if (id) {
+      if (!UUID_RE.test(id)) return { ok: false, error: "That equipment doesn't exist." };
+      const { error } = await db().from("items").update(row).eq("id", id);
+      if (error) throw error;
+    } else {
+      const { data, error } = await db().from("items").insert({ ...row, created_by: email }).select("id").single();
+      if (error) throw error;
+      saved = String(data.id);
+    }
+    refresh();
+    revalidatePath(`${BASE}/items/${saved}`);
+    return { ok: true, value: { id: saved! } };
+  } catch (e) {
+    return fail(e, "Couldn't save the equipment.");
+  }
+}
+
+export async function archiveItem(id: string): Promise<ActionResult> {
+  try {
+    const { email, role } = await me();
+    check(role, "items", email);
+    const { error } = await db().from("items").update({ active: false, updated_at: new Date().toISOString() }).eq("id", id);
+    if (error) throw error;
+    refresh();
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't remove the equipment.");
+  }
+}
+
+export interface ImportRow {
+  name: string;
+  area?: string;
+  category?: string;
+  tag?: string;
+  make?: string;
+  model?: string;
+  serial?: string;
+  warrantyEndsOn?: string;
+  vendorName?: string;
+  vendorPhone?: string;
+}
+
+/** Bulk add equipment from a spreadsheet (parsed and previewed in the browser first). */
+export async function importItems(rows: ImportRow[]): Promise<ActionResult<{ added: number }>> {
+  try {
+    const { email, role } = await me();
+    check(role, "items", email);
+    const clean = rows.filter((r) => r.name?.trim());
+    if (!clean.length) return { ok: false, error: "No rows with a name to add." };
+    if (clean.length > 1000) return { ok: false, error: "Import 1,000 rows or fewer at a time." };
+    const { data: areas } = await db().from("areas").select("id, name");
+    const areaId = (n?: string) => (n ? ((areas ?? []).find((a) => String(a.name).toLowerCase() === n.trim().toLowerCase())?.id ?? null) : null);
+    const lower = (c?: string) => (c ?? "").trim().toLowerCase().replace(/[^a-z]/g, "");
+    const catOf = (c?: string): Category => {
+      const k = lower(c);
+      return (CATEGORIES.find((x) => x.replace("_", "") === k || k.startsWith(x.slice(0, 4))) ?? "other") as Category;
+    };
+    const insert = clean.map((r) => ({
+      name: r.name.trim().slice(0, 120),
+      area_id: areaId(r.area),
+      category: catOf(r.category),
+      tag: r.tag?.trim() || null,
+      make: r.make?.trim() || null,
+      model: r.model?.trim() || null,
+      serial: r.serial?.trim() || null,
+      warranty_ends_on: r.warrantyEndsOn && DATE_RE.test(r.warrantyEndsOn.trim()) ? r.warrantyEndsOn.trim() : null,
+      vendor_name: r.vendorName?.trim() || null,
+      vendor_phone: r.vendorPhone?.trim() || null,
+      created_by: email,
+    }));
+    const { error } = await db().from("items").insert(insert);
+    if (error) throw error;
+    await logActivity({ actor: email, app: "maintenance", action: "items.import", detail: { added: insert.length } });
+    refresh();
+    return { ok: true, value: { added: insert.length } };
+  } catch (e) {
+    return fail(e, "Couldn't import the equipment.");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Areas (admins)
+// ---------------------------------------------------------------------------
+
+export async function saveArea(input: { id?: string; name: string; department: string; active?: boolean }): Promise<ActionResult> {
+  try {
+    const { email, role } = await me();
+    check(role, "schedules", email);
+    const name = input.name.trim().slice(0, 80);
+    if (!name) return { ok: false, error: "Give the area a name." };
+    if (!(DEPARTMENTS as readonly string[]).includes(input.department)) return { ok: false, error: "Pick a department." };
+    const row = { name, department: input.department, active: input.active !== false };
+    const { error } = input.id ? await db().from("areas").update(row).eq("id", input.id) : await db().from("areas").insert({ ...row, sort: 999 });
+    if (error) return { ok: false, error: /duplicate/i.test(error.message) ? "There's already an area with that name." : "Couldn't save the area." };
+    refresh();
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't save the area.");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Recurring jobs (admins)
+// ---------------------------------------------------------------------------
+
+export interface ScheduleInput {
+  id?: string;
+  title: string;
+  details?: string;
+  areaId?: string | null;
+  itemId?: string | null;
+  priority: Priority;
+  assignee?: string | null;
+  rule: RepeatRule;
+  startOn: string;
+  leadDays: number;
+}
+
+export async function saveSchedule(input: ScheduleInput): Promise<ActionResult> {
+  try {
+    const { email, role } = await me();
+    check(role, "schedules", email);
+    const title = input.title.trim().slice(0, 140);
+    if (!title) return { ok: false, error: "Say what needs doing." };
+    if (!PRIORITIES.includes(input.priority)) return { ok: false, error: "Pick a priority." };
+    const ruleErr = validateRule(input.rule);
+    if (ruleErr) return { ok: false, error: ruleErr };
+    if (!DATE_RE.test(input.startOn)) return { ok: false, error: "Pick the first date." };
+    const leadDays = Math.round(Number(input.leadDays));
+    if (!(leadDays >= 0 && leadDays <= 60)) return { ok: false, error: "Create it 0 to 60 days early." };
+    // The first due date: the start date itself if it fits the rule, else the next that does.
+    const first = nextOccurrence(input.rule, input.startOn, addDays(input.startOn, -1));
+    if (!first) return { ok: false, error: "That repeat never happens. Check the days and months." };
+    const today = clubToday();
+    const nextDue = first >= today ? first : nextOccurrence(input.rule, input.startOn, addDays(today, -1));
+    const row = {
+      title,
+      details: input.details?.trim() || null,
+      area_id: uuidOrNull(input.areaId),
+      item_id: uuidOrNull(input.itemId),
+      priority: input.priority,
+      assignee_email: input.assignee || null,
+      rule: input.rule,
+      start_on: input.startOn,
+      lead_days: leadDays,
+      next_due_on: nextDue,
+      updated_at: new Date().toISOString(),
+    };
+    const { error } = input.id
+      ? await db().from("schedules").update(row).eq("id", input.id)
+      : await db().from("schedules").insert({ ...row, created_by: email });
+    if (error) throw error;
+    refresh();
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't save the recurring job.");
+  }
+}
+
+export async function setScheduleActive(id: string, active: boolean): Promise<ActionResult> {
+  try {
+    const { email, role } = await me();
+    check(role, "schedules", email);
+    const { error } = await db().from("schedules").update({ active, updated_at: new Date().toISOString() }).eq("id", id);
+    if (error) throw error;
+    refresh();
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't change the recurring job.");
+  }
+}
+
+export async function deleteSchedule(id: string): Promise<ActionResult> {
+  try {
+    const { email, role } = await me();
+    check(role, "schedules", email);
+    const { error } = await db().from("schedules").delete().eq("id", id);
+    if (error) throw error;
+    refresh();
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't delete the recurring job.");
+  }
+}
+
+/** Make this recurring job's next work order now, instead of waiting for the morning run. */
+export async function runScheduleNow(id: string): Promise<ActionResult<{ number: number | null }>> {
+  try {
+    const { email, role } = await me();
+    check(role, "schedules", email);
+    const number = await runSchedule(id, { force: true, actor: email });
+    refresh();
+    return { ok: true, value: { number } };
+  } catch (e) {
+    return fail(e, "Couldn't create the job.");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Settings (admins) and personal alerts
+// ---------------------------------------------------------------------------
+
+export async function saveSettings(next: MxSettings): Promise<ActionResult> {
+  try {
+    const { email, role } = await me();
+    check(role, "schedules", email);
+    const s = withDefaults(next);
+    if (!["off", "daily", "weekly"].includes(s.summary.frequency)) return { ok: false, error: "Pick how often the summary goes out." };
+    if (!(s.summary.weekday >= 0 && s.summary.weekday <= 6)) return { ok: false, error: "Pick a day." };
+    for (const p of PRIORITIES) {
+      const d = s.dueDays[p];
+      if (d != null && !(Number.isInteger(d) && d >= 0 && d <= 365)) return { ok: false, error: "Due days must be 0 to 365, or blank." };
+    }
+    const current = await getSettings();
+    const data = { ...s, summary: { ...s.summary, lastSentOn: current.summary.lastSentOn ?? null } };
+    const { error } = await db().from("settings").upsert({ id: 1, data, updated_by: email, updated_at: new Date().toISOString() }, { onConflict: "id" });
+    if (error) throw error;
+    await logActivity({ actor: email, app: "maintenance", action: "settings.save" });
+    revalidatePath(`${BASE}/settings`);
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't save the settings.");
+  }
+}
+
+/** Send the summary to the usual people right now, whatever the day. */
+export async function sendSummaryNow(): Promise<ActionResult<{ sent: number }>> {
+  try {
+    const { email, role } = await me();
+    check(role, "schedules", email);
+    const r = await sendSummaryIfDue(clubToday(), { force: true });
+    return { ok: true, value: { sent: r.sent } };
+  } catch (e) {
+    return fail(e, "Couldn't send the summary.");
+  }
+}
+
+export async function subscribePush(keys: { endpoint: string; p256dh: string; auth: string }, userAgent: string | null): Promise<ActionResult> {
+  try {
+    const { email } = await me();
+    if (!/^https:\/\//.test(keys.endpoint) || !keys.p256dh || !keys.auth) return { ok: false, error: "This browser didn't give a usable subscription." };
+    const { error } = await db()
+      .from("push_subscriptions")
+      .upsert({ endpoint: keys.endpoint, email, p256dh: keys.p256dh, auth: keys.auth, user_agent: userAgent?.slice(0, 300) ?? null }, { onConflict: "endpoint" });
+    if (error) throw error;
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't turn alerts on.");
+  }
+}
+
+export async function unsubscribePush(endpoint: string): Promise<ActionResult> {
+  try {
+    const { email } = await me();
+    await db().from("push_subscriptions").delete().eq("endpoint", endpoint).eq("email", email);
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't turn alerts off.");
+  }
+}
+
+export async function savePrefs(p: { push: boolean; email: boolean; digest: boolean }): Promise<ActionResult> {
+  try {
+    const { email } = await me();
+    const { error } = await db()
+      .from("notify_prefs")
+      .upsert({ email, push: !!p.push, email_alerts: !!p.email, digest: !!p.digest }, { onConflict: "email" });
+    if (error) throw error;
+    revalidatePath(`${BASE}/settings`);
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't save your alert settings.");
+  }
+}
