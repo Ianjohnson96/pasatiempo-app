@@ -17,9 +17,13 @@ function wo(over: Partial<WorkOrder> = {}): WorkOrder {
     priority: "normal",
     status: "open",
     holdReason: null,
+    expectedOn: null,
     assignee: null,
     reportedBy: "pat@pasatiempo.com",
     dueOn: null,
+    timingNote: null,
+    seenAt: null,
+    seenBy: null,
     scheduleId: null,
     scheduledFor: null,
     createdAt: "2026-12-01T10:00:00Z",
@@ -53,9 +57,21 @@ describe("permissions", () => {
     expect(can("reporter", "cancel", "pat@pasatiempo.com", { ...mine, status: "in_progress" })).toBe(false);
   });
 
-  it("never lets a reporter assign, change status or close", () => {
+  it("never lets a reporter assign or set the team's statuses", () => {
     expect(can("reporter", "assign", "pat@pasatiempo.com", mine)).toBe(false);
     expect(can("reporter", "status", "pat@pasatiempo.com", mine)).toBe(false);
+  });
+
+  it("lets a reporter mark their own report completed at any stage, and reopen it once done", () => {
+    const me = "pat@pasatiempo.com";
+    expect(can("reporter", "complete", me, mine)).toBe(true);
+    expect(can("reporter", "complete", me, { ...mine, status: "on_hold" })).toBe(true);
+    expect(can("reporter", "complete", me, { ...mine, status: "done" })).toBe(false);
+    expect(can("reporter", "complete", me, theirs)).toBe(false);
+    expect(can("reporter", "reopen", me, { ...mine, status: "done" })).toBe(true);
+    expect(can("reporter", "reopen", me, { ...mine, status: "cancelled" })).toBe(false);
+    expect(can("reporter", "reopen", me, { ...theirs, status: "done" })).toBe(false);
+    expect(can("tech", "complete", "t@x", theirs)).toBe(true);
   });
 
   it("gives nothing without a role", () => {
@@ -76,7 +92,7 @@ describe("status flow", () => {
   });
 
   it("offers the likely next step", () => {
-    expect(primaryStep("open").label).toBe("Start work");
+    expect(primaryStep("open").label).toBe("Start");
     expect(primaryStep("in_progress").to).toBe("done");
     expect(primaryStep("done").to).toBe("open");
   });
@@ -100,10 +116,12 @@ describe("sorting and filtering", () => {
     expect(isOverdue(wo({ dueOn: "2026-12-01", status: "done" }), today)).toBe(false);
   });
 
-  it("filters mine, unassigned and done", () => {
+  it("filters mine, new, waiting and done", () => {
     const me = "t@pasatiempo.com";
     expect(matchesFilter(wo({ assignee: me }), "mine", me)).toBe(true);
-    expect(matchesFilter(wo({ assignee: "o@x" }), "unassigned", me)).toBe(false);
+    expect(matchesFilter(wo(), "new", me)).toBe(true);
+    expect(matchesFilter(wo({ status: "in_progress" }), "new", me)).toBe(false);
+    expect(matchesFilter(wo({ status: "on_hold" }), "on_hold", me)).toBe(true);
     expect(matchesFilter(wo({ status: "cancelled" }), "done", me)).toBe(true);
   });
 
@@ -126,7 +144,7 @@ describe("display helpers", () => {
     const people = [{ email: "ian@x", name: "Ian Johnson", role: "admin" as const }];
     expect(nameOf("ian@x", people)).toBe("Ian Johnson");
     expect(nameOf("sam@x", people)).toBe("Sam");
-    expect(nameOf(null, people)).toBe("Unassigned");
+    expect(nameOf(null, people)).toBe("Nobody yet");
     expect(initials("Ian Johnson")).toBe("IJ");
   });
 });

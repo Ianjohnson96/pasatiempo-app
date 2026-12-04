@@ -115,14 +115,15 @@ export async function createWorkOrder(fd: FormData): Promise<ActionResult<{ numb
     if (!title) return { ok: false, error: "Say what's wrong in a few words." };
     const priority = (str(fd, "priority") ?? "normal") as Priority;
     if (!PRIORITIES.includes(priority)) return { ok: false, error: "Pick a priority." };
-    let dueOn = role === "reporter" ? null : str(fd, "dueOn");
-    if (dueOn && !DATE_RE.test(dueOn)) return { ok: false, error: "That due date doesn't look right." };
+    // "When": the reporter's needed-by date (round 2 lets reporters give one).
+    let dueOn = str(fd, "dueOn");
+    if (dueOn && !DATE_RE.test(dueOn)) return { ok: false, error: "That date doesn't look right." };
+    if (dueOn && dueOn < clubToday()) return { ok: false, error: "The needed-by date is in the past." };
     // No date given: the settings' target for this priority (urgent = today, normal = a week…).
     if (!dueOn) {
       const days = (await getSettings()).dueDays[priority];
       if (days != null) dueOn = addDays(clubToday(), days);
     }
-    const assignee = role === "reporter" ? null : str(fd, "assignee");
 
     const { data, error } = await db()
       .from("work_orders")
@@ -134,8 +135,8 @@ export async function createWorkOrder(fd: FormData): Promise<ActionResult<{ numb
         spot: str(fd, "spot", 200),
         priority,
         reported_by: email,
-        assignee_email: assignee,
         due_on: dueOn,
+        timing_note: str(fd, "timingNote", 200),
       })
       .select("id")
       .single();
@@ -145,27 +146,36 @@ export async function createWorkOrder(fd: FormData): Promise<ActionResult<{ numb
     await savePhotos(id, filesFrom(fd), eventId, email);
     const wo = await load(id);
     refresh(wo);
-    after(async () => {
-      await notify({ kind: "created", priority }, wo, email);
-      if (assignee && assignee !== email) await notify({ kind: "assigned", to: assignee }, wo, email);
-    });
+    after(() => notify({ kind: "created", priority }, wo, email));
     return { ok: true, value: { number: wo.number } };
   } catch (e) {
     return fail(e, "Couldn't send the report. Check your signal and try again.");
   }
 }
 
-export async function setStatus(id: string, to: Status, reason?: string | null): Promise<ActionResult> {
+/**
+ * Move a job along. The team uses every step; a reporter can only mark their
+ * own report completed ("done") or reopen it when it's still broken.
+ * `expectedOn` goes with Waiting: when the team expects to get back to it.
+ */
+export async function setStatus(id: string, to: Status, reason?: string | null, expectedOn?: string | null): Promise<ActionResult> {
   try {
     const { email, role } = await me();
     const wo = await load(id);
-    check(role, to === "cancelled" ? "cancel" : "status", email, wo);
+    const action: Action = to === "cancelled" ? "cancel" : to === "done" ? "complete" : to === "open" && wo.status === "done" ? "reopen" : "status";
+    check(role, action, email, wo);
     if (wo.status === to) return { ok: true, value: undefined };
     if (!canMove(wo.status, to)) return { ok: false, error: `A ${STATUS_LABEL[wo.status].toLowerCase()} job can't go straight to ${STATUS_LABEL[to].toLowerCase()}.` };
     if (to === "on_hold" && !reason?.trim()) return { ok: false, error: "Say what it's waiting on." };
+    const expected = to === "on_hold" && expectedOn ? expectedOn : null;
+    if (expected && !DATE_RE.test(expected)) return { ok: false, error: "That date doesn't look right." };
 
     const now = new Date().toISOString();
-    const patch: Record<string, unknown> = { status: to, hold_reason: to === "on_hold" ? reason!.trim().slice(0, 200) : null };
+    const patch: Record<string, unknown> = {
+      status: to,
+      hold_reason: to === "on_hold" ? reason!.trim().slice(0, 200) : null,
+      expected_on: expected,
+    };
     if (to === "in_progress") {
       patch.started_at = wo.startedAt ?? now;
       if (!wo.assignee) patch.assignee_email = email; // starting an unassigned job takes it
@@ -189,10 +199,7 @@ export async function setStatus(id: string, to: Status, reason?: string | null):
 
     const next = await load(id);
     refresh(next);
-    after(async () => {
-      await notify({ kind: "status", to }, next, email);
-      if (!wo.assignee && next.assignee && next.assignee !== email) await notify({ kind: "assigned", to: next.assignee }, next, email);
-    });
+    after(() => notify({ kind: "status", to }, next, email));
     return { ok: true, value: undefined };
   } catch (e) {
     return fail(e, "Couldn't update the status.");

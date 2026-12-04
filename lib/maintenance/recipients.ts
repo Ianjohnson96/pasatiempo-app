@@ -27,6 +27,7 @@ export function recipients(ev: AlertEvent, c: Ctx): AlertTargets {
   const team = c.people.filter((p) => p.role === "tech" || p.role === "admin").map((p) => p.email);
   const admins = c.people.filter((p) => p.role === "admin").map((p) => p.email);
   const followers = [c.reportedBy, c.assignee, ...c.watchers].filter(Boolean) as string[];
+  const techs = () => c.people.filter((p) => p.role === "tech").map((p) => p.email);
 
   let push: string[] = [];
   let email: string[] = [];
@@ -44,12 +45,15 @@ export function recipients(ev: AlertEvent, c: Ctx): AlertTargets {
       push = followers;
       // Closing the loop with whoever reported it is the moment that builds trust.
       if (ev.to === "done") email = [c.reportedBy];
+      // A reporter marking their own job completed, or reopening it ("still
+      // broken"): the team needs to know, whether or not anyone had started.
+      if (c.actor && !team.includes(c.actor.toLowerCase())) push = [...push, ...techs()];
       break;
     case "comment":
       push = followers;
       break;
     case "scheduled":
-      push = c.assignee ? [c.assignee] : team.filter((e) => c.people.find((p) => p.email === e)?.role === "tech");
+      push = c.assignee ? [c.assignee] : techs();
       if (!push.length) push = team;
       break;
   }

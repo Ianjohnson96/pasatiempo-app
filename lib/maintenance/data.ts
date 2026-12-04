@@ -62,9 +62,13 @@ export function toWorkOrder(r: Row): WorkOrder {
     priority: r.priority as Priority,
     status: r.status as Status,
     holdReason: s(r.hold_reason),
+    expectedOn: s(r.expected_on),
     assignee: s(r.assignee_email),
     reportedBy: String(r.reported_by),
     dueOn: s(r.due_on),
+    timingNote: s(r.timing_note),
+    seenAt: s(r.seen_at),
+    seenBy: s(r.seen_by),
     scheduleId: s(r.schedule_id),
     scheduledFor: s(r.scheduled_for),
     createdAt: String(r.created_at),
@@ -312,6 +316,25 @@ export async function listSchedules(): Promise<Schedule[]> {
     .order("next_due_on", { nullsFirst: false });
   if (error) throw error;
   return (data ?? []).map(toSchedule);
+}
+
+/**
+ * The first time someone on the maintenance team opens a job, note it, so the
+ * reporter sees "Seen by Patrick" instead of wondering. Never blocks the page:
+ * a failed write (say, before migration-maintenance-2.sql has run) is ignored.
+ */
+export async function markSeen(woId: string, email: string): Promise<boolean> {
+  try {
+    const { data, error } = await db()
+      .from("work_orders")
+      .update({ seen_at: new Date().toISOString(), seen_by: email })
+      .eq("id", woId)
+      .is("seen_at", null)
+      .select("id");
+    return !error && !!data?.length;
+  } catch {
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------------------

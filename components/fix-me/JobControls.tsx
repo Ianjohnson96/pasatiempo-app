@@ -2,14 +2,25 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { assign, deleteWorkOrder, setDueDate, setPriority, setStatus, toggleFollow } from "@/lib/maintenance/actions";
-import { can, nextStatuses, primaryStep } from "@/lib/maintenance/rules";
+import { deleteWorkOrder, setDueDate, setPriority, setStatus, toggleFollow } from "@/lib/maintenance/actions";
+import { can, nameOf, primaryStep } from "@/lib/maintenance/rules";
 import { HOLD_REASONS, PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, type MxPerson, type MxRole, type Priority, type Status, type WorkOrder } from "@/lib/maintenance/types";
 import Icon from "./Icon";
 
-// Everything you can do to a job, sized for a thumb: the one likely next step
-// as a big button ("Start work", "Mark done"), the rest beside it. Every
-// button maps to a server action that checks the role again.
+// Everything you can do to a job, sized for a thumb.
+//
+// The team (Patrick and his assistant): Start, Waiting… (getting parts,
+// vendor, delayed, scheduled, with an expected date) and Mark done. No
+// assigning: whoever taps Start is shown as on it.
+//
+// The person who reported it: Mark completed (it's sorted) while it's open,
+// and Still broken once the team has marked it done.
+//
+// Every button maps to a server action that checks the role again.
+
+type Panel = null | "hold" | "done" | "complete" | "reopen";
+
+const COMPLETE_REASONS = ["Fixed now", "Fixed itself", "No longer needed"] as const;
 
 export default function JobControls({
   wo,
@@ -17,28 +28,35 @@ export default function JobControls({
   me,
   people,
   following,
+  today,
 }: {
   wo: WorkOrder;
   role: MxRole;
   me: string;
   people: MxPerson[];
   following: boolean;
+  today: string;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [holding, setHolding] = useState(false);
-  const [holdReason, setHoldReason] = useState<string>(HOLD_REASONS[0]);
-  const [holdOther, setHoldOther] = useState("");
-  const [doneNote, setDoneNote] = useState("");
-  const [finishing, setFinishing] = useState(false);
+  const [panel, setPanel] = useState<Panel>(null);
+  // Waiting: start from what's there, so updating the expected date is one change.
+  const known = HOLD_REASONS.find((r) => wo.holdReason?.startsWith(r));
+  const [holdReason, setHoldReason] = useState<string>(known ?? HOLD_REASONS[0]);
+  const [holdDetail, setHoldDetail] = useState(known ? (wo.holdReason ?? "").slice(known.length).replace(/^:\s*/, "") : (wo.holdReason ?? ""));
+  const [expected, setExpected] = useState(wo.expectedOn ?? "");
+  const [note, setNote] = useState("");
+  const [why, setWhy] = useState<string>(COMPLETE_REASONS[0]);
 
-  const canStatus = can(role, "status", me, wo);
-  const canAssign = can(role, "assign", me, wo);
-  const canCancel = can(role, "cancel", me, wo);
+  const team = can(role, "status", me, wo);
+  const canComplete = !team && can(role, "complete", me, wo);
+  const canReopen = !team && can(role, "reopen", me, wo);
+  const canCancel = can(role, "cancel", me, wo) && wo.status !== "cancelled" && wo.status !== "done";
   const canDelete = can(role, "delete", me, wo);
-  const team = people.filter((p) => p.role !== "reporter");
+  const active = wo.status === "open" || wo.status === "in_progress" || wo.status === "on_hold";
+  const toggle = (p: Panel) => setPanel((cur) => (cur === p ? null : p));
 
   function run(fn: () => Promise<{ ok: boolean; error?: string }>, done: string) {
     setError(null);
@@ -47,64 +65,77 @@ export default function JobControls({
       if (!r.ok) return setError((r as { error: string }).error);
       setToast(done);
       setTimeout(() => setToast(null), 2200);
-      setHolding(false);
-      setFinishing(false);
+      setPanel(null);
+      setNote("");
       router.refresh();
     });
   }
 
-  const move = (to: Status, reason?: string) =>
-    run(() => setStatus(wo.id, to, reason), to === "done" ? "Marked done" : to === "in_progress" ? (wo.status === "open" ? "Started" : "Resumed") : `Moved to ${STATUS_LABEL[to]}`);
+  const move = (to: Status, reason?: string, exp?: string) =>
+    run(
+      () => setStatus(wo.id, to, reason, exp),
+      to === "done"
+        ? team
+          ? "Marked done"
+          : "Marked completed"
+        : to === "in_progress"
+          ? wo.status === "open"
+            ? "Started"
+            : "Back to work"
+          : to === "on_hold"
+            ? "Marked as waiting"
+            : to === "open"
+              ? "Reopened"
+              : `Moved to ${STATUS_LABEL[to]}`,
+    );
 
   const step = primaryStep(wo.status);
-  const others = nextStatuses(wo.status).filter((s) => s !== step.to && s !== "cancelled" && s !== "open");
+  const onIt = wo.assignee ? (wo.assignee === me ? "You" : nameOf(wo.assignee, people)) : null;
 
   return (
     <div className="fx-card" style={{ marginTop: 12 }}>
-      {canStatus && (
+      {team && (
         <>
           <div className="fx-steps">
-            {step.to === "done" ? (
-              <button className="fx-btn" disabled={pending} onClick={() => setFinishing((v) => !v)}>
-                <Icon name="check" /> Mark done
-              </button>
+            {active ? (
+              <>
+                {wo.status !== "in_progress" && (
+                  <button className="fx-btn" disabled={pending} onClick={() => move("in_progress")}>
+                    {step.to === "in_progress" ? step.label : "Start"}
+                  </button>
+                )}
+                <button className={`fx-btn${wo.status === "in_progress" ? "" : " ghost"}`} disabled={pending} onClick={() => toggle("done")}>
+                  <Icon name="check" /> Mark done
+                </button>
+                <button className="fx-btn ghost" disabled={pending} onClick={() => toggle("hold")}>
+                  {wo.status === "on_hold" ? "Update waiting" : "Waiting…"}
+                </button>
+              </>
             ) : (
-              <button className="fx-btn" disabled={pending} onClick={() => move(step.to)}>
-                {step.label}
+              <button className="fx-btn ghost" disabled={pending} onClick={() => move("open")}>
+                Reopen
               </button>
-            )}
-            {others.map((s) =>
-              s === "on_hold" ? (
-                <button key={s} className="fx-btn ghost" disabled={pending} onClick={() => setHolding((v) => !v)}>
-                  Put on hold
-                </button>
-              ) : s === "done" ? (
-                <button key={s} className="fx-btn ghost" disabled={pending} onClick={() => setFinishing((v) => !v)}>
-                  Mark done
-                </button>
-              ) : (
-                <button key={s} className="fx-btn ghost" disabled={pending} onClick={() => move(s)}>
-                  {s === "in_progress" ? "Start work" : STATUS_LABEL[s]}
-                </button>
-              ),
             )}
           </div>
 
-          {finishing && (
+          {panel === "done" && (
             <div className="fx-holdbox">
               <label className="fx-field">
                 <span className="fx-label">
-                  What was done? <span className="opt">optional, but the next person will thank you</span>
+                  What was done? <span className="opt">optional, but it builds the equipment&apos;s history</span>
                 </span>
-                <textarea rows={2} value={doneNote} onChange={(e) => setDoneNote(e.target.value)} placeholder="Replaced the drain line, tested for 10 minutes." />
+                <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Replaced the drain line, tested for 10 minutes." />
               </label>
-              <button className="fx-btn block" disabled={pending} onClick={() => move("done", doneNote)}>
+              <button className="fx-btn block" disabled={pending} onClick={() => move("done", note)}>
                 Mark done
               </button>
+              <p className="fx-hint" style={{ margin: "8px 0 0" }}>
+                {wo.reportedBy === "scheduled" ? "The next one is scheduled automatically." : `${nameOf(wo.reportedBy, people)} is told it's fixed.`}
+              </p>
             </div>
           )}
 
-          {holding && (
+          {panel === "hold" && (
             <div className="fx-holdbox">
               <span className="fx-label">What is it waiting on?</span>
               <div className="fx-pick" style={{ marginBottom: 10 }}>
@@ -114,50 +145,100 @@ export default function JobControls({
                   </button>
                 ))}
               </div>
-              <input
-                type="text"
-                value={holdOther}
-                onChange={(e) => setHoldOther(e.target.value)}
-                placeholder={holdReason === "Other" ? "Say what it's waiting on" : "Add a detail (part number, vendor, date)"}
-              />
+              <label className="fx-field">
+                <span className="fx-label">
+                  {holdReason === "Other" ? (
+                    "Say what it's waiting on"
+                  ) : (
+                    <>
+                      Detail <span className="opt">optional</span>
+                    </>
+                  )}
+                </span>
+                <input
+                  type="text"
+                  value={holdDetail}
+                  onChange={(e) => setHoldDetail(e.target.value)}
+                  maxLength={160}
+                  placeholder={holdReason === "Getting parts" ? "Float valve, ordered from Grainger" : holdReason === "Scheduled" ? "Tuesday morning, before the shop opens" : "Anything the reporter should know"}
+                />
+              </label>
+              <label className="fx-field">
+                <span className="fx-label">
+                  Expected by <span className="opt">optional, shown to the reporter</span>
+                </span>
+                <input type="date" min={today} value={expected} onChange={(e) => setExpected(e.target.value)} />
+              </label>
               <button
                 className="fx-btn block"
-                style={{ marginTop: 10 }}
-                disabled={pending}
-                onClick={() => move("on_hold", holdReason === "Other" ? holdOther : [holdReason, holdOther.trim()].filter(Boolean).join(": "))}
+                disabled={pending || (holdReason === "Other" && !holdDetail.trim())}
+                onClick={() => move("on_hold", holdReason === "Other" ? holdDetail : [holdReason, holdDetail.trim()].filter(Boolean).join(": "), expected || undefined)}
               >
-                Put on hold
+                {wo.status === "on_hold" ? "Save" : "Mark as waiting"}
               </button>
             </div>
           )}
         </>
       )}
 
-      <div className="fx-facts" style={{ margin: canStatus ? "14px 0 0" : 0 }}>
+      {canComplete && (
+        <>
+          <button className="fx-btn ghost" disabled={pending} onClick={() => toggle("complete")}>
+            <Icon name="check" /> Mark completed
+          </button>
+          {panel === "complete" && (
+            <div className="fx-holdbox">
+              <span className="fx-label">Is it sorted?</span>
+              <div className="fx-pick" style={{ marginBottom: 10 }}>
+                {COMPLETE_REASONS.map((r) => (
+                  <button key={r} type="button" aria-pressed={why === r} onClick={() => setWhy(r)}>
+                    {r}
+                  </button>
+                ))}
+              </div>
+              <input type="text" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Anything to add (optional)" />
+              <button className="fx-btn block" style={{ marginTop: 10 }} disabled={pending} onClick={() => move("done", [why, note.trim()].filter(Boolean).join(": "))}>
+                Mark completed
+              </button>
+              <p className="fx-hint" style={{ margin: "8px 0 0" }}>
+                The maintenance team is told, so nobody goes out for it.
+              </p>
+            </div>
+          )}
+        </>
+      )}
+
+      {canReopen && (
+        <>
+          <button className="fx-btn ghost" disabled={pending} onClick={() => toggle("reopen")}>
+            Still broken
+          </button>
+          {panel === "reopen" && (
+            <div className="fx-holdbox">
+              <label className="fx-field">
+                <span className="fx-label">What&apos;s still wrong?</span>
+                <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Leaking again this morning." />
+              </label>
+              <button className="fx-btn block" disabled={pending || !note.trim()} onClick={() => move("open", note)}>
+                Reopen it
+              </button>
+              <p className="fx-hint" style={{ margin: "8px 0 0" }}>
+                It goes back to the maintenance team as New.
+              </p>
+            </div>
+          )}
+        </>
+      )}
+
+      <div className="fx-facts" style={{ margin: team || canComplete || canReopen ? "14px 0 0" : 0 }}>
         <div className="fx-fact">
-          <div className="k">Assigned to</div>
-          {canAssign ? (
-            <select value={wo.assignee ?? ""} disabled={pending} onChange={(e) => run(() => assign(wo.id, e.target.value || null), e.target.value ? "Assigned" : "Unassigned")}>
-              <option value="">Nobody yet</option>
-              {team.map((p) => (
-                <option key={p.email} value={p.email}>
-                  {p.email === me ? `Me (${p.name || p.email})` : p.name || p.email}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <div className="v">{wo.assignee ? people.find((p) => p.email === wo.assignee)?.name || wo.assignee : "Nobody yet"}</div>
-          )}
-          {canAssign && !wo.assignee && (
-            <button className="fx-linkbtn" disabled={pending} onClick={() => run(() => assign(wo.id, me), "It's yours")}>
-              Take it
-            </button>
-          )}
+          <div className="k">On it</div>
+          <div className="v">{active && onIt ? onIt : active ? "Nobody yet" : "—"}</div>
         </div>
         <div className="fx-fact">
-          <div className="k">Priority</div>
+          <div className="k">Urgency</div>
           {can(role, "priority", me, wo) ? (
-            <select value={wo.priority} disabled={pending} onChange={(e) => run(() => setPriority(wo.id, e.target.value as Priority), "Priority changed")}>
+            <select value={wo.priority} disabled={pending} onChange={(e) => run(() => setPriority(wo.id, e.target.value as Priority), "Urgency changed")}>
               {PRIORITIES.map((p) => (
                 <option key={p} value={p}>
                   {PRIORITY_LABEL[p]}
@@ -169,9 +250,9 @@ export default function JobControls({
           )}
         </div>
         <div className="fx-fact">
-          <div className="k">Due</div>
+          <div className="k">Needed by</div>
           {can(role, "priority", me, wo) ? (
-            <input type="date" defaultValue={wo.dueOn ?? ""} disabled={pending} onBlur={(e) => e.target.value !== (wo.dueOn ?? "") && run(() => setDueDate(wo.id, e.target.value || null), "Due date saved")} />
+            <input type="date" defaultValue={wo.dueOn ?? ""} disabled={pending} onBlur={(e) => e.target.value !== (wo.dueOn ?? "") && run(() => setDueDate(wo.id, e.target.value || null), "Date saved")} />
           ) : (
             <div className="v">{wo.dueOn ?? "No date"}</div>
           )}
@@ -184,18 +265,18 @@ export default function JobControls({
         </div>
       </div>
 
-      {(canCancel || canDelete || (canStatus && (wo.status === "done" || wo.status === "cancelled"))) && (
+      {(canCancel || canDelete) && (
         <div className="fx-btns" style={{ marginTop: 12 }}>
-          {canCancel && wo.status !== "cancelled" && wo.status !== "done" && (
+          {canCancel && (
             <button
               className="fx-btn ghost small"
               disabled={pending}
               onClick={() => {
-                const why = prompt("Why cancel it? (Duplicate, not a problem…)", "Duplicate");
-                if (why !== null) move("cancelled", why);
+                const reason = prompt("Why cancel it? (Duplicate, not a problem…)", "Duplicate");
+                if (reason !== null) move("cancelled", reason);
               }}
             >
-              Cancel job
+              {team ? "Cancel job" : "Cancel my report"}
             </button>
           )}
           {canDelete && (

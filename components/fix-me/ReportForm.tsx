@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { addComment, createWorkOrder } from "@/lib/maintenance/actions";
 import { age } from "@/lib/maintenance/rules";
-import { DEPARTMENT_LABEL, DEPARTMENTS, PRIORITIES, PRIORITY_HINT, PRIORITY_LABEL, type Area, type Item, type MxPerson, type Priority, type WorkOrder } from "@/lib/maintenance/types";
+import { DEPARTMENT_LABEL, DEPARTMENTS, PRIORITIES, PRIORITY_HINT, PRIORITY_LABEL, type Area, type Item, type Priority, type WorkOrder } from "@/lib/maintenance/types";
+import { WHEN_LABEL, whenDate, type WhenKey } from "@/lib/maintenance/when";
 import PhotoPicker, { type Shot } from "./PhotoPicker";
 
-// Report a problem. One screen, start anywhere: a photo, what's wrong, where,
-// or the piece of equipment. Only "what's wrong" is required — if the form
-// asks for more than a text would, people go back to texting.
+// Report a problem. One screen: what (a photo and a line), where, how urgent,
+// and when it's needed. Only "what's wrong" is required — if the form asks for
+// more than a text would, people go back to texting. No assigning: the
+// maintenance team is two people and they sort it out between them.
 //
 // Picking an area (or equipment) shows what's already open there, with "Me
 // too": adding to the existing job instead of reporting it twice.
@@ -19,16 +21,14 @@ export default function ReportForm({
   areas,
   items,
   open,
-  people,
-  team,
+  today,
   presetItem,
   presetArea,
 }: {
   areas: Area[];
   items: Item[];
   open: WorkOrder[];
-  people: MxPerson[];
-  team: boolean;
+  today: string;
   presetItem?: string;
   presetArea?: string;
 }) {
@@ -41,9 +41,9 @@ export default function ReportForm({
   const [itemId, setItemId] = useState(preItem?.id ?? "");
   const [spot, setSpot] = useState("");
   const [priority, setPriority] = useState<Priority>("normal");
-  const [assignee, setAssignee] = useState("");
-  const [dueOn, setDueOn] = useState("");
-  const [more, setMore] = useState(false);
+  const [when, setWhen] = useState<WhenKey>("none");
+  const [pickedDate, setPickedDate] = useState("");
+  const [timingNote, setTimingNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [metoo, setMetoo] = useState<string | null>(null);
@@ -75,10 +75,8 @@ export default function ReportForm({
     fd.set("itemId", itemId);
     fd.set("spot", spot);
     fd.set("priority", priority);
-    if (team) {
-      fd.set("assignee", assignee);
-      fd.set("dueOn", dueOn);
-    }
+    fd.set("dueOn", (when === "date" ? pickedDate : whenDate(when, today)) ?? "");
+    fd.set("timingNote", timingNote);
     for (const s of shots) fd.append("photos", s.file);
     const res = await createWorkOrder(fd);
     setBusy(false);
@@ -220,37 +218,32 @@ export default function ReportForm({
             Urgent alerts the whole team right away, day or night. If anyone could get hurt, also call the manager on duty.
           </p>
         )}
+      </div>
 
-        {team && (
-          <>
-            {!more ? (
-              <button type="button" className="fx-linkbtn" style={{ marginTop: 10 }} onClick={() => setMore(true)}>
-                Assign it or set a due date
-              </button>
-            ) : (
-              <div className="fx-row2" style={{ marginTop: 14 }}>
-                <label className="fx-field">
-                  <span className="fx-label">Assign to</span>
-                  <select value={assignee} onChange={(e) => setAssignee(e.target.value)}>
-                    <option value="">Nobody yet</option>
-                    {people
-                      .filter((p) => p.role !== "reporter")
-                      .map((p) => (
-                        <option key={p.email} value={p.email}>
-                          {p.name || p.email}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-                <label className="fx-field">
-                  <span className="fx-label">Due</span>
-                  <input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
-                  <span className="fx-hint">Blank uses the usual target for this priority.</span>
-                </label>
-              </div>
-            )}
-          </>
+      <div className="fx-card">
+        <span className="fx-label">
+          When do you need it? <span className="opt">optional</span>
+        </span>
+        <div className="fx-pick" role="group" aria-label="Needed by">
+          {(Object.keys(WHEN_LABEL) as WhenKey[]).map((k) => (
+            <button key={k} type="button" aria-pressed={when === k} onClick={() => setWhen(k)}>
+              {WHEN_LABEL[k]}
+            </button>
+          ))}
+        </div>
+        {when === "date" && (
+          <label className="fx-field" style={{ marginTop: 10 }}>
+            <span className="fx-label">Needed by</span>
+            <input type="date" min={today} value={pickedDate} onChange={(e) => setPickedDate(e.target.value)} />
+          </label>
         )}
+        {when === "none" && <p className="fx-hint" style={{ margin: "8px 0 0" }}>The team works to the usual target for how urgent it is.</p>}
+        <label className="fx-field" style={{ marginTop: 12 }}>
+          <span className="fx-label">
+            Best time to work on it <span className="opt">optional</span>
+          </span>
+          <input type="text" value={timingNote} onChange={(e) => setTimingNote(e.target.value)} maxLength={200} placeholder="Before 10am, the dining room fills up at lunch" />
+        </label>
       </div>
 
       {error && (

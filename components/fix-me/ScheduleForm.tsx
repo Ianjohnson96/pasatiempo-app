@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { deleteSchedule, runScheduleNow, saveSchedule, setScheduleActive } from "@/lib/maintenance/actions";
 import { addDays, describeRule, MONTH_SHORT, nextOccurrence, PRESETS, WEEKDAY_LONG, WEEKDAY_SHORT, type Freq, type RepeatRule } from "@/lib/maintenance/schedule";
-import { DEPARTMENT_LABEL, DEPARTMENTS, PRIORITIES, PRIORITY_LABEL, type Area, type Item, type MxPerson, type Priority, type Schedule } from "@/lib/maintenance/types";
+import { DEPARTMENT_LABEL, DEPARTMENTS, PRIORITIES, PRIORITY_LABEL, type Area, type Item, type Priority, type Schedule } from "@/lib/maintenance/types";
 
 // A recurring job and its repeat rule. Quick picks cover most upkeep ("every 2
 // weeks" for the septic, "every 3 months" for filters); the builder below
@@ -32,14 +32,13 @@ function nth(d: number): string {
   return `${d}${["th", "st", "nd", "rd"][d % 10] ?? "th"}`;
 }
 
-export default function ScheduleForm({ schedule, areas, items, people, today }: { schedule?: Schedule; areas: Area[]; items: Item[]; people: MxPerson[]; today: string }) {
+export default function ScheduleForm({ schedule, areas, items, today }: { schedule?: Schedule; areas: Area[]; items: Item[]; today: string }) {
   const router = useRouter();
   const [title, setTitle] = useState(schedule?.title ?? "");
   const [details, setDetails] = useState(schedule?.details ?? "");
   const [areaId, setAreaId] = useState(schedule?.areaId ?? "");
   const [itemId, setItemId] = useState(schedule?.itemId ?? "");
   const [priority, setPriority] = useState<Priority>(schedule?.priority ?? "normal");
-  const [assignee, setAssignee] = useState(schedule?.assignee ?? "");
   const [startOn, setStartOn] = useState(schedule?.nextDueOn ?? schedule?.startOn ?? today);
   const [leadDays, setLeadDays] = useState(schedule?.leadDays ?? 0);
   const [rule, setRule] = useState<RepeatRule>(schedule?.rule ?? { freq: "week", every: 2, basis: "calendar" });
@@ -79,7 +78,7 @@ export default function ScheduleForm({ schedule, areas, items, people, today }: 
       areaId: areaId || null,
       itemId: itemId || null,
       priority,
-      assignee: assignee || null,
+      assignee: null, // no assigning: the whole team gets recurring jobs
       rule: effective,
       startOn: anchor,
       leadDays,
@@ -161,19 +160,6 @@ export default function ScheduleForm({ schedule, areas, items, people, today }: 
           </label>
         </div>
         <div className="fx-row2">
-          <label className="fx-field">
-            <span className="fx-label">Assign to</span>
-            <select value={assignee} onChange={(e) => setAssignee(e.target.value)}>
-              <option value="">The whole team</option>
-              {people
-                .filter((p) => p.role !== "reporter")
-                .map((p) => (
-                  <option key={p.email} value={p.email}>
-                    {p.name || p.email}
-                  </option>
-                ))}
-            </select>
-          </label>
           <label className="fx-field">
             <span className="fx-label">Priority</span>
             <select value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>

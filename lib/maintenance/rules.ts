@@ -14,6 +14,8 @@ export type Action =
   | "priority"
   | "edit"
   | "cancel"
+  | "complete"
+  | "reopen"
   | "delete"
   | "items"
   | "schedules";
@@ -42,6 +44,14 @@ export function can(role: MxRole | null, action: Action, me: string, wo?: Pick<W
     case "cancel":
       if (role === "tech") return true;
       return !!wo && wo.reportedBy === me && wo.status === "open";
+    // A reporter can close their own report ("it's sorted") and reopen it if
+    // the team marked it done but it's still broken. The team updates status.
+    case "complete":
+      if (role === "tech") return true;
+      return !!wo && wo.reportedBy === me && isActive(wo.status);
+    case "reopen":
+      if (role === "tech") return true;
+      return !!wo && wo.reportedBy === me && wo.status === "done";
     case "delete":
     case "schedules":
       return false;
@@ -68,11 +78,11 @@ export function nextStatuses(from: Status): readonly Status[] {
 export function primaryStep(status: Status): { to: Status; label: string } {
   switch (status) {
     case "open":
-      return { to: "in_progress", label: "Start work" };
+      return { to: "in_progress", label: "Start" };
     case "in_progress":
       return { to: "done", label: "Mark done" };
     case "on_hold":
-      return { to: "in_progress", label: "Resume work" };
+      return { to: "in_progress", label: "Back to work" };
     case "done":
     case "cancelled":
       return { to: "open", label: "Reopen" };
@@ -114,14 +124,15 @@ export function compareWorkOrders(today: string) {
   };
 }
 
-export type ListFilter = "open" | "mine" | "unassigned" | "urgent" | "on_hold" | "done" | "all";
+export type ListFilter = "open" | "new" | "in_progress" | "mine" | "urgent" | "on_hold" | "done" | "all";
 
 export const FILTER_LABEL: Record<ListFilter, string> = {
   open: "Open",
+  new: "New",
+  in_progress: "Working on it",
   mine: "Mine",
-  unassigned: "Unassigned",
   urgent: "Urgent",
-  on_hold: "On hold",
+  on_hold: "Waiting",
   done: "Done",
   all: "All",
 };
@@ -130,10 +141,12 @@ export function matchesFilter(wo: WorkOrder, filter: ListFilter, me: string): bo
   switch (filter) {
     case "open":
       return isActive(wo.status);
+    case "new":
+      return wo.status === "open";
+    case "in_progress":
+      return wo.status === "in_progress";
     case "mine":
       return isActive(wo.status) && (wo.assignee === me || (!wo.assignee && wo.reportedBy === me));
-    case "unassigned":
-      return isActive(wo.status) && !wo.assignee;
     case "urgent":
       return isActive(wo.status) && wo.priority === "urgent";
     case "on_hold":
@@ -166,7 +179,7 @@ export function age(iso: string, now: Date = new Date()): string {
 
 /** A person's display name: their hub name, else the part of the email before @. */
 export function nameOf(email: string | null | undefined, people: readonly MxPerson[]): string {
-  if (!email) return "Unassigned";
+  if (!email) return "Nobody yet";
   const p = people.find((x) => x.email === email);
   if (p?.name) return p.name;
   const local = email.split("@")[0];

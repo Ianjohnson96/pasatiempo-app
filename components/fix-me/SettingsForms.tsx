@@ -52,7 +52,7 @@ export function MyAlerts({ vapidKey, prefs }: { vapidKey: string | null; prefs: 
       <label className="fx-toggle">
         <span>
           Phone alerts
-          <small>New jobs, jobs assigned to you, updates on jobs you follow</small>
+          <small>New jobs, and updates on jobs you reported, work on or follow</small>
         </span>
         <input type="checkbox" checked={p.push} onChange={(e) => set({ ...p, push: e.target.checked })} />
       </label>
@@ -145,14 +145,14 @@ export function AppSettings({ initial }: { initial: MxSettings }) {
               <label key={k} className="fx-toggle">
                 <span>
                   {INCLUDE_LABEL[k]}
-                  {k === "onHold" && <small>On hold longer than {sum.holdDays} days</small>}
+                  {k === "onHold" && <small>Waiting longer than {sum.holdDays} days, or past its expected date</small>}
                 </span>
                 <input type="checkbox" checked={sum.include[k]} onChange={(e) => setSum({ include: { ...sum.include, [k]: e.target.checked } })} />
               </label>
             ))}
             {sum.include.onHold && (
               <label className="fx-field" style={{ marginTop: 8 }}>
-                <span className="fx-label">Call out jobs on hold longer than</span>
+                <span className="fx-label">Call out jobs waiting longer than</span>
                 <div className="fx-inline">
                   <input type="number" min={1} max={90} value={sum.holdDays} onChange={(e) => setSum({ holdDays: Math.max(1, Math.min(90, Number(e.target.value) || 7)) })} />
                   <span>days</span>

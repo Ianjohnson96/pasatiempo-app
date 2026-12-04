@@ -89,4 +89,24 @@ tech | reporter), screens at `/admin/fix-me`, installable as its own phone app
   `recipients.ts` (who hears about what), `csv.ts` (equipment import).
 - Daily run: `/api/cron/maintenance` creates due recurring jobs and sends the
   summary email (frequency set in Fix Me → Settings).
-- Spec and Ian's decisions: `docs/superpowers/specs/2026-12-04-fix-me-design.md`.
+- Spec and Ian's decisions: `docs/superpowers/specs/2026-12-04-fix-me-design.md`,
+  then **round 2** (`docs/superpowers/specs/2026-12-04-fix-me-round-2.md`),
+  which overrides it: the team is Patrick and his assistant, so **no
+  assigning** (whoever taps Start is shown as on it); reporters give what /
+  where / how urgent / when (needed by + best time) and can mark their own
+  report completed or "still broken"; the team marks done or Waiting (getting
+  parts, vendor, delayed, scheduled + expected date); the job shows "Seen by…"
+  once a tech opens it. Statuses keep their stored values; labels are New /
+  Working on it / Waiting / Done. Round 2 needs
+  `supabase/migration-maintenance-2.sql` (additive columns) run first.
+
+## People & access: sign-ins
+
+`/admin/people` can send someone a sign-in instead of setting a password:
+**Copy sign-in link** (`signInLink` in `lib/hub/actions.ts`: Supabase
+`generateLink`, invite for new people, recovery for existing logins, landing on
+`/auth/confirm?token_hash=…`) and **Email invite** (`emailInvite`:
+`inviteUserByEmail`, needs Supabase custom SMTP and the Invite template from
+`supabase/auth-email-setup.md`). Adding a person defaults to a sign-in link.
+App admins and the super admin only, for people whose apps they run; logged
+to hub.activity (`login.link`, `login.email`).

@@ -4,7 +4,6 @@ import { Empty, shortDate } from "@/components/fix-me/bits";
 import Icon from "@/components/fix-me/Icon";
 import { listSchedules } from "@/lib/maintenance/data";
 import { pageCtx } from "@/lib/maintenance/page";
-import { nameOf } from "@/lib/maintenance/rules";
 import { describeRule } from "@/lib/maintenance/schedule";
 import type { Schedule } from "@/lib/maintenance/types";
 
@@ -34,7 +33,6 @@ export default async function RecurringPage() {
         <span className="fx-row-meta">
           <span>{describeRule(s.rule, s.startOn)}</span>
           {(s.areaName || s.itemName) && <span>{s.itemName ?? s.areaName}</span>}
-          <span>{s.assignee ? nameOf(s.assignee, ctx.people) : "Whole team"}</span>
         </span>
       </span>
       <span className="fx-row-side">

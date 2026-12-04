@@ -18,7 +18,7 @@ export default async function NewRecurringPage() {
       </Link>
       <h1 className="fx-h1">Add a recurring job</h1>
       <p className="fx-sub">Set it once and the work order appears on its own each time it&apos;s due.</p>
-      <ScheduleForm areas={areas} items={items} people={ctx.people} today={ctx.today} />
+      <ScheduleForm areas={areas} items={items} today={ctx.today} />
     </main>
   );
 }

@@ -28,7 +28,7 @@ export default async function EditRecurringPage({ params }: { params: Promise<{ 
       </Link>
       <h1 className="fx-h1">{schedule.title}</h1>
       {!schedule.active && <div className="fx-notice">Paused. No jobs are created until it&apos;s resumed.</div>}
-      <ScheduleForm schedule={schedule} areas={areas} items={items} people={ctx.people} today={ctx.today} />
+      <ScheduleForm schedule={schedule} areas={areas} items={items} today={ctx.today} />
       {made.length > 0 && (
         <>
           <h2 className="fx-h2">Jobs it has created</h2>

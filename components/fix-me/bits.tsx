@@ -15,7 +15,7 @@ export function PrioTag({ priority, quiet }: { priority: Priority; quiet?: boole
 }
 
 export function Avatar({ email, people }: { email: string | null; people: MxPerson[] }) {
-  if (!email) return <span className="fx-avatar none" title="Unassigned">?</span>;
+  if (!email) return <span className="fx-avatar none" title="Nobody yet">?</span>;
   const n = nameOf(email, people);
   return (
     <span className="fx-avatar" title={n}>
@@ -33,12 +33,33 @@ export function shortDate(d: string): string {
 export function dueText(wo: Pick<WorkOrder, "dueOn" | "status">, today: string): { text: string; late: boolean } | null {
   if (!wo.dueOn) return null;
   const late = isOverdue(wo, today);
-  if (wo.dueOn === today) return { text: "Due today", late: false };
-  return { text: `${late ? "Was due" : "Due"} ${shortDate(wo.dueOn)}`, late };
+  if (wo.dueOn === today) return { text: "Needed today", late: false };
+  return { text: `${late ? "Was needed" : "Needed by"} ${shortDate(wo.dueOn)}`, late };
+}
+
+/** On a new job: whether the maintenance team has opened it yet (the reporter's first question). */
+export function SeenMark({ wo, people }: { wo: Pick<WorkOrder, "seenAt" | "seenBy">; people: MxPerson[] }) {
+  return wo.seenAt ? (
+    <span className="fx-seen yes" title={`Seen by ${nameOf(wo.seenBy, people)}`}>
+      Seen
+    </span>
+  ) : (
+    <span className="fx-seen" title="The maintenance team hasn't opened it yet">
+      Not seen
+    </span>
+  );
+}
+
+/** Who's on it / what it's waiting on / whether it's been seen, in one short line. */
+export function whereItStands(wo: WorkOrder, people: MxPerson[]): string | null {
+  if (wo.status === "in_progress" && wo.assignee) return `${nameOf(wo.assignee, people).split(" ")[0]} is on it`;
+  if (wo.status === "on_hold") return [wo.holdReason, wo.expectedOn && `expected ${shortDate(wo.expectedOn)}`].filter(Boolean).join(" · ") || null;
+  return null;
 }
 
 export function JobRow({ wo, people, today }: { wo: WorkOrder; people: MxPerson[]; today: string }) {
   const due = dueText(wo, today);
+  const stands = whereItStands(wo, people);
   return (
     <Link href={`/admin/fix-me/wo/${wo.number}`} className={`fx-row${wo.priority === "urgent" && wo.status !== "done" ? " urgent" : ""}`}>
       {wo.thumb ? (
@@ -56,11 +77,12 @@ export function JobRow({ wo, people, today }: { wo: WorkOrder; people: MxPerson[
           {wo.areaName && <span>{wo.areaName}</span>}
           {due ? <span className={due.late ? "late" : undefined}>{due.text}</span> : <span>{age(wo.createdAt)} ago</span>}
         </span>
+        {stands && <span className="fx-row-stands">{stands}</span>}
       </span>
       <span className="fx-row-side">
         <PrioTag priority={wo.priority} quiet />
         <StatusPill status={wo.status} />
-        <Avatar email={wo.assignee} people={people} />
+        {wo.status === "open" && <SeenMark wo={wo} people={people} />}
       </span>
     </Link>
   );

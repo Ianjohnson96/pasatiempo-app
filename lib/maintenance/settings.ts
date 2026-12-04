@@ -48,8 +48,9 @@ export const INCLUDE_LABEL: Record<keyof SummarySettings["include"], string> = {
   overdue: "Overdue jobs",
   dueSoon: "Due in the next 7 days",
   urgent: "Open urgent jobs",
-  onHold: "Jobs on hold too long",
-  unassigned: "Jobs nobody has taken",
+  onHold: "Waiting too long, or past the expected date",
+  // Stored key kept from v1 (saved settings use it); it now means "not started".
+  unassigned: "New jobs not started yet",
   newWork: "New this period",
   finished: "Finished this period",
 };

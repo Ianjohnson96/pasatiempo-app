@@ -38,6 +38,13 @@ describe("alert recipients", () => {
     expect(r.email).toEqual(["rae@x"]);
   });
 
+  it("tells the techs when a reporter marks their own job completed or reopens it", () => {
+    const done = recipients({ kind: "status", to: "done" }, { ...base, actor: "rae@x" });
+    expect(done.push).toEqual(["tom@x"]);
+    const reopened = recipients({ kind: "status", to: "open" }, { ...base, assignee: "tom@x", actor: "rae@x" });
+    expect(reopened.push).toEqual(["tom@x"]);
+  });
+
   it("sends scheduled jobs to the assignee, else the techs", () => {
     expect(recipients({ kind: "scheduled" }, { ...base, assignee: "ian@x", actor: null }).push).toEqual(["ian@x"]);
     expect(recipients({ kind: "scheduled" }, { ...base, actor: null }).push).toEqual(["tom@x"]);

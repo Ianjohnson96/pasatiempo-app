@@ -116,8 +116,12 @@ export function buildSummary(all: WorkOrder[], settings: MxSettings, today: stri
     { key: "overdue", title: INCLUDE_LABEL.overdue, jobs: all.filter((w) => isOverdue(w, today)) },
     { key: "urgent", title: INCLUDE_LABEL.urgent, jobs: all.filter((w) => isActive(w.status) && w.priority === "urgent") },
     { key: "dueSoon", title: INCLUDE_LABEL.dueSoon, jobs: all.filter((w) => isActive(w.status) && !!w.dueOn && w.dueOn >= today && w.dueOn <= addDays(today, 7)) },
-    { key: "unassigned", title: INCLUDE_LABEL.unassigned, jobs: all.filter((w) => isActive(w.status) && !w.assignee) },
-    { key: "onHold", title: INCLUDE_LABEL.onHold, jobs: all.filter((w) => w.status === "on_hold" && w.updatedAt.slice(0, 10) <= addDays(today, -s.holdDays)) },
+    { key: "unassigned", title: INCLUDE_LABEL.unassigned, jobs: all.filter((w) => w.status === "open") },
+    {
+      key: "onHold",
+      title: INCLUDE_LABEL.onHold,
+      jobs: all.filter((w) => w.status === "on_hold" && (w.expectedOn ? w.expectedOn < today : w.updatedAt.slice(0, 10) <= addDays(today, -s.holdDays))),
+    },
     { key: "newWork", title: INCLUDE_LABEL.newWork, jobs: all.filter((w) => inPeriod(w.createdAt)) },
     { key: "finished", title: INCLUDE_LABEL.finished, jobs: all.filter((w) => w.status === "done" && inPeriod(w.doneAt)) },
   ];
@@ -133,7 +137,7 @@ function summaryHtml(sections: SummarySection[], today: string, names: (e: strin
             .slice(0, 25)
             .map(
               (w) => `<tr><td style="padding:6px 8px 6px 0;vertical-align:top"><a href="${base}/admin/fix-me/wo/${w.number}" style="color:#2f3a20">#${w.number}</a></td>
-<td style="padding:6px 8px 6px 0">${esc(w.title)}<br><span style="color:#6b6a5c;font-size:12px">${esc(w.areaName ?? "")} · ${PRIORITY_LABEL[w.priority]} · ${STATUS_LABEL[w.status]} · ${esc(names(w.assignee))}${w.dueOn ? ` · due ${w.dueOn}` : ""}</span></td></tr>`,
+<td style="padding:6px 8px 6px 0">${esc(w.title)}<br><span style="color:#6b6a5c;font-size:12px">${esc(w.areaName ?? "")} · ${PRIORITY_LABEL[w.priority]} · ${STATUS_LABEL[w.status]}${w.assignee && w.status === "in_progress" ? ` · ${esc(names(w.assignee))}` : ""}${w.status === "on_hold" && w.holdReason ? ` · ${esc(w.holdReason)}` : ""}${w.status === "on_hold" && w.expectedOn ? ` · expected ${w.expectedOn}` : w.dueOn ? ` · needed by ${w.dueOn}` : ""}</span></td></tr>`,
             )
             .join("")
         : `<tr><td style="color:#6b6a5c;padding:4px 0">None.</td></tr>`;

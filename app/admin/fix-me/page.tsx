@@ -7,9 +7,10 @@ import { pageCtx } from "@/lib/maintenance/page";
 import { isActive, isOverdue } from "@/lib/maintenance/rules";
 import type { WorkOrder } from "@/lib/maintenance/types";
 
-// Home: your day at a glance. For the maintenance team, what's yours, what's
-// due and what nobody has picked up. For reporters, where the things they
-// sent in stand — the question this app exists to answer without a phone call.
+// Home: your day at a glance. For the maintenance team (Patrick and his
+// assistant), what's urgent, what's new, what they're working on and what's
+// waiting. For reporters, where the things they sent in stand (seen? on it?
+// waiting on parts?) — the question this app exists to answer without a call.
 export const dynamic = "force-dynamic";
 
 function greeting(): string {
@@ -30,9 +31,9 @@ export default async function FixMeHome() {
   const open = all.filter((w) => isActive(w.status));
   const urgent = open.filter((w) => w.priority === "urgent");
   const overdue = open.filter((w) => isOverdue(w, today));
-  const mine = open.filter((w) => w.assignee === email);
-  const dueToday = open.filter((w) => w.dueOn && w.dueOn <= today && !mine.includes(w));
-  const unassigned = open.filter((w) => !w.assignee);
+  const fresh = open.filter((w) => w.status === "open" && w.priority !== "urgent");
+  const working = open.filter((w) => w.status === "in_progress" && w.priority !== "urgent");
+  const waiting = open.filter((w) => w.status === "on_hold" && w.priority !== "urgent");
   const myReports = all.filter((w) => w.reportedBy === email).slice(0, 8);
   const recentlyDone = all.filter((w) => w.status === "done").slice(0, 5);
   const first = (ctx.name || email).split(/[\s@]/)[0];
@@ -63,9 +64,16 @@ export default async function FixMeHome() {
       </h1>
       <p className="fx-sub">
         {team
-          ? mine.length
-            ? `${mine.length} ${mine.length === 1 ? "job is" : "jobs are"} on your list.`
-            : "Nothing assigned to you right now."
+          ? open.length
+            ? [
+                urgent.length && `${urgent.length} urgent`,
+                `${open.filter((w) => w.status === "open").length} new`,
+                `${open.filter((w) => w.status === "on_hold").length} waiting`,
+                overdue.length && `${overdue.length} overdue`,
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            : "Nothing open right now."
           : "Report what's broken, and see where your reports stand."}
       </p>
 
@@ -86,22 +94,37 @@ export default async function FixMeHome() {
           <div className="n">{urgent.length}</div>
           <div className="l">Urgent</div>
         </Link>
-        <Link href="/admin/fix-me/jobs?f=overdue" className="fx-stat">
-          <div className="n">{overdue.length}</div>
-          <div className="l">Overdue</div>
-        </Link>
-        <Link href={team ? "/admin/fix-me/jobs?f=mine" : "/admin/fix-me/jobs?f=reported"} className="fx-stat">
-          <div className="n">{team ? mine.length : myReports.filter((w) => isActive(w.status)).length}</div>
-          <div className="l">{team ? "Mine" : "My reports"}</div>
-        </Link>
+        {team ? (
+          <>
+            <Link href="/admin/fix-me/jobs?f=new" className="fx-stat">
+              <div className="n">{open.filter((w) => w.status === "open").length}</div>
+              <div className="l">New</div>
+            </Link>
+            <Link href="/admin/fix-me/jobs?f=on_hold" className="fx-stat">
+              <div className="n">{open.filter((w) => w.status === "on_hold").length}</div>
+              <div className="l">Waiting</div>
+            </Link>
+          </>
+        ) : (
+          <>
+            <Link href="/admin/fix-me/jobs?f=overdue" className="fx-stat">
+              <div className="n">{overdue.length}</div>
+              <div className="l">Overdue</div>
+            </Link>
+            <Link href="/admin/fix-me/jobs?f=reported" className="fx-stat">
+              <div className="n">{myReports.filter((w) => isActive(w.status)).length}</div>
+              <div className="l">My reports</div>
+            </Link>
+          </>
+        )}
       </div>
 
       {team ? (
         <>
           {section("Urgent", urgent, "/admin/fix-me/jobs?f=urgent")}
-          {section("Assigned to you", mine.filter((w) => w.priority !== "urgent"), "/admin/fix-me/jobs?f=mine")}
-          {section("Due today and overdue", dueToday.filter((w) => w.priority !== "urgent"), "/admin/fix-me/jobs?f=overdue")}
-          {section("Nobody's taken these", unassigned.filter((w) => w.priority !== "urgent" && !dueToday.includes(w)), "/admin/fix-me/jobs?f=unassigned")}
+          {section("New", fresh, "/admin/fix-me/jobs?f=new")}
+          {section("Working on it", working, "/admin/fix-me/jobs?f=in_progress")}
+          {section("Waiting", waiting, "/admin/fix-me/jobs?f=on_hold")}
           {!failed && open.length === 0 && (
             <div style={{ marginTop: 20 }}>
               <Empty title="All clear" action={{ href: "/admin/fix-me/report", label: "Report a problem" }}>

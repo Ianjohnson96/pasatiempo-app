@@ -5,20 +5,21 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { age, compareWorkOrders, FILTER_LABEL, initials, isActive, isOverdue, matchesFilter, matchesSearch, nameOf, type ListFilter } from "@/lib/maintenance/rules";
 import { DEPARTMENT_LABEL, PRIORITY_LABEL, STATUS_LABEL, type Area, type Department, type MxPerson, type WorkOrder } from "@/lib/maintenance/types";
+import { SeenMark, whereItStands } from "./bits";
 import Icon from "./Icon";
 
 // The Jobs tab: every job, filterable in one tap. Urgent sorts to the top.
 // Phones get rows with photos; a desk screen gets a sortable table.
-// Filters live in the URL (?f=mine&area=…&q=…) so a link or the hub tile can
+// Filters live in the URL (?f=new&area=…&q=…) so a link or the hub tile can
 // open the list already filtered, and Back returns to the same view.
 
 type F = ListFilter | "overdue" | "reported";
-const CHIPS: F[] = ["open", "mine", "unassigned", "urgent", "overdue", "on_hold", "reported", "done", "all"];
+const CHIPS: F[] = ["open", "urgent", "new", "in_progress", "on_hold", "overdue", "reported", "done", "all"];
 const CHIP_LABEL: Record<F, string> = { ...FILTER_LABEL, overdue: "Overdue", reported: "I reported" };
 const PRIO_RANK = { urgent: 0, high: 1, normal: 2, low: 3 } as const;
 const STATUS_ORDER = ["open", "in_progress", "on_hold", "done", "cancelled"];
 
-type SortKey = "default" | "number" | "title" | "area" | "priority" | "status" | "assignee" | "due" | "age";
+type SortKey = "default" | "number" | "title" | "area" | "priority" | "status" | "due" | "age";
 
 function test(w: WorkOrder, filter: F, me: string, today: string): boolean {
   if (filter === "overdue") return isOverdue(w, today);
@@ -42,7 +43,8 @@ export default function JobList({ jobs, people, areas, me, today, team }: { jobs
     router.replace(`/admin/fix-me/jobs${qs ? `?${qs}` : ""}`, { scroll: false });
   }
 
-  const chips = CHIPS.filter((c) => team || (c !== "mine" && c !== "unassigned"));
+  // Reporters mostly want their own; the team mostly wants what's new.
+  const chips = team ? CHIPS.filter((c) => c !== "reported") : CHIPS.filter((c) => c !== "in_progress");
   const counts = useMemo(() => Object.fromEntries(CHIPS.map((c) => [c, jobs.filter((w) => test(w, c, me, today)).length])), [jobs, me, today]);
 
   const shown = useMemo(() => {
@@ -60,8 +62,6 @@ export default function JobList({ jobs, people, areas, me, today, team }: { jobs
           return PRIO_RANK[w.priority];
         case "status":
           return STATUS_ORDER.indexOf(w.status);
-        case "assignee":
-          return w.assignee ? nameOf(w.assignee, people) : "~";
         case "due":
           return w.dueOn ?? "9999";
         case "age":
@@ -71,7 +71,7 @@ export default function JobList({ jobs, people, areas, me, today, team }: { jobs
       }
     };
     return list.sort((a, b) => (val(a) < val(b) ? -1 : val(a) > val(b) ? 1 : 0) * sort.dir);
-  }, [jobs, f, area, q, sort, today, people, me]);
+  }, [jobs, f, area, q, sort, today, me]);
 
   const th = (key: SortKey, label: string) => (
     <th aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
@@ -120,7 +120,7 @@ export default function JobList({ jobs, people, areas, me, today, team }: { jobs
       {shown.length === 0 ? (
         <div className="fx-empty">
           <strong>{f === "open" && !q && !area ? "Nothing open" : "No jobs match"}</strong>
-          {q || area ? "Try clearing the search or the area." : f === "mine" ? "Nothing on your list." : "All clear."}
+          {q || area ? "Try clearing the search or the area." : f === "reported" ? "Nothing you've reported." : "All clear."}
         </div>
       ) : (
         <>
@@ -143,18 +143,22 @@ export default function JobList({ jobs, people, areas, me, today, team }: { jobs
                       <span>#{w.number}</span>
                       {w.areaName && <span>{w.areaName}</span>}
                       {w.dueOn && isActive(w.status) ? (
-                        <span className={late ? "late" : undefined}>{late ? "Overdue" : w.dueOn === today ? "Due today" : `Due ${Number(w.dueOn.slice(5, 7))}/${Number(w.dueOn.slice(8))}`}</span>
+                        <span className={late ? "late" : undefined}>{late ? "Overdue" : w.dueOn === today ? "Needed today" : `By ${Number(w.dueOn.slice(5, 7))}/${Number(w.dueOn.slice(8))}`}</span>
                       ) : (
                         <span>{age(w.createdAt)} ago</span>
                       )}
                     </span>
+                    {whereItStands(w, people) && <span className="fx-row-stands">{whereItStands(w, people)}</span>}
                   </span>
                   <span className="fx-row-side">
                     {(w.priority === "urgent" || w.priority === "high") && isActive(w.status) && <span className={`fx-prio ${w.priority}`}>{PRIORITY_LABEL[w.priority]}</span>}
                     <span className={`fx-status ${w.status}`}>{STATUS_LABEL[w.status]}</span>
-                    <span className={`fx-avatar${w.assignee ? "" : " none"}`} title={nameOf(w.assignee, people)}>
-                      {w.assignee ? initials(nameOf(w.assignee, people)) : "?"}
-                    </span>
+                    {w.status === "open" && <SeenMark wo={w} people={people} />}
+                    {w.assignee && w.status === "in_progress" && (
+                      <span className="fx-avatar" title={`${nameOf(w.assignee, people)} is on it`}>
+                        {initials(nameOf(w.assignee, people))}
+                      </span>
+                    )}
                   </span>
                 </Link>
               );
@@ -169,8 +173,8 @@ export default function JobList({ jobs, people, areas, me, today, team }: { jobs
                   {th("area", "Area")}
                   {th("priority", "Priority")}
                   {th("status", "Status")}
-                  {th("assignee", "Assigned to")}
-                  {th("due", "Due")}
+                  <th>On it</th>
+                  {th("due", "Needed by")}
                   {th("age", "Reported")}
                 </tr>
               </thead>
@@ -189,8 +193,18 @@ export default function JobList({ jobs, people, areas, me, today, team }: { jobs
                     <td>
                       <span className={`fx-status ${w.status}`}>{STATUS_LABEL[w.status]}</span>
                     </td>
-                    <td>{w.assignee ? nameOf(w.assignee, people) : <span className="fx-hint">Nobody yet</span>}</td>
-                    <td className={isOverdue(w, today) ? "late" : undefined}>{w.dueOn ?? "—"}</td>
+                    <td>
+                      {w.assignee && isActive(w.status) ? (
+                        nameOf(w.assignee, people)
+                      ) : w.status === "open" ? (
+                        <span className="fx-hint">{w.seenAt ? `Seen by ${nameOf(w.seenBy, people)}` : "Not seen yet"}</span>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td className={isOverdue(w, today) ? "late" : undefined}>
+                      {w.status === "on_hold" && w.expectedOn ? `Expected ${w.expectedOn}` : (w.dueOn ?? "—")}
+                    </td>
                     <td>{age(w.createdAt)} ago</td>
                   </tr>
                 ))}
