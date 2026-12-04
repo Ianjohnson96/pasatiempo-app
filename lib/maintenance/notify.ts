@@ -28,7 +28,7 @@ export function vapidPublicKey(): string | null {
 }
 
 function siteUrl(): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL || "https://pasatiempo-app.vercel.app").replace(/\/$/, "");
+  return (process.env.NEXT_PUBLIC_SITE_URL || "https://app.pasatiempo.com").replace(/\/$/, "");
 }
 
 export function woPath(wo: Pick<WorkOrder, "number">): string {

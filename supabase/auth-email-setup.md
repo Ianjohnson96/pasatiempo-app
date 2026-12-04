@@ -13,7 +13,8 @@ only a few emails an hour. For staff to receive resets, set up your own SMTP:
 
 The club uses **Resend**: host `smtp.resend.com`, port `465`, username
 `resend`, password = a Resend API key, sender `noreply@pasatiempo.com` (the
-domain must be verified in Resend). Any SMTP service works: Microsoft 365 (`smtp.office365.com`, port 587, a
+domain must be verified in Resend; `app.pasatiempo.com` is only where the app
+lives, so the mail domain can be `pasatiempo.com` or a subdomain of it). Any SMTP service works: Microsoft 365 (`smtp.office365.com`, port 587, a
 mailbox such as `noreply@pasatiempo.com` with SMTP AUTH turned on), Resend,
 SendGrid, Postmark. Set the sender name to "Pasatiempo".
 
@@ -21,9 +22,9 @@ SendGrid, Postmark. Set the sender name to "Pasatiempo".
 
 **Authentication → URL Configuration**
 
-- Site URL: `https://pasatiempo-app.vercel.app`
-- Redirect URLs: add `https://pasatiempo-app.vercel.app/**`
-  (add the new domain here too when it changes)
+- Site URL: `https://app.pasatiempo.com`
+- Redirect URLs: add `https://app.pasatiempo.com/**` (keep
+  `https://pasatiempo-app.vercel.app/**` too while that address still works)
 
 ## 3. The reset email's link (recommended)
 

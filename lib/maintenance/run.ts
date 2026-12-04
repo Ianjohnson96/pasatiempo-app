@@ -94,7 +94,7 @@ export async function runDueSchedules(today = clubToday()): Promise<{ created: n
 // ---------------------------------------------------------------------------
 
 function siteUrl(): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL || "https://pasatiempo-app.vercel.app").replace(/\/$/, "");
+  return (process.env.NEXT_PUBLIC_SITE_URL || "https://app.pasatiempo.com").replace(/\/$/, "");
 }
 
 function esc(t: string): string {

@@ -6,8 +6,10 @@ import nodemailer, { type Transporter } from "nodemailer";
 //   SMTP_HOST=smtp.resend.com  SMTP_PORT=465  SMTP_USER=resend
 //   SMTP_PASS=<Resend API key>  MAIL_FROM="Pasatiempo <noreply@pasatiempo.com>"
 //
-// MAIL_FROM must be on a domain verified in Resend. It is required whenever
-// SMTP_USER isn't itself an email address (with Resend it's the word "resend").
+// MAIL_FROM must be on a domain verified in Resend (the app lives at
+// app.pasatiempo.com; mail can come from pasatiempo.com). MAIL_FROM is
+// required whenever SMTP_USER isn't itself an email address (with Resend it's
+// the word "resend").
 // Without these nothing is sent, and callers say so.
 
 let transport: Transporter | null = null;
