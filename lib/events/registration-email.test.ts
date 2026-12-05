@@ -41,7 +41,7 @@ describe("signupEmail", () => {
     expect(m.text).toContain("Party of 2: you and Lee Wong");
     expect(m.text).toContain("Dietary needs: Vegetarian");
     expect(m.text).not.toContain("Seat near the fire?");
-    expect(m.text).toContain(`To change or cancel, open ${url} and choose "Manage my registration".`);
+    expect(m.text).toContain(`To change or cancel, open ${url}.`);
     expect(m.text).toContain("Questions? Contact Ian Johnson at Ijohnson@pasatiempo.com.");
   });
 
@@ -164,5 +164,30 @@ describe("manageLinksEmail", () => {
     expect(m.html).toContain("Saturday");
     expect(m.text).toContain("https://u/2");
     expect(m.text).toContain("anyone with the link can change your entry");
+  });
+});
+
+describe("manageLinksEmail: banner and buttons", () => {
+  const two = [
+    { label: "Saturday", url: "https://u/1" },
+    { label: "Sunday", url: "https://u/2" },
+  ];
+  it("has its own banner, not 'registered'", () => {
+    const m = manageLinksEmail(base, "pat@x.test", two);
+    expect(m.html).toContain("Your private link");
+    expect(m.html).not.toContain("You&#39;re registered");
+    expect(m.html).not.toContain("on the waitlist");
+  });
+  it("renders one button per link", () => {
+    const m = manageLinksEmail(base, "pat@x.test", two);
+    expect(m.html.match(/Manage this entry<\/a>/g)).toHaveLength(2);
+    expect(m.text).toContain("Saturday: https://u/1");
+    expect(m.text).toContain("Sunday: https://u/2");
+  });
+  it("escapes a label and url", () => {
+    const m = manageLinksEmail(base, "pat@x.test", [{ label: "A <b> & B", url: "https://u/?a=1&b=2" }]);
+    expect(m.html).toContain("A &lt;b&gt; &amp; B");
+    expect(m.html).not.toContain("<b>");
+    expect(m.html).toContain("https://u/?a=1&amp;b=2");
   });
 });

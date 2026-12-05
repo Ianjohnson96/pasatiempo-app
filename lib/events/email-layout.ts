@@ -21,6 +21,8 @@ export interface EmailDoc {
   sections: { title: string; rows: { label: string; value: string }[] }[];
   message?: string; // the organisers' message (may have line breaks)
   signOff?: string;
+  banner?: string; // replaces the status banner ("Your private link")
+  links?: { label: string; url: string }[]; // one button each, e.g. the manage-link email
   manage: { url: string; verb: "change or cancel" | "change or withdraw" } | null;
   contact: { name: string; email: string };
 }
@@ -59,7 +61,8 @@ function renderText(d: EmailDoc): string {
   if (d.message) out.push("", d.message);
   if (d.signOff) out.push("", d.signOff);
   if (d.manage)
-    out.push("", `To ${d.manage.verb}, open ${d.manage.url} and choose "Manage my registration".`);
+    out.push("", `To ${d.manage.verb}, open ${d.manage.url}.`);
+  for (const l of d.links ?? []) out.push("", `${l.label}: ${l.url}`);
   out.push("", `Questions? Contact ${d.contact.name} at ${d.contact.email}.`);
   return out.join("\n");
 }
@@ -88,7 +91,7 @@ const lines = (s: string) => esc(s).replace(/\n/g, "<br>");
 
 function renderHtml(d: EmailDoc): string {
   const waitlist = d.status === "waitlist";
-  const banner = waitlist ? "You're on the waitlist" : "You're registered";
+  const banner = d.banner ?? (waitlist ? "You're on the waitlist" : "You're registered");
 
   const detailRows = d.details
     .map(
@@ -134,6 +137,20 @@ function renderHtml(d: EmailDoc): string {
     ? `
 <tr><td style="padding:18px 32px 0;font:15px/1.5 ${SERIF};color:${C.ink};">${lines(d.signOff)}</td></tr>`
     : "";
+
+  const linkButtons = (d.links ?? [])
+    .map(
+      (l) => `
+<tr><td style="padding:24px 32px 0;">
+  <p style="margin:0 0 8px;font:600 14px/1.4 ${SANS};color:${C.ink};">${esc(l.label)}</p>
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+    <tr><td bgcolor="${C.club}" style="background:${C.club};border-radius:2px;">
+      <a href="${esc(l.url)}" target="_blank" style="display:inline-block;padding:13px 26px;font:600 13px/1 ${SANS};letter-spacing:1.5px;text-transform:uppercase;color:${C.ivory};text-decoration:none;">Manage this entry</a>
+    </td></tr>
+  </table>
+</td></tr>`,
+    )
+    .join("");
 
   const button = d.manage
     ? `
@@ -181,7 +198,7 @@ function renderHtml(d: EmailDoc): string {
   </table>
   ${d.note ? `<p style="margin:10px 0 0;font:14px/1.5 ${SANS};color:${C.muted};">${esc(d.note)}</p>` : ""}
 </td></tr>
-${sections}${message}${signOff}${button}
+${sections}${message}${signOff}${linkButtons}${button}
 
 <tr><td style="padding:32px 32px 28px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid ${C.line};"><tr>

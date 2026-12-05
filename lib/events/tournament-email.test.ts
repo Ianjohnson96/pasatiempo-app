@@ -93,7 +93,7 @@ describe("teamEmails: the event's own words", () => {
     } as unknown as EventRec;
     const [a] = teamEmails(ev, [member, guest], {}, "confirmed", url);
     expect(a.text).toContain("See you on the first tee!");
-    expect(a.text).toContain(`To change or withdraw, open ${url} and choose "Manage my registration".`);
+    expect(a.text).toContain(`To change or withdraw, open ${url}.`);
     expect(a.text).toContain("Questions? Contact Sam at sam@club.test.");
     expect(a.text).not.toContain("Contact the golf shop");
   });
