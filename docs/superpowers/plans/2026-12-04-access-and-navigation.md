@@ -88,7 +88,7 @@ describe("caddieOnFrom (fails closed)", () => {
 
 **Files:**
 - Create: `components/hub/StaffBar.tsx`
-- Modify: `components/events/AppBar.tsx`, `app/admin/people/page.tsx`, `app/admin/activity/page.tsx`, `components/caddie/CaddieHeader.tsx`, `merchandise/app/src/90-io.js:403`
+- Modify: `components/events/AppBar.tsx`, `app/admin/people/page.tsx`, `app/admin/activity/page.tsx`, `components/caddie/CaddieHeader.tsx`, `components/shootout/admin/AdminChrome.tsx` (`AdminBar`), `app/admin/fix-me/layout.tsx`, `merchandise/app/src/90-io.js:403`
 
 **Interfaces:**
 - Produces: `StaffBar({ app, home, email }: { app: string; home: string; email: string | null })`, a server component.
@@ -105,13 +105,16 @@ describe("caddieOnFrom (fails closed)", () => {
   - `AppBar` with `admin` renders `<StaffBar app="Event Planner" home="/admin/events" email={email} />` plus its "All events" link, moved below the bar. The public branch (`admin` false) is unchanged.
   - People: `app="People & access" home="/admin/people"`. Activity: `app="Activity" home="/admin/activity"`. CaddieHeader: `app="Caddie Program" home="/admin/caddie"`.
 
+  - Shootouts: `AdminBar({ email })` in `AdminChrome.tsx` renders `<StaffBar app="Shootouts" home="/admin/shootout" email={email} />` (keep the `AdminBar` export so its callers don't change; drop its own `.sho-admin-bar` markup).
+  - Fix Me keeps its own phone-app header (`fx-top`, an installable home-screen app with its own theme). Only its hub link's text changes, from "Club Hub" to "← Club Hub".
+
   Delete each page's hand-made appbar markup.
 
 - [ ] **Step 3: Merchandise.** In `90-io.js:403`, change the menu link text "All Pasatiempo apps" to "← Club Hub". Keep the `H.base ?` condition, so it stays hidden on a merch-only domain. The `#backHub` side link in `shell.html` already reads "Club Hub", so leave it.
 
 - [ ] **Step 4: Verify in the browser.**
-  - "← Club Hub" appears in the same place on: `/admin/events`, an event's page, `/admin/people`, `/admin/activity`, and `/merch` (in the name menu and the side link). Clicking it lands on `/admin`.
-  - `/events`, `/events/e/<any slug>`, `/mhi`, `/sombrero` and `/invitational` show no "Club Hub" text (`find "Club Hub"` returns nothing).
+  - "← Club Hub" appears in the same place on: `/admin/events`, an event's page, `/admin/people`, `/admin/activity`, `/admin/shootout`, `/admin/fix-me` (in its own header), and `/merch` (in the name menu and the side link). Clicking it lands on `/admin`.
+  - `/events`, `/events/e/<any slug>`, `/mhi`, `/sombrero`, `/invitational` and `/shootout` show no "Club Hub" text (`find "Club Hub"` returns nothing).
   - Screenshot two of the staff pages side by side.
 
 - [ ] **Step 5: Commit.** `feat(hub): one shared staff bar with ← Club Hub on every staff app`.
