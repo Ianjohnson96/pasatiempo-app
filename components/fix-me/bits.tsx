@@ -2,7 +2,7 @@ import Link from "next/link";
 import { age, initials, isOverdue, nameOf } from "@/lib/maintenance/rules";
 import { placeText } from "@/lib/maintenance/queue";
 import { shortDate, trackSteps } from "@/lib/maintenance/track";
-import { PRIORITY_LABEL, STATUS_LABEL, type MxPerson, type Priority, type Status, type WorkOrder } from "@/lib/maintenance/types";
+import { PRIORITY_LABEL, STATUS_LABEL, type Item, type MxPerson, type Priority, type Status, type WorkOrder } from "@/lib/maintenance/types";
 
 // Small pieces every Fix Me screen shares. Server components (no state).
 
@@ -166,3 +166,25 @@ export function Empty({ title, children, action }: { title: string; children?: R
     </div>
   );
 }
+
+// Shared with the equipment list (a client component) and the item's page (a
+// server component), so it lives here rather than in either.
+export function daysTo(d: string, today: string): number {
+  return Math.round((Date.parse(d) - Date.parse(today)) / 86400000);
+}
+
+/** The warranty, as a badge. In the list (`quiet`), an expired one says nothing: it's on the item's page. */
+export function warrantyBadge(item: Pick<Item, "warrantyEndsOn">, today: string, quiet = false) {
+  if (!item.warrantyEndsOn) return null;
+  const days = daysTo(item.warrantyEndsOn, today);
+  if (days < 0) return quiet ? null : <span className="fx-badge gray">Out of warranty</span>;
+  if (days <= WARRANTY_SOON)
+    return (
+      <span className="fx-badge" title={`Warranty ends ${shortDate(item.warrantyEndsOn)}`}>
+        Warranty to {shortDate(item.warrantyEndsOn).replace(/^\w+, /, "")}
+      </span>
+    );
+  return <span className="fx-badge green">Under warranty</span>;
+}
+
+export const WARRANTY_SOON = 60;

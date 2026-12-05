@@ -4412,3 +4412,36 @@
 .fx-day-h::after {
   transform: none;
 }
+
+/* Settings in the top bar, on every screen (it used to be a bell on the
+   Planner only). */
+.fx-top-set {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: #fff !important;
+  font-weight: 600;
+  font-size: 14.5px;
+}
+.fx-top-set svg {
+  width: 20px;
+  height: 20px;
+}
+.fx-top-set:hover {
+  background: var(--pine-2);
+}
+@media (max-width: 359px) {
+  .fx-top-set span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .fx-top-set {
+    padding: 0 10px;
+  }
+}

@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { shortDate } from "@/lib/maintenance/track";
 import { CATEGORY_LABEL, type Category, type Item } from "@/lib/maintenance/types";
+import { daysTo, WARRANTY_SOON, warrantyBadge } from "./bits";
 import Icon, { CATEGORY_ICON } from "./Icon";
 import SearchBox from "./SearchBox";
 
@@ -12,25 +12,6 @@ import SearchBox from "./SearchBox";
 // anything whose warranty runs out in the next 60 days, so a repair can go
 // to the maker while it's still covered.
 
-function daysTo(d: string, today: string): number {
-  return Math.round((Date.parse(d) - Date.parse(today)) / 86400000);
-}
-
-/** The warranty, as a badge. In the list (`quiet`), an expired one says nothing: it's on the item's page. */
-export function warrantyBadge(item: Pick<Item, "warrantyEndsOn">, today: string, quiet = false) {
-  if (!item.warrantyEndsOn) return null;
-  const days = daysTo(item.warrantyEndsOn, today);
-  if (days < 0) return quiet ? null : <span className="fx-badge gray">Out of warranty</span>;
-  if (days <= WARRANTY_SOON)
-    return (
-      <span className="fx-badge" title={`Warranty ends ${shortDate(item.warrantyEndsOn)}`}>
-        Warranty to {shortDate(item.warrantyEndsOn).replace(/^\w+, /, "")}
-      </span>
-    );
-  return <span className="fx-badge green">Under warranty</span>;
-}
-
-const WARRANTY_SOON = 60;
 type Show = "all" | "work" | "warranty";
 
 export default function EquipmentList({ items, today }: { items: Item[]; today: string }) {

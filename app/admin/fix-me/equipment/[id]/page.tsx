@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { JobRow, shortDate } from "@/components/fix-me/bits";
-import { warrantyBadge } from "@/components/fix-me/EquipmentList";
+import { warrantyBadge } from "@/components/fix-me/bits";
 import Icon, { CATEGORY_ICON } from "@/components/fix-me/Icon";
 import { getItem, listSchedules } from "@/lib/maintenance/data";
 import { pageCtx } from "@/lib/maintenance/page";

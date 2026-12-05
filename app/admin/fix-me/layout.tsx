@@ -9,6 +9,7 @@ import "./fixme.css";
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata, Viewport } from "next";
+import Icon from "@/components/fix-me/Icon";
 import TabBar, { ViewBanner } from "@/components/fix-me/TabBar";
 import { pageCtx } from "@/lib/maintenance/page";
 
@@ -39,6 +40,11 @@ export default async function FixMeLayout({ children }: { children: React.ReactN
             Fix Me
           </Link>
           <span className="spacer" />
+          {/* Settings, for everyone: their own alerts, and for admins how Fix Me runs. */}
+          <Link href="/admin/fix-me/settings" className="fx-top-set">
+            <Icon name="settings" />
+            <span>{ctx.realRole === "admin" ? "Settings" : "My alerts"}</span>
+          </Link>
           <Link href="/admin" className="fx-top-link">
             Club Hub
           </Link>
