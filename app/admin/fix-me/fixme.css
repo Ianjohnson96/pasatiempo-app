@@ -3811,3 +3811,9 @@
 .fx-badge {
   border-radius: 999px;
 }
+.fx-qitem .fx-ticket {
+  min-width: 0;
+}
+.fx-qitem > .fx-qbtns {
+  flex: none;
+}
