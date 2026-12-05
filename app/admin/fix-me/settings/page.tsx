@@ -60,13 +60,13 @@ export default async function SettingsPage() {
           <div style={{ marginTop: 12 }}>
             <AreasEditor areas={areas} />
           </div>
-          <p className="fx-hint" style={{ marginTop: 14 }}>
-            Who can use Fix Me, and as what (admin, maintenance team or reporter), is set in{" "}
-            <Link href="/admin/people" style={{ color: "var(--olive)", fontWeight: 650 }}>
-              People &amp; access
-            </Link>
-            .
-          </p>
+          <Link href="/admin/people" className="fx-card fx-setlink" style={{ marginTop: 12 }}>
+            <span>
+              <strong>People &amp; access</strong>
+              <small>Who can use Fix Me, and as what: admin, maintenance team or reporter. Send someone a sign-in link.</small>
+            </span>
+            <span aria-hidden="true">›</span>
+          </Link>
         </>
       )}
     </main>

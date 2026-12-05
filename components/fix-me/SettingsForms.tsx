@@ -144,8 +144,8 @@ export function AppSettings({ initial }: { initial: MxSettings }) {
             {(Object.keys(INCLUDE_LABEL) as (keyof typeof INCLUDE_LABEL)[]).map((k) => (
               <label key={k} className="fx-toggle">
                 <span>
-                  {INCLUDE_LABEL[k]}
-                  {k === "onHold" && <small>Waiting longer than {sum.holdDays} days, or past its expected date</small>}
+                  {k === "onHold" ? "Waiting too long" : INCLUDE_LABEL[k]}
+                  {k === "onHold" && <small>Longer than {sum.holdDays} days, or past its expected date</small>}
                 </span>
                 <input type="checkbox" checked={sum.include[k]} onChange={(e) => setSum({ include: { ...sum.include, [k]: e.target.checked } })} />
               </label>
@@ -168,7 +168,7 @@ export function AppSettings({ initial }: { initial: MxSettings }) {
         <p className="fx-hint" style={{ marginTop: 0 }}>
           When someone reports a problem without a date, it&apos;s due this many days later. Leave blank for no date. This is what makes &ldquo;overdue&rdquo; mean something.
         </p>
-        <div className="fx-row2">
+        <div className="fx-due-grid">
           {PRIORITIES.map((p) => (
             <label key={p} className="fx-field">
               <span className="fx-label">{PRIORITY_LABEL[p]}</span>

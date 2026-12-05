@@ -3091,3 +3091,23 @@
     margin-bottom: 8px;
   }
 }
+/* Default due dates: four short number fields side by side. */
+.fx-due-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+}
+.fx-due-grid .fx-field {
+  margin-bottom: 12px;
+}
+.fx-due-grid input[type="number"] {
+  width: 72px;
+}
+@media (min-width: 700px) {
+  .fx-due-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .fx-due-grid .fx-field {
+    margin-bottom: 0;
+  }
+}
