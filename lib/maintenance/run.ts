@@ -138,7 +138,7 @@ export async function sendSummaryIfDue(today = clubToday(), opts: { force?: bool
   const optedOut = new Set((prefs ?? []).filter((p) => p.digest === false).map((p) => String(p.email)));
   const sections = buildSummary(all, settings, today);
   const names = (e: string | null) => (e ? people.find((p) => p.email === e)?.name || e.split("@")[0] : "Unassigned");
-  const mail = summaryEmail(sections, today, names, siteUrl(), settings.summary.frequency === "daily" ? "daily" : "weekly");
+  const mail = summaryEmail(sections, today, names, siteUrl(), settings.summary.frequency === "daily" ? "daily" : "weekly", settings.emails);
   let sent = 0;
   for (const email of to.filter((e) => !optedOut.has(e))) {
     const err = await sendMail({ to: email, subject: mail.subject, html: mail.html, text: mail.text });

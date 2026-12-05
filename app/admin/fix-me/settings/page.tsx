@@ -49,6 +49,13 @@ export default async function SettingsPage() {
               </div>
             );
           })()}
+          <Link href="/admin/fix-me/settings/emails" className="fx-card fx-setlink">
+            <span>
+              <strong>Emails</strong>
+              <small>Change the wording of the urgent alert, &ldquo;It&rsquo;s fixed&rdquo;, the summary and the rest, and see each one as you type.</small>
+            </span>
+            <span aria-hidden="true">›</span>
+          </Link>
           <AppSettings initial={settings} />
           <div style={{ marginTop: 12 }}>
             <AreasEditor areas={areas} />

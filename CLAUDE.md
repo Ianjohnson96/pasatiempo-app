@@ -117,6 +117,16 @@ tech | reporter), screens at `/admin/fix-me`, installable as its own phone app
   as a 30-day signed link made only when an email goes out (`notify.ts`), and
   a line saying why the person got it. The summary opens with the counts at
   a glance; late and urgent lines are red.
+- **Admins edit the emails' wording** in Fix Me → Settings → Emails
+  (`/admin/fix-me/settings/emails`, `EmailEditor.tsx`): subject, heading,
+  opening line, button and closing line of the urgent report, waiting, it's
+  fixed, job handed to a tech and the summary, with fill-ins like
+  `{reporter}`, a live preview (`email-samples.ts`, a made-up job) and "Send
+  me a test". The layout stays fixed. The words and their defaults are
+  `lib/maintenance/email-copy.ts` (tested); what admins change is stored in
+  `maintenance.settings.data.emails` (only parts that differ from the
+  default; no migration), saved by `saveEmailCopy`, read by `notify.ts` and
+  the summary run.
 - **The Planner (Ian, Dec 5): Patrick runs it.** Recurring jobs and planning
   are the "plan" permission in `rules.ts`: techs and admins (settings and
   areas stay admin-only, "schedules"). The Planner (`/admin/fix-me/calendar`)

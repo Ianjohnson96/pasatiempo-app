@@ -5,7 +5,10 @@ import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { assertApp, roleIn } from "@/lib/hub/access";
 import { logActivity } from "@/lib/hub/log";
+import { sendMail } from "@/lib/mail";
 import { clubToday, db, listPeople, PHOTO_BUCKET, toSchedule, toWorkOrder } from "./data";
+import { cleanOverrides, EDITABLE, type EmailKind } from "./email-copy";
+import { sampleEmail } from "./email-samples";
 import { notify } from "./notify";
 import { inLine, reorder, type QueueMove } from "./queue";
 import { can, canMove, type Action } from "./rules";
@@ -682,7 +685,8 @@ export async function saveSettings(next: MxSettings): Promise<ActionResult> {
       if (d != null && !(Number.isInteger(d) && d >= 0 && d <= 365)) return { ok: false, error: "Due days must be 0 to 365, or blank." };
     }
     const current = await getSettings();
-    const data = { ...s, summary: { ...s.summary, lastSentOn: current.summary.lastSentOn ?? null } };
+    // The email wording is saved on its own screen (saveEmailCopy); keep it.
+    const data = { ...s, emails: current.emails ?? {}, summary: { ...s.summary, lastSentOn: current.summary.lastSentOn ?? null } };
     const { error } = await db().from("settings").upsert({ id: 1, data, updated_by: email, updated_at: new Date().toISOString() }, { onConflict: "id" });
     if (error) throw error;
     await logActivity({ actor: email, app: "maintenance", action: "settings.save" });
@@ -690,6 +694,45 @@ export async function saveSettings(next: MxSettings): Promise<ActionResult> {
     return { ok: true, value: undefined };
   } catch (e) {
     return fail(e, "Couldn't save the settings.");
+  }
+}
+
+/** Save the admins' wording for the emails (Settings → Emails). Parts left as the default aren't stored. */
+export async function saveEmailCopy(raw: unknown): Promise<ActionResult<{ changed: number }>> {
+  try {
+    const { email, role } = await me();
+    check(role, "schedules", email);
+    const c = cleanOverrides(raw);
+    if (!c.ok) return { ok: false, error: c.error };
+    const current = await getSettings();
+    const data = { ...current, emails: c.value };
+    const { error } = await db().from("settings").upsert({ id: 1, data, updated_by: email, updated_at: new Date().toISOString() }, { onConflict: "id" });
+    if (error) throw error;
+    const changed = Object.values(c.value).reduce((n, parts) => n + Object.keys(parts ?? {}).length, 0);
+    await logActivity({ actor: email, app: "maintenance", action: "settings.emails", detail: { emails: Object.keys(c.value), changed } });
+    revalidatePath(`${BASE}/settings`);
+    revalidatePath(`${BASE}/settings/emails`);
+    return { ok: true, value: { changed } };
+  } catch (e) {
+    return fail(e, "Couldn't save the email wording.");
+  }
+}
+
+/** Send the signed-in admin a sample of one email, with the wording as it stands on screen (saved or not). */
+export async function sendTestEmail(kind: EmailKind, raw: unknown): Promise<ActionResult<{ to: string }>> {
+  try {
+    const { email, role } = await me();
+    check(role, "schedules", email);
+    if (!(EDITABLE as readonly string[]).includes(kind)) return { ok: false, error: "That email can't be tested." };
+    const c = cleanOverrides(raw);
+    if (!c.ok) return { ok: false, error: c.error };
+    const site = (process.env.NEXT_PUBLIC_SITE_URL || "https://app.pasatiempo.com").replace(/\/$/, "");
+    const m = sampleEmail(kind, c.value, site);
+    const err = await sendMail({ to: email, subject: `[Test] ${m.subject}`, html: m.html, text: m.text });
+    if (err) return { ok: false, error: err === "Email isn't set up." ? "Email isn't set up on this site yet, so nothing was sent." : `It didn't send: ${err}` };
+    return { ok: true, value: { to: email } };
+  } catch (e) {
+    return fail(e, "Couldn't send the test email.");
   }
 }
 

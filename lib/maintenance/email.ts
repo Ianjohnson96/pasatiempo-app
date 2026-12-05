@@ -1,3 +1,4 @@
+import { copyFor, fill, type EmailCopy, type EmailCopyOverrides, type EmailKind } from "./email-copy";
 import type { AlertEvent } from "./recipients";
 import { shortDate, stamp } from "./track";
 import { PRIORITY_LABEL, type WorkOrder } from "./types";
@@ -155,6 +156,8 @@ export interface AlertCtx {
   photos?: number;
   /** A signed link to the first of them, to show in the email. */
   photo?: string | null;
+  /** The admins' wording from Settings → Emails, where they changed it. */
+  copy?: EmailCopyOverrides | null;
 }
 
 /**
@@ -166,93 +169,121 @@ export function alertEmail(ev: AlertEvent, wo: WorkOrder, c: AlertCtx): Email | 
   // Why this person got it, then where to change it: every email says both.
   const foot = (why: string) =>
     `${esc(why)} Choose which alerts reach you in <a href="${c.site}/admin/fix-me/settings" style="color:${C.palm}">Fix Me settings</a>.`;
-  const t = (s: string) => `${s} (#${wo.number})`;
   // Reporters know Patrick as Patrick.
   const first = c.actor.split(" ")[0];
   const shot = (alt: string) => (c.photo ? photo(c.photo, url, alt) : "");
   const more = (n: number) => (n > 1 ? p(`${n - 1} more ${n === 2 ? "photo" : "photos"} on the job.`, `font-size:14px;color:${C.muted};margin:8px 0 0`) : "");
+  const reason = (wo.holdReason ?? "Waiting").replace(/:.*/, "");
+  const vars = {
+    title: wo.title,
+    number: wo.number,
+    where: where(wo),
+    reporter: c.reporter,
+    actor: first,
+    time: clock(wo.createdAt),
+    needed: wo.dueOn ? `Needed by ${shortDate(wo.dueOn)}.` : "",
+    reason,
+    expected: wo.expectedOn ? `Expected ${shortDate(wo.expectedOn)}.` : "No date yet; you'll hear when it moves.",
+  };
+  // The admin-editable words for this email, filled in. Escaped where they're placed.
+  const words = (kind: EmailKind): EmailCopy => {
+    const w = copyFor(kind, c.copy);
+    return { subject: fill(w.subject, vars), heading: fill(w.heading, vars), intro: fill(w.intro, vars), button: fill(w.button, vars), outro: fill(w.outro, vars) };
+  };
+  const outro = (w: EmailCopy) => (w.outro ? p(esc(w.outro), `font-size:14px;line-height:21px;color:${C.muted};margin:14px 0 0`) : "");
+  const textOf = (w: EmailCopy, lines: (string | null | false | undefined)[]) =>
+    [w.intro, ...lines, w.outro].filter(Boolean).join("\n") + `\n\n${w.button}: ${url}`;
+
   switch (ev.kind) {
     case "created": {
       const urgent = ev.priority === "urgent";
-      const when = wo.dueOn ? ` Needed by ${shortDate(wo.dueOn)}.` : "";
+      const w = words(urgent ? "urgent" : "created");
       const body =
-        p(`${esc(c.reporter)} reported this at ${esc(clock(wo.createdAt))}.${esc(when)}`) +
+        p(esc(w.intro)) +
         ticket(wo, urgent ? "Urgent, not seen yet" : `${PRIORITY_LABEL[wo.priority]}, not seen yet`, urgent ? "urgent" : "new", url) +
         shot(`Photo from ${c.reporter}'s report`) +
         (c.photo ? more(c.photos ?? 1) : "") +
         (wo.details ? note("What they said", wo.details) : "") +
         (wo.timingNote ? note("Best time to work on it", wo.timingNote) : "") +
-        button(`Open job ${wo.number}`, url);
+        button(w.button, url) +
+        outro(w);
       return {
-        subject: urgent ? `Urgent: ${t(wo.title)}` : `New job: ${t(wo.title)}`,
+        subject: w.subject,
         html: layout({
           site: c.site,
           preheader: `${c.reporter}: ${wo.title}${wo.areaName ? `, ${wo.areaName}` : ""}`,
-          heading: urgent ? "Urgent job reported" : "New job reported",
+          heading: w.heading,
           tone: urgent ? "urgent" : undefined,
           body,
           footer: foot("You're getting this because new reports come to the maintenance team."),
         }),
-        text: `${urgent ? "URGENT. " : ""}${c.reporter} reported #${wo.number}: ${wo.title}\n${where(wo)}\n${wo.details ?? ""}\n\nOpen it: ${url}`,
+        text: `${urgent ? "URGENT. " : ""}#${wo.number} ${wo.title}\n${where(wo)}\n` + textOf(w, [wo.details]),
       };
     }
     case "status": {
       if (ev.to === "done") {
+        const w = words("fixed");
+        // With an after photo, the default button says there's more to see.
+        if (c.photos && !c.copy?.fixed?.button?.trim()) w.button = "See the job and photos";
         const body =
-          p(`${esc(first)} marked your report fixed.`) +
+          p(esc(w.intro)) +
           track(wo) +
           ticket(wo, `Fixed ${stamp(wo.doneAt ?? new Date().toISOString())}`, "done", url) +
           (c.note ? note("What was done", c.note) : "") +
           (c.photo ? shot("The finished repair") + more(c.photos ?? 1) : c.photos ? p(`There's a photo of the finished repair on the job.`, "margin:14px 0 0") : "") +
-          button(c.photos ? "See the job and photos" : "See the job", url) +
-          p(`Still not right? Open the job and add an update saying what's wrong. The maintenance team sees it.`, `font-size:14px;line-height:21px;color:${C.muted};margin:14px 0 0`);
+          button(w.button, url) +
+          outro(w);
         return {
-          subject: `Fixed: ${t(wo.title)}`,
-          html: layout({ site: c.site, preheader: c.note ? `What was done: ${c.note}` : `${c.actor} marked it fixed.`, heading: "It's fixed", body, footer: foot("You're getting this because you reported or follow this job.") }),
-          text: `${c.actor} marked #${wo.number} fixed: ${wo.title}\n${c.note ? `What was done: ${c.note}\n` : ""}${c.photos ? "There's a photo of the finished repair on the job.\n" : ""}\nStill not right? Open the job and add an update: ${url}`,
+          subject: w.subject,
+          html: layout({ site: c.site, preheader: c.note ? `What was done: ${c.note}` : w.intro, heading: w.heading, body, footer: foot("You're getting this because you reported or follow this job.") }),
+          text: `#${wo.number} ${wo.title}\n` + textOf(w, [c.note && `What was done: ${c.note}`, c.photos ? "There's a photo of the finished repair on the job." : null]),
         };
       }
       if (ev.to === "on_hold") {
-        const reason = (wo.holdReason ?? "Waiting").replace(/:.*/, "");
+        const w = words("waiting");
         const raw = wo.holdReason?.includes(":") ? wo.holdReason.slice(wo.holdReason.indexOf(":") + 1).trim() : null;
         const detail = raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : null;
-        const expected = wo.expectedOn ? `Expected ${shortDate(wo.expectedOn)}.` : "No date yet; you'll hear when it moves.";
         const body =
-          p(`${esc(first)} has your report in hand but is waiting on something before it can be finished. ${esc(expected)}`) +
+          p(esc(w.intro)) +
           track(wo) +
           ticket(wo, `${reason}${wo.expectedOn ? `, expected ${shortDate(wo.expectedOn)}` : ""}`, "waiting", url) +
           (detail ? note("Detail", detail) : "") +
-          button("See the job", url);
+          button(w.button, url) +
+          outro(w);
         return {
-          subject: `${reason}: ${t(wo.title)}`,
-          html: layout({ site: c.site, preheader: `${reason}. ${expected}`, heading: reason, body, footer: foot("You're getting this because you reported or follow this job.") }),
-          text: `#${wo.number} ${wo.title} is waiting: ${wo.holdReason ?? reason}. ${expected}\n\n${url}`,
+          subject: w.subject,
+          html: layout({ site: c.site, preheader: `${reason}. ${vars.expected}`, heading: w.heading, body, footer: foot("You're getting this because you reported or follow this job.") }),
+          text: `#${wo.number} ${wo.title}: ${wo.holdReason ?? reason}\n` + textOf(w, []),
         };
       }
       if (ev.to === "open") {
+        const w = words("stillBroken");
         const body =
-          p(`${esc(c.actor)} says this still isn't fixed, so it's back with the team as New.`) +
+          p(esc(w.intro)) +
           ticket(wo, "Reported still broken", "urgent", url) +
           (c.note ? note("What's still wrong", c.note) : "") +
-          button(`Open job ${wo.number}`, url);
+          button(w.button, url) +
+          outro(w);
         return {
-          subject: `Still broken: ${t(wo.title)}`,
-          html: layout({ site: c.site, preheader: c.note ?? `${c.actor} reopened it.`, heading: "Reported still broken", tone: "urgent", body, footer: foot("You're getting this because you're on the maintenance team.") }),
-          text: `${c.actor} says #${wo.number} is still broken: ${wo.title}\n${c.note ?? ""}\n\n${url}`,
+          subject: w.subject,
+          html: layout({ site: c.site, preheader: c.note ?? w.intro, heading: w.heading, tone: "urgent", body, footer: foot("You're getting this because you're on the maintenance team.") }),
+          text: `#${wo.number} ${wo.title}\n` + textOf(w, [c.note]),
         };
       }
       return null;
     }
     case "assigned": {
+      const w = words("assigned");
       const body =
-        p(`${esc(c.actor)} passed this job to you.`) +
+        p(esc(w.intro)) +
         ticket(wo, wo.priority === "urgent" ? "Urgent" : wo.dueOn ? `Needed by ${shortDate(wo.dueOn)}` : "New", wo.priority === "urgent" ? "urgent" : "new", url) +
         (wo.details ? note("What they said", wo.details) : "") +
-        button(`Open job ${wo.number}`, url);
+        button(w.button, url) +
+        outro(w);
       return {
-        subject: `For you: ${t(wo.title)}`,
-        html: layout({ site: c.site, preheader: wo.title, heading: "A job for you", body, footer: foot(`You're getting this because ${first} passed it to you.`) }),
-        text: `${c.actor} passed #${wo.number} to you: ${wo.title}\n\n${url}`,
+        subject: w.subject,
+        html: layout({ site: c.site, preheader: wo.title, heading: w.heading, body, footer: foot(`You're getting this because ${first} passed it to you.`) }),
+        text: `#${wo.number} ${wo.title}\n` + textOf(w, []),
       };
     }
     default:
@@ -281,7 +312,14 @@ function summaryLine(w: WorkOrder, names: (e: string | null) => string, today: s
   return { text: `${w.seenAt ? "Seen" : "Not seen yet"}${due}`, tone: hot ? "urgent" : "new" };
 }
 
-export function summaryEmail(parts: SummaryPart[], today: string, names: (e: string | null) => string, site: string, frequency: "daily" | "weekly"): Email {
+export function summaryEmail(
+  parts: SummaryPart[],
+  today: string,
+  names: (e: string | null) => string,
+  site: string,
+  frequency: "daily" | "weekly",
+  copy?: EmailCopyOverrides | null,
+): Email {
   const count = parts.reduce((n, s) => n + s.jobs.length, 0);
   const sections = parts
     .map((sec) => {
@@ -302,7 +340,10 @@ export function summaryEmail(parts: SummaryPart[], today: string, names: (e: str
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;background:${C.tint};border:1px solid ${C.line};border-top:0">${rows}</table>`;
     })
     .join("");
-  const heading = frequency === "daily" ? `Fix Me, ${shortDate(today)}` : `Fix Me, week to ${shortDate(today)}`;
+  const date = frequency === "daily" ? shortDate(today) : `week to ${shortDate(today)}`;
+  const wc = copyFor("summary", copy);
+  const sv = { date, count, items: `${count} ${count === 1 ? "item" : "items"}` };
+  const heading = fill(wc.heading, sv);
   // At a glance: the first four sections' counts, as on the app's home board.
   // Overdue and urgent counts go red when there are any.
   const glance = parts
@@ -315,10 +356,15 @@ export function summaryEmail(parts: SummaryPart[], today: string, names: (e: str
     })
     .join("");
   const board = parts.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;background:${C.tint};border:1px solid ${C.line};border-radius:8px;margin:6px 0 4px"><tr>${glance}</tr></table>` : "";
+  const outro = fill(wc.outro, sv);
   const body =
-    p(count ? `Here's where the property's jobs stand.` : `Nothing to report. Every job is done.`, `color:${C.muted}`) + (count ? board : "") + sections + button("Open Fix Me", `${site}/admin/fix-me`);
+    p(count ? esc(fill(wc.intro, sv)) : `Nothing to report. Every job is done.`, `color:${C.muted}`) +
+    (count ? board : "") +
+    sections +
+    button(fill(wc.button, sv), `${site}/admin/fix-me`) +
+    (outro ? p(esc(outro), `font-size:14px;line-height:21px;color:${C.muted};margin:14px 0 0`) : "");
   return {
-    subject: `${heading}: ${count} ${count === 1 ? "item" : "items"}`,
+    subject: fill(wc.subject, sv),
     html: layout({ site, preheader: parts.map((s) => `${s.title} ${s.jobs.length}`).join(", "), heading, body, footer: `You're getting the ${frequency} Fix Me summary. Change what it includes, when it comes or who gets it in <a href="${site}/admin/fix-me/settings" style="color:${C.palm}">Fix Me settings</a>.` }),
     text: parts.map((s) => `${s.title} (${s.jobs.length})\n` + s.jobs.slice(0, 25).map((w) => `  #${w.number} ${w.title}: ${summaryLine(w, names, today).text}`).join("\n")).join("\n\n") + `\n\n${site}/admin/fix-me`,
   };

@@ -3,6 +3,7 @@ import { sendMail } from "@/lib/mail";
 import { db, listPeople, signPaths } from "./data";
 import { alertEmail } from "./email";
 import { recipients, type AlertEvent } from "./recipients";
+import { withDefaults } from "./settings";
 import { PRIORITY_LABEL, STATUS_LABEL, type WorkOrder } from "./types";
 
 // Sends Fix Me alerts: web push to installed phones, email for the few
@@ -103,7 +104,10 @@ async function sendEmail(emails: string[], ev: AlertEvent, wo: WorkOrder, actorN
   if (!emails.length) return;
   // Only sign a link when an email is actually going out with it.
   const photo = photoPaths.length ? ((await signPaths(photoPaths.slice(0, 1), EMAIL_PHOTO_SECONDS).catch(() => new Map())).get(photoPaths[0]) ?? null) : null;
-  const mail = alertEmail(ev, wo, { site: siteUrl(), actor: actorName, reporter, note, photos: photoPaths.length, photo });
+  // The admins' wording (Settings → Emails). Read here, not through run.ts, which imports this file.
+  const { data } = await db().from("settings").select("data").eq("id", 1).maybeSingle();
+  const copy = withDefaults(data?.data).emails;
+  const mail = alertEmail(ev, wo, { site: siteUrl(), actor: actorName, reporter, note, photos: photoPaths.length, photo, copy });
   if (!mail) return;
   await Promise.all(emails.map((to) => sendMail({ to, subject: mail.subject, text: mail.text, html: mail.html })));
 }
