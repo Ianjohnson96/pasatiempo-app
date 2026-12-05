@@ -2,15 +2,17 @@ import Link from "next/link";
 import { Empty, JobRow } from "@/components/fix-me/bits";
 import Icon from "@/components/fix-me/Icon";
 import InstallCard from "@/components/fix-me/InstallCard";
+import QueueBoard from "@/components/fix-me/QueueBoard";
 import { listWorkOrders } from "@/lib/maintenance/data";
 import { vapidPublicKey } from "@/lib/maintenance/notify";
 import { pageCtx } from "@/lib/maintenance/page";
-import { isActive, isOverdue } from "@/lib/maintenance/rules";
+import { inLine } from "@/lib/maintenance/queue";
+import { can, isActive, isOverdue } from "@/lib/maintenance/rules";
 import type { WorkOrder } from "@/lib/maintenance/types";
 
 // Home: your day at a glance. For the maintenance team (Patrick and his
-// assistant), what's urgent, what's new, what they're working on and what's
-// waiting. For reporters, where the things they sent in stand (seen? on it?
+// assistant) and the admins: what they're working on now, the queue in the
+// order they'll take jobs, new jobs not queued yet, and what's waiting. For reporters, where the things they sent in stand (seen? on it?
 // waiting on parts?) — the question this app exists to answer without a call.
 export const dynamic = "force-dynamic";
 
@@ -27,9 +29,12 @@ export default async function FixMeHome() {
   const open = all.filter((w) => isActive(w.status));
   const urgent = open.filter((w) => w.priority === "urgent");
   const overdue = open.filter((w) => isOverdue(w, today));
-  const fresh = open.filter((w) => w.status === "open" && w.priority !== "urgent");
-  const working = open.filter((w) => w.status === "in_progress" && w.priority !== "urgent");
-  const waiting = open.filter((w) => w.status === "on_hold" && w.priority !== "urgent");
+  // The queue is the order the techs will take jobs in; new jobs not in it yet
+  // are their inbox. Urgent ones are queued first automatically.
+  const line = inLine(open);
+  const inbox = open.filter((w) => w.status === "open" && w.queuePos == null);
+  const working = open.filter((w) => w.status === "in_progress");
+  const waiting = open.filter((w) => w.status === "on_hold");
   const myReports = all.filter((w) => w.reportedBy === email).slice(0, 8);
   const recentlyDone = all.filter((w) => w.status === "done").slice(0, 5);
   const first = (ctx.name || email).split(/[\s@]/)[0];
@@ -89,9 +94,8 @@ export default async function FixMeHome() {
             </p>
           )}
           <InstallCard vapidKey={vapidPublicKey()} />
-          {section("Urgent", urgent, "/admin/fix-me/jobs?f=urgent")}
-          {section("New", fresh, "/admin/fix-me/jobs?f=new")}
-          {section("Working on", working, "/admin/fix-me/jobs?f=in_progress")}
+          {section("Working on now", working, "/admin/fix-me/jobs?f=in_progress")}
+          <QueueBoard line={line} inbox={inbox} people={people} today={today} canQueue={can(ctx.role, "queue", email)} />
           {section("Waiting", waiting, "/admin/fix-me/jobs?f=on_hold")}
           {!failed && open.length === 0 && (
             <div style={{ marginTop: 20 }}>
@@ -114,7 +118,7 @@ export default async function FixMeHome() {
           </Link>
           <InstallCard vapidKey={vapidPublicKey()} />
           {section("Your reports", myReports, "/admin/fix-me/jobs?f=reported", 8)}
-          {section("Urgent right now", urgent.filter((w) => w.reportedBy !== email), "/admin/fix-me/jobs?f=urgent", 3)}
+          {line.length > 0 && section("The team's queue", line, "/admin/fix-me/jobs?f=new", 5)}
         </>
       )}
       {section("Recently fixed", recentlyDone, "/admin/fix-me/jobs?f=done", 4)}

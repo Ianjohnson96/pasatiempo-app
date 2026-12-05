@@ -99,6 +99,19 @@ tech | reporter), screens at `/admin/fix-me`, installable as its own phone app
   once a tech opens it. Statuses keep their stored values; labels are New /
   Working on it / Waiting / Done. Round 2 needs
   `supabase/migration-maintenance-2.sql` (additive columns) run first.
+- **Round 3 (Ian, Dec 5), overrides round 2 where they differ:** only the two
+  techs (Patrick and his assistant) work jobs: open (seen), start, waiting,
+  done, hand a job to each other, order the queue. Everyone else reports,
+  sees the whole board and edits their own report (urgency too) until it's
+  done; reporters no longer mark completed or reopen. Admins (Ian, Steve) run
+  the app, edit any job and hand jobs to a tech, but are never on one.
+  **The queue** (`lib/maintenance/queue.ts`, tested): one shared line of jobs
+  nobody has started, in the order the techs will take them; everyone sees
+  "Next up" / "3rd in line"; urgent reports join at the front; a job leaves
+  the line once started, waiting, done or cancelled. Needs
+  `supabase/migration-maintenance-3.sql` (one additive column) run first.
+- Emails: `lib/maintenance/email.ts` (tested) builds every alert and the
+  summary; who gets what is `recipients.ts`.
 
 ## Email
 

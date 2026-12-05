@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { setStatus } from "@/lib/maintenance/actions";
+import { assign, moveInQueue, setStatus } from "@/lib/maintenance/actions";
+import { placeText, type QueueMove } from "@/lib/maintenance/queue";
 import { can, nameOf } from "@/lib/maintenance/rules";
 import { HOLD_REASONS, STATUS_LABEL, type MxPerson, type MxRole, type Status, type WorkOrder } from "@/lib/maintenance/types";
 import Icon from "./Icon";
@@ -81,8 +82,14 @@ export default function JobControls({
               : `Moved to ${STATUS_LABEL[to]}`,
     );
 
-  // Only the techs work jobs; reporters and the admin see the job and its track.
-  if (!team) return null;
+  const canAssign = can(role, "assign", me, wo) && active;
+  const canQueue = can(role, "queue", me, wo) && wo.status === "open";
+  // Only the techs work jobs, and admins hand them out; reporters see the
+  // job and its track.
+  if (!team && !canAssign) return null;
+  const techs = people.filter((p) => p.role === "tech");
+  const first = (email: string) => (email === me ? "Me" : nameOf(email, people).split(" ")[0]);
+  const queue = (m: QueueMove, done: string) => run(() => moveInQueue(wo.id, m), done);
 
   // The team's one obvious next step, big; the others beside it.
   const primary: { label: string; act: () => void; icon?: boolean } | null = !active
@@ -117,6 +124,40 @@ export default function JobControls({
             <button className="fx-btn ghost" disabled={pending} onClick={() => move("open")}>
               Reopen
             </button>
+          )}
+
+          {canQueue && (
+            <div className="fx-qrow" role="group" aria-label="Queue">
+              {wo.queuePlace ? (
+                <>
+                  <span className="fx-qplace">{placeText(wo.queuePlace)}</span>
+                  <button className="fx-btn ghost small" disabled={pending || wo.queuePlace === 1} onClick={() => queue("up", "Moved up")} aria-label="Move up the queue">
+                    Up
+                  </button>
+                  <button className="fx-btn ghost small" disabled={pending} onClick={() => queue("down", "Moved down")} aria-label="Move down the queue">
+                    Down
+                  </button>
+                  {wo.queuePlace > 1 && (
+                    <button className="fx-btn ghost small" disabled={pending} onClick={() => queue("next", "Next up")}>
+                      Do next
+                    </button>
+                  )}
+                  <button className="fx-linkbtn" disabled={pending} onClick={() => queue("remove", "Out of the queue")}>
+                    Take out
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span className="fx-qplace muted">Not in the queue</span>
+                  <button className="fx-btn ghost small" disabled={pending} onClick={() => queue("add", "Added to the queue")}>
+                    Add to queue
+                  </button>
+                  <button className="fx-btn ghost small" disabled={pending} onClick={() => queue("next", "Next up")}>
+                    Do next
+                  </button>
+                </>
+              )}
+            </div>
           )}
 
           {panel === "done" && (
@@ -180,6 +221,24 @@ export default function JobControls({
             </div>
           )}
         </>
+      )}
+
+      {canAssign && techs.length > 0 && (
+        <div className="fx-qrow" role="group" aria-label="Who's doing it">
+          <span className="fx-qplace">Who&apos;s doing it</span>
+          {techs.map((t) => (
+            <button
+              key={t.email}
+              type="button"
+              className="fx-chip"
+              aria-pressed={wo.assignee === t.email}
+              disabled={pending}
+              onClick={() => run(() => assign(wo.id, wo.assignee === t.email ? null : t.email), wo.assignee === t.email ? "Nobody on it now" : `Given to ${first(t.email)}`)}
+            >
+              {first(t.email)}
+            </button>
+          ))}
+        </div>
       )}
 
       {error && (

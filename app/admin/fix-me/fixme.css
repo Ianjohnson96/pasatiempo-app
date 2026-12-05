@@ -2300,3 +2300,113 @@
   font-size: 13.5px;
   color: var(--muted);
 }
+
+/* ---- Queue and who's doing it (job page, techs and admins) ---------------- */
+
+.fx-qrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.fx-qplace {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 16px;
+  margin-right: auto;
+}
+.fx-qplace.muted {
+  color: var(--muted);
+  font-weight: 500;
+}
+.fx-chip {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+.fx-chip[aria-pressed="true"] {
+  background: var(--olive);
+  border-color: var(--olive);
+  color: #fff;
+}
+
+/* The queue on Home: tickets with up/down beside them. */
+.fx-qitem {
+  display: flex;
+  align-items: stretch;
+  border-top: 1px solid var(--line);
+}
+.fx-list > .fx-qitem:first-child {
+  border-top: 0;
+}
+.fx-qitem .fx-ticket {
+  flex: 1 1 auto;
+  border-top: 0;
+}
+.fx-queue {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: none;
+}
+.fx-qbtns {
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--line);
+}
+.fx-qbtns button {
+  flex: 1 1 0;
+  width: 48px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--olive);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+}
+.fx-qbtns button + button {
+  border-top: 1px solid var(--line);
+}
+.fx-qbtns button:disabled {
+  color: var(--line);
+  cursor: default;
+}
+.fx-qbtns .up,
+.fx-qbtns .down {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+}
+.fx-qbtns .up {
+  transform: rotate(-90deg);
+}
+.fx-qbtns .down {
+  transform: rotate(90deg);
+}
+.fx-qbtns.wide button {
+  width: 84px;
+}
+@media (hover: hover) {
+  .fx-qbtns button:not(:disabled):hover {
+    background: var(--hover);
+  }
+}
+.fx-qempty {
+  color: var(--muted);
+  font-size: 15px;
+  margin: 0 0 6px;
+}

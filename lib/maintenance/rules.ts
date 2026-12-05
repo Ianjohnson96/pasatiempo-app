@@ -27,13 +27,15 @@ export type Action =
  * the queue. Everyone else with a sign-in reports. Reporters see the whole
  * board (the cheapest duplicate check is seeing the ice machine is already on
  * it) and can edit their own report, including its urgency, until it's done.
- * The admin runs the app (settings, equipment, the planner, deleting) but
- * doesn't work jobs, so is never on one.
+ * Admins (Ian, Steve) run the app (settings, equipment, the planner,
+ * deleting), edit any job and hand jobs to Patrick or his assistant, but
+ * don't work jobs themselves, so are never on one (actions.ts checks the
+ * person handed a job is a tech).
  */
 export function can(role: MxRole | null, action: Action, me: string, wo?: Pick<WorkOrder, "reportedBy" | "status"> | null): boolean {
   if (!role) return false;
   const own = !!wo && wo.reportedBy === me;
-  if (role === "admin") return action !== "status" && action !== "assign" && action !== "queue";
+  if (role === "admin") return action !== "status" && action !== "queue";
   switch (action) {
     case "create":
     case "comment":

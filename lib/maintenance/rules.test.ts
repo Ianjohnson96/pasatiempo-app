@@ -39,12 +39,12 @@ describe("permissions", () => {
   const mine = wo({ reportedBy: "pat@pasatiempo.com" });
   const theirs = wo({ reportedBy: "sam@pasatiempo.com" });
 
-  it("lets the admin run the app but not work jobs", () => {
+  it("lets admins run the app and hand jobs out, but not work them", () => {
     expect(can("admin", "delete", "a@x", theirs)).toBe(true);
     expect(can("admin", "schedules", "a@x")).toBe(true);
     expect(can("admin", "edit", "a@x", theirs)).toBe(true);
     expect(can("admin", "status", "a@x", theirs)).toBe(false);
-    expect(can("admin", "assign", "a@x", theirs)).toBe(false);
+    expect(can("admin", "assign", "a@x", theirs)).toBe(true);
     expect(can("admin", "queue", "a@x", theirs)).toBe(false);
   });
 

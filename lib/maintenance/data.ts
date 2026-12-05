@@ -1,7 +1,7 @@
 import { createAdminClient, createHubClient } from "@/lib/supabase/admin";
 import { pacificToday } from "@/lib/merch/schedule";
 import { places } from "./queue";
-import { compareWorkOrders, isActive, isOverdue } from "./rules";
+import { compareWorkOrders, isOverdue } from "./rules";
 import type { RepeatRule } from "./schedule";
 export { toSchedule };
 import type {
@@ -229,11 +229,11 @@ export async function listWorkOrders(opts: { closedDays?: number } = {}): Promis
 
 /** One job's place in the team's queue: how many active queued jobs are ahead of it, plus one. */
 async function placeOf(wo: WorkOrder): Promise<number | null> {
-  if (wo.queuePos == null || !isActive(wo.status)) return null;
+  if (wo.queuePos == null || wo.status !== "open") return null;
   const { count } = await db()
     .from("work_orders")
     .select("id", { count: "exact", head: true })
-    .in("status", ["open", "in_progress", "on_hold"])
+    .eq("status", "open")
     .not("queue_pos", "is", null)
     .lt("queue_pos", wo.queuePos);
   return (count ?? 0) + 1;

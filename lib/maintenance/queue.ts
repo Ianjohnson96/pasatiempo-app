@@ -3,17 +3,18 @@ import type { Status, WorkOrder } from "./types";
 // The team's queue: the order Patrick and his assistant will take jobs in.
 // One shared line for the two of them, each job showing who's doing it.
 // Everyone can see it, so a reporter knows "3rd in line" without asking.
-// Only the techs change it. A job leaves the line when it's done or
-// cancelled. Pure, so it's tested (queue.test.ts); actions.ts writes the
+// Only the techs change it. The line holds jobs nobody has started: once a
+// job is started, waiting, done or cancelled it leaves the line (it's no
+// longer "next", it's on the go). Pure, so it's tested (queue.test.ts); actions.ts writes the
 // positions this returns.
 
-const ACTIVE: readonly Status[] = ["open", "in_progress", "on_hold"];
+const WAITING_TO_START: readonly Status[] = ["open"];
 
 type Q = Pick<WorkOrder, "id" | "status" | "queuePos">;
 
-/** The jobs in line, in order. */
+/** The jobs in line (not started yet), in order. */
 export function inLine<T extends Q>(all: readonly T[]): T[] {
-  return all.filter((w) => w.queuePos != null && ACTIVE.includes(w.status)).sort((a, b) => a.queuePos! - b.queuePos!);
+  return all.filter((w) => w.queuePos != null && WAITING_TO_START.includes(w.status)).sort((a, b) => a.queuePos! - b.queuePos!);
 }
 
 /** Each queued job's place in line, from 1. */

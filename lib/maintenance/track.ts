@@ -1,3 +1,4 @@
+import { placeText } from "./queue";
 import { nameOf } from "./rules";
 import type { MxPerson, WorkOrder } from "./types";
 
@@ -70,8 +71,8 @@ export function trackSteps(wo: WorkOrder, people: MxPerson[], me: string, today:
     work = {
       key: "work",
       label: "Working on it",
-      detail: started && wo.assignee ? who(wo.assignee) : null,
-      at: started ? at(wo.startedAt) : null,
+      detail: started && wo.assignee ? who(wo.assignee) : !started && wo.queuePlace ? placeText(wo.queuePlace) : null,
+      at: started ? at(wo.startedAt) : !started && wo.queuePlace && wo.assignee ? `for ${who(wo.assignee)}` : null,
       state: done ? "done" : started ? "now" : "todo",
     };
   }

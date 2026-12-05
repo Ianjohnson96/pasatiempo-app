@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { age, initials, isOverdue, nameOf } from "@/lib/maintenance/rules";
+import { placeText } from "@/lib/maintenance/queue";
 import { shortDate, trackSteps } from "@/lib/maintenance/track";
 import { PRIORITY_LABEL, STATUS_LABEL, type MxPerson, type Priority, type Status, type WorkOrder } from "@/lib/maintenance/types";
 
@@ -58,8 +59,10 @@ export function standing(wo: WorkOrder, people: MxPerson[]): { tone: Tone; text:
   const active = wo.status === "open" || wo.status === "in_progress" || wo.status === "on_hold";
   const urgent = active && wo.priority === "urgent";
   switch (wo.status) {
-    case "open":
-      return { tone: urgent ? "urgent" : "new", text: wo.seenAt ? `Seen by ${first(wo.seenBy, people)}` : "Not seen yet" };
+    case "open": {
+      const line = wo.queuePlace ? `${placeText(wo.queuePlace)}${wo.assignee ? ` for ${first(wo.assignee, people)}` : ""}` : null;
+      return { tone: urgent ? "urgent" : "new", text: line ?? (wo.seenAt ? `Seen by ${first(wo.seenBy, people)}` : "Not seen yet") };
+    }
     case "in_progress":
       return { tone: urgent ? "urgent" : "working", text: wo.assignee ? `${first(wo.assignee, people)} is on it` : "Being worked on" };
     case "on_hold": {

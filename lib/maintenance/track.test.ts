@@ -71,6 +71,11 @@ describe("trackSteps", () => {
     expect(s[2]).toMatchObject({ label: "Working on it", detail: "Patrick", at: "9:00 AM" });
   });
 
+  it("a queued job shows its place in line, and who it's for", () => {
+    const s = trackSteps(wo({ queuePos: 4, queuePlace: 2, assignee: "pat@x", seenAt: "2026-12-04T16:40:00Z", seenBy: "pat@x" }), people, "x", T);
+    expect(s[2]).toMatchObject({ state: "todo", detail: "2nd in line", at: "for Patrick" });
+  });
+
   it("started counts as seen even without a seen stamp (older jobs)", () => {
     expect(states(wo({ status: "in_progress" }))).toEqual(["done", "done", "now", "todo"]);
   });

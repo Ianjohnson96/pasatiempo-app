@@ -4,11 +4,11 @@ import { inLine, places, placeText, reorder } from "./queue";
 const j = (id: string, queuePos: number | null, status: "open" | "in_progress" | "on_hold" | "done" = "open") => ({ id, queuePos, status });
 
 describe("the team's queue", () => {
-  it("lists active queued jobs in order, leaving out done ones and unqueued ones", () => {
+  it("lists jobs waiting to be started in order, leaving out started, done and unqueued ones", () => {
     const all = [j("c", 3), j("a", 1), j("x", null), j("b", 2, "in_progress"), j("d", 4, "done")];
-    expect(inLine(all).map((w) => w.id)).toEqual(["a", "b", "c"]);
-    expect(places(all).get("c")).toBe(3);
-    expect(places(all).get("d")).toBeUndefined();
+    expect(inLine(all).map((w) => w.id)).toEqual(["a", "c"]);
+    expect(places(all).get("c")).toBe(2);
+    expect(places(all).get("b")).toBeUndefined();
   });
 
   it("closes gaps: a place is the rank, not the stored number", () => {
