@@ -2,9 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { deleteSchedule, runScheduleNow, saveSchedule, setScheduleActive } from "@/lib/maintenance/actions";
+import { deleteSchedule, runScheduleNow, saveSchedule, setScheduleActive, skipNextDate } from "@/lib/maintenance/actions";
 import { addDays, describeRule, MONTH_SHORT, nextOccurrence, PRESETS, WEEKDAY_LONG, WEEKDAY_SHORT, type Freq, type RepeatRule } from "@/lib/maintenance/schedule";
-import { DEPARTMENT_LABEL, DEPARTMENTS, PRIORITIES, PRIORITY_LABEL, type Area, type Item, type Priority, type Schedule } from "@/lib/maintenance/types";
+import { DEPARTMENT_LABEL, DEPARTMENTS, PRIORITIES, PRIORITY_LABEL, type Area, type Item, type MxPerson, type Priority, type Schedule } from "@/lib/maintenance/types";
 
 // A recurring job and its repeat rule. Quick picks cover most upkeep ("every 2
 // weeks" for the septic, "every 3 months" for filters); the builder below
@@ -22,6 +22,18 @@ const ORDINALS: [number, string][] = [
   [-1, "last"],
 ];
 
+// Common club upkeep, to start a new recurring job from. Each fills in the
+// name and how often; everything stays editable.
+const STARTERS: { title: string; rule: RepeatRule }[] = [
+  { title: "Pump the septic tank", rule: { freq: "week", every: 2, basis: "calendar" } },
+  { title: "Top up cart battery water", rule: { freq: "week", every: 1, basis: "calendar" } },
+  { title: "Clean the grease trap", rule: { freq: "month", every: 1, monthMode: "day", basis: "calendar" } },
+  { title: "Check the fire extinguishers", rule: { freq: "month", every: 1, monthMode: "day", basis: "calendar" } },
+  { title: "Change the HVAC filters", rule: { freq: "month", every: 3, basis: "completion" } },
+  { title: "Change the ice machine filter", rule: { freq: "month", every: 6, monthMode: "day", basis: "calendar" } },
+  { title: "Test the backflow preventers", rule: { freq: "year", every: 1, monthMode: "day", basis: "calendar" } },
+];
+
 function shortDay(d: string) {
   const [y, m, day] = d.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, day)).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
@@ -32,8 +44,22 @@ function nth(d: number): string {
   return `${d}${["th", "st", "nd", "rd"][d % 10] ?? "th"}`;
 }
 
-export default function ScheduleForm({ schedule, areas, items, today }: { schedule?: Schedule; areas: Area[]; items: Item[]; today: string }) {
+export default function ScheduleForm({
+  schedule,
+  areas,
+  items,
+  techs,
+  today,
+}: {
+  schedule?: Schedule;
+  areas: Area[];
+  items: Item[];
+  /** Patrick and his assistant: who a recurring job can go to. */
+  techs: MxPerson[];
+  today: string;
+}) {
   const router = useRouter();
+  const [assignee, setAssignee] = useState(schedule?.assignee ?? "");
   const [title, setTitle] = useState(schedule?.title ?? "");
   const [details, setDetails] = useState(schedule?.details ?? "");
   const [areaId, setAreaId] = useState(schedule?.areaId ?? "");
@@ -78,7 +104,7 @@ export default function ScheduleForm({ schedule, areas, items, today }: { schedu
       areaId: areaId || null,
       itemId: itemId || null,
       priority,
-      assignee: null, // no assigning: the whole team gets recurring jobs
+      assignee: assignee || null, // none: whichever of the techs is free
       rule: effective,
       startOn: anchor,
       leadDays,
@@ -109,6 +135,27 @@ export default function ScheduleForm({ schedule, areas, items, today }: { schedu
 
   return (
     <>
+      {!schedule && (
+        <div className="fx-starters">
+          <span className="fx-label">Start from a common one</span>
+          <div className="fx-presets">
+            {STARTERS.map((st) => (
+              <button
+                key={st.title}
+                type="button"
+                aria-pressed={title === st.title}
+                onClick={() => {
+                  setTitle(st.title);
+                  setSeasonal(false);
+                  setRule(st.rule);
+                }}
+              >
+                {st.title}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="fx-card">
         <h2 className="fx-card-title">The job</h2>
         <label className="fx-field">
@@ -158,6 +205,20 @@ export default function ScheduleForm({ schedule, areas, items, today }: { schedu
               ))}
             </select>
           </label>
+        </div>
+        <div className="fx-field" style={{ marginTop: 16 }}>
+          <span className="fx-label">Who does it</span>
+          <div className="fx-pick" role="group" aria-label="Who does it">
+            <button type="button" aria-pressed={!assignee} onClick={() => setAssignee("")}>
+              Whoever&apos;s free
+            </button>
+            {techs.map((t) => (
+              <button key={t.email} type="button" aria-pressed={assignee === t.email} onClick={() => setAssignee(t.email)}>
+                {t.name.split(" ")[0]}
+              </button>
+            ))}
+          </div>
+          {assignee && !techs.some((t) => t.email === assignee) && <p className="fx-hint">This job was for someone no longer on the team. Pick who does it now.</p>}
         </div>
         <div className="fx-row2">
           <label className="fx-field">
@@ -349,8 +410,19 @@ export default function ScheduleForm({ schedule, areas, items, today }: { schedu
 
       {schedule && (
         <div className="fx-btns" style={{ marginTop: 12 }}>
-          <button className="fx-btn ghost small" disabled={busy || !schedule.nextDueOn || !schedule.active} onClick={() => act(() => runScheduleNow(schedule.id), "Created the next job.")}>
-            Create the next job now
+          <button className="fx-btn ghost small" disabled={busy || !schedule.nextDueOn || !schedule.active} onClick={() => act(() => runScheduleNow(schedule.id), "Made the next job.")}>
+            Make the next one now
+          </button>
+          <button
+            className="fx-btn ghost small"
+            disabled={busy || !schedule.nextDueOn}
+            onClick={() =>
+              schedule.nextDueOn &&
+              confirm(`Skip ${shortDay(schedule.nextDueOn)}? No job is made for that date.`) &&
+              act(() => skipNextDate(schedule.id), `Skipped ${shortDay(schedule.nextDueOn)}.`)
+            }
+          >
+            Skip the next one
           </button>
           <button className="fx-btn ghost small" disabled={busy} onClick={() => act(() => setScheduleActive(schedule.id, !schedule.active), schedule.active ? "Paused." : "Resumed.")}>
             {schedule.active ? "Pause" : "Resume"}

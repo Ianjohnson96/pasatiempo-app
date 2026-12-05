@@ -17,7 +17,7 @@ interface Tab {
   report?: boolean;
 }
 
-export default function TabBar({ admin }: { admin: boolean }) {
+export default function TabBar() {
   const path = usePathname() ?? "";
   const tabs: Tab[] = [
     { href: B, label: "Home", icon: "home", match: (p) => p === B },
@@ -26,7 +26,7 @@ export default function TabBar({ admin }: { admin: boolean }) {
     { href: `${B}/equipment`, label: "Equipment", icon: "wrench", match: (p) => p.startsWith(`${B}/equipment`) },
     {
       href: `${B}/calendar`,
-      label: admin ? "Planner" : "Calendar",
+      label: "Planner",
       icon: "calendar",
       match: (p) => p.startsWith(`${B}/calendar`) || p.startsWith(`${B}/recurring`) || p.startsWith(`${B}/settings`),
     },

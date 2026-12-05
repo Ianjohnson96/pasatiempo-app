@@ -48,10 +48,16 @@ describe("permissions", () => {
     expect(can("admin", "queue", "a@x", theirs)).toBe(false);
   });
 
-  it("lets techs work, edit, hand off and order any job, but not delete or schedule", () => {
+  it("lets techs work, edit, hand off and order any job, and run the planner, but not delete or change settings", () => {
     for (const a of ["status", "assign", "queue", "edit", "priority", "cancel"] as const) expect(can("tech", a, "t@x", theirs)).toBe(true);
+    expect(can("tech", "plan", "t@x")).toBe(true);
     expect(can("tech", "delete", "t@x", theirs)).toBe(false);
     expect(can("tech", "schedules", "t@x")).toBe(false);
+  });
+
+  it("keeps the planner to the techs and admins", () => {
+    expect(can("admin", "plan", "a@x")).toBe(true);
+    expect(can("reporter", "plan", "r@x")).toBe(false);
   });
 
   it("lets reporters edit their own report (urgency too) until it's done, and cancel it while it's new", () => {

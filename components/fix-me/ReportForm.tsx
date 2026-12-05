@@ -41,6 +41,8 @@ export default function ReportForm({
   today,
   presetItem,
   presetArea,
+  presetDue,
+  plan = false,
 }: {
   areas: Area[];
   items: Item[];
@@ -48,6 +50,10 @@ export default function ReportForm({
   today: string;
   presetItem?: string;
   presetArea?: string;
+  /** From the Planner: the day the job is for. */
+  presetDue?: string;
+  /** The team planning a job ahead from the Planner, not reporting a problem. */
+  plan?: boolean;
 }) {
   const router = useRouter();
   const preItem = items.find((i) => i.id === presetItem);
@@ -58,8 +64,8 @@ export default function ReportForm({
   const [itemId, setItemId] = useState(preItem?.id ?? "");
   const [spot, setSpot] = useState("");
   const [priority, setPriority] = useState<Priority>("normal");
-  const [when, setWhen] = useState<WhenKey>("none");
-  const [pickedDate, setPickedDate] = useState("");
+  const [when, setWhen] = useState<WhenKey>(plan || presetDue ? "date" : "none");
+  const [pickedDate, setPickedDate] = useState(presetDue ?? "");
   const [timingNote, setTimingNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +80,7 @@ export default function ReportForm({
     const r = readJson<string[]>(window.localStorage, RECENT_KEY);
     /* eslint-disable react-hooks/set-state-in-effect -- reading this device's storage once, after hydration */
     if (r) setRecent(r.filter((id) => areas.some((a) => a.id === id)).slice(0, 3));
-    if (d && !presetItem && !presetArea && (d.title || d.details)) {
+    if (d && !presetItem && !presetArea && !plan && !presetDue && (d.title || d.details)) {
       setTitle(d.title);
       setDetails(d.details);
       setAreaId(d.areaId);
@@ -86,7 +92,7 @@ export default function ReportForm({
     }
     /* eslint-enable react-hooks/set-state-in-effect */
     loaded.current = true;
-  }, [areas, presetItem, presetArea]);
+  }, [areas, presetItem, presetArea, plan, presetDue]);
 
   useEffect(() => {
     if (!loaded.current) return;
@@ -207,15 +213,15 @@ export default function ReportForm({
       )}
 
       <section className="fx-rsec" aria-labelledby="fx-r-what">
-        <h2 id="fx-r-what">What&apos;s wrong?</h2>
+        <h2 id="fx-r-what">{plan ? "What needs doing?" : "What\u2019s wrong?"}</h2>
         <label className="fx-field">
-          <span className="sr">What&apos;s wrong, in a few words</span>
+          <span className="sr">{plan ? "What needs doing, in a few words" : "What\u2019s wrong, in a few words"}</span>
           <input
             id="fx-title"
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Ice machine leaking under the counter"
+            placeholder={plan ? "Service the walk-in cooler compressor" : "Ice machine leaking under the counter"}
             maxLength={140}
             autoComplete="off"
             enterKeyHint="next"
@@ -333,7 +339,7 @@ export default function ReportForm({
 
       <section className="fx-rsec" aria-labelledby="fx-r-when">
         <h2 id="fx-r-when">
-          When? <span className="opt">optional</span>
+          {plan ? "Which day?" : "When?"} <span className="opt">optional</span>
         </h2>
         <div className="fx-pick" role="group" aria-label="Needed by">
           {(Object.keys(WHEN_LABEL) as WhenKey[]).map((k) => (
@@ -344,7 +350,7 @@ export default function ReportForm({
         </div>
         {when === "date" && (
           <label className="fx-field" style={{ marginTop: 10 }}>
-            <span className="fx-label">Needed by</span>
+            <span className="fx-label">{plan ? "Due on" : "Needed by"}</span>
             <input type="date" min={today} value={pickedDate} onChange={(e) => setPickedDate(e.target.value)} />
           </label>
         )}
@@ -366,7 +372,7 @@ export default function ReportForm({
 
       <div className="fx-actionbar fx-sendbar">
         <button type="submit" className={`fx-btn block big${priority === "urgent" ? " urgent" : ""}`} disabled={busy}>
-          {busy ? "Sending…" : priority === "urgent" ? "Send as urgent" : "Send to maintenance"}
+          {busy ? "Sending…" : priority === "urgent" ? "Send as urgent" : plan ? "Add to the plan" : "Send to maintenance"}
         </button>
         {sendsTo && !busy && <p className="fx-sendbar-note">{sendsTo.charAt(0).toUpperCase() + sendsTo.slice(1)}{shots.length ? `, ${shots.length} ${shots.length === 1 ? "photo" : "photos"}` : ""}</p>}
       </div>

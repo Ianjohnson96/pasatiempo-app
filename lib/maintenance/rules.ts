@@ -17,6 +17,7 @@ export type Action =
   | "queue"
   | "delete"
   | "items"
+  | "plan"
   | "schedules";
 
 /**
@@ -31,6 +32,10 @@ export type Action =
  * deleting), edit any job and hand jobs to Patrick or his assistant, but
  * don't work jobs themselves, so are never on one (actions.ts checks the
  * person handed a job is a tech).
+ *
+ * "plan" is the planner: recurring jobs (add, change, skip one, make one
+ * now, pause, delete). Patrick sets most of those up, so the techs plan as
+ * well as admins. "schedules" covers the app's settings and areas: admins.
  */
 export function can(role: MxRole | null, action: Action, me: string, wo?: Pick<WorkOrder, "reportedBy" | "status"> | null): boolean {
   if (!role) return false;
@@ -45,6 +50,7 @@ export function can(role: MxRole | null, action: Action, me: string, wo?: Pick<W
     case "assign":
     case "queue":
     case "items":
+    case "plan":
       return role === "tech";
     case "edit":
     case "priority":

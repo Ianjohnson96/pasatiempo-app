@@ -1209,8 +1209,11 @@
   background: #faf7f0;
   color: #b9b2a2;
 }
-.fx-cal-day[aria-pressed="true"] {
+.fx-cal-day[aria-current="date"] {
   box-shadow: inset 0 0 0 2px var(--olive);
+}
+.fx-cal-day.past:not(.out) .d {
+  color: var(--muted);
 }
 .fx-cal-day .d {
   font-weight: 700;
@@ -1308,6 +1311,321 @@
   background: var(--red-tint);
 }
 
+/* ---- Planner: coming up, day by day ---------------------------------------
+   Each day is a short ledger: a heading, then its jobs in one card with a
+   rail down the left in the job's colour. Solid olive is a job on the board,
+   dashed sand a recurring date that hasn't made its job yet, red overdue. */
+
+.fx-viewtabs {
+  display: inline-flex;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px;
+  margin: 4px 0 14px;
+}
+.fx .fx-viewtabs a {
+  min-height: 38px;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  font-weight: 650;
+  font-size: 14.5px;
+  color: var(--muted) !important;
+  text-decoration: none;
+}
+.fx .fx-viewtabs a[aria-current="page"] {
+  background: var(--olive-deep);
+  color: #fff !important;
+}
+.fx-planner.view-list .fx-plan-month,
+.fx-planner.view-month .fx-plan-up {
+  display: none;
+}
+@media (min-width: 1000px) {
+  .fx-viewtabs {
+    display: none;
+  }
+  .fx-plan-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+  .fx-planner.view-list .fx-plan-month,
+  .fx-planner.view-month .fx-plan-up {
+    display: block;
+  }
+  .fx-plan-up {
+    order: 2;
+  }
+}
+
+.fx-day + .fx-day {
+  margin-top: 18px;
+}
+.fx-day-h {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 18px;
+  margin: 0 0 8px;
+  color: var(--ink);
+}
+.fx-day-h::after {
+  content: "";
+  flex: 1;
+  border-bottom: 1px solid var(--line);
+  transform: translateY(-4px);
+}
+.fx-day-h .sub,
+.fx-day-h .count {
+  font-family: var(--sans);
+  font-weight: 500;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.fx-day.today .fx-day-h {
+  color: var(--olive);
+}
+.fx-day.late .fx-day-h {
+  color: var(--red);
+}
+.fx-day.picked {
+  margin-top: 20px;
+}
+.fx-day-none {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.fx-plans {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.fx-plan {
+  position: relative;
+  border-left: 4px solid var(--olive);
+}
+.fx-plan + .fx-plan {
+  border-top: 1px solid var(--line);
+}
+.fx-plan.k-planned {
+  border-left: 4px dashed var(--sand);
+}
+.fx-plan.k-late {
+  border-left-color: var(--red);
+}
+.fx-plan.k-done {
+  border-left-color: var(--line);
+}
+.fx .fx-plan-link {
+  display: grid;
+  grid-template-columns: 36px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px 12px 12px;
+  min-height: 60px;
+  color: inherit !important;
+  text-decoration: none;
+}
+.fx-plan-link:hover {
+  background: var(--hover);
+}
+.fx-plan-ico {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--olive-tint);
+  color: var(--olive);
+}
+.fx-plan-ico svg {
+  width: 19px;
+  height: 19px;
+}
+.k-planned .fx-plan-ico {
+  background: var(--sand-tint);
+  color: var(--sand);
+}
+.k-late .fx-plan-ico {
+  background: var(--red-tint);
+  color: var(--red);
+}
+.k-done .fx-plan-ico {
+  background: var(--hover);
+  color: var(--muted);
+}
+.k-done .fx-row-title {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--line);
+}
+
+.fx-plan-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 12px 60px;
+  margin-top: -4px;
+}
+.fx-plan-acts button {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--sand-soft);
+  background: var(--sand-tint);
+  color: #6f532d;
+  font: 600 13.5px var(--sans);
+  cursor: pointer;
+}
+.fx-plan-acts button:hover:not(:disabled) {
+  border-color: var(--sand);
+}
+.fx-plan-acts button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.fx-plan-acts .ok,
+.fx-plan-acts .err {
+  font-size: 13px;
+  font-weight: 600;
+}
+.fx-plan-acts .ok {
+  color: var(--olive);
+}
+.fx-plan-acts .err {
+  color: var(--red);
+}
+
+.fx .fx-plan-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--tap);
+  margin-top: 10px;
+  border: 1.5px dashed var(--line);
+  border-radius: var(--radius);
+  color: var(--olive) !important;
+  font-weight: 650;
+  text-decoration: none;
+}
+.fx-plan-add:hover {
+  border-color: var(--olive);
+  background: var(--paper);
+}
+.fx-plan-add svg {
+  width: 18px;
+  height: 18px;
+}
+.fx-plan-foot {
+  margin-top: 14px;
+}
+
+.fx-btn.icon-only {
+  padding: 0;
+  width: 40px;
+  justify-content: center;
+}
+.fx-plan .fx-prio.urgent {
+  font-size: 11.5px;
+  padding: 2px 6px;
+  margin-right: 2px;
+  vertical-align: 1px;
+}
+
+/* ---- Recurring jobs: a tear-off calendar leaf for each next date ---------- */
+
+.fx-recgroup {
+  margin-top: 22px;
+}
+.fx-recnote {
+  margin: -2px 0 8px;
+}
+.fx-rec + .fx-rec {
+  border-top: 1px solid var(--line);
+}
+.fx .fx-rec-link {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 14px;
+  color: inherit !important;
+  text-decoration: none;
+}
+.fx-rec-link:hover {
+  background: var(--hover);
+}
+.fx-rec.paused .fx-row-title {
+  color: var(--muted);
+}
+.fx-rec-rule {
+  display: block;
+  font-size: 13.5px;
+  color: var(--ink);
+  margin-top: 2px;
+}
+.fx-leaf {
+  width: 48px;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  text-align: center;
+  line-height: 1;
+}
+.fx-leaf .m {
+  display: block;
+  background: var(--olive-deep);
+  color: #fff;
+  font: 600 11.5px var(--sans);
+  padding: 4px 0 3px;
+}
+.fx-leaf .d {
+  display: block;
+  font: 700 21px var(--display);
+  padding: 5px 0 6px;
+  color: var(--ink);
+}
+.fx-leaf.late .m {
+  background: var(--red);
+}
+.fx-leaf.late .d {
+  color: var(--red);
+}
+.fx-leaf.paused .m {
+  background: var(--muted);
+}
+.fx-leaf.paused .d {
+  color: var(--muted);
+}
+.fx-leaf.none {
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-style: dashed;
+  border-color: var(--sand);
+  color: var(--sand);
+  background: var(--sand-tint);
+}
+.fx-leaf.none svg {
+  width: 20px;
+  height: 20px;
+}
+
 /* ---- Repeat builder ------------------------------------------------------- */
 
 .fx-days {
@@ -1378,6 +1696,21 @@
   font-size: 13.5px;
   cursor: pointer;
   color: var(--ink);
+}
+.fx-presets button[aria-pressed="true"] {
+  background: var(--olive-deep);
+  border-color: var(--olive-deep);
+  color: #fff;
+}
+.fx-starters {
+  margin: 4px 0 14px;
+}
+.fx-starters .fx-label {
+  display: block;
+  margin-bottom: 8px;
+}
+.fx-starters .fx-presets {
+  margin-bottom: 0;
 }
 
 /* ---- Toggles (settings) -------------------------------------------------- */

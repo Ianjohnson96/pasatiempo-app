@@ -335,6 +335,18 @@ export async function listSchedules(): Promise<Schedule[]> {
   return (data ?? []).map(toSchedule);
 }
 
+/** The latest jobs a recurring job has made, newest first. */
+export async function listScheduleJobs(scheduleId: string, limit = 12): Promise<WorkOrder[]> {
+  const { data, error } = await db()
+    .from("work_orders")
+    .select("*, area:areas(name, department), item:items(name)")
+    .eq("schedule_id", scheduleId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return (data ?? []).map(toWorkOrder);
+}
+
 /**
  * The first time someone on the maintenance team opens a job, note it, so the
  * reporter sees "Seen by Patrick" instead of wondering. Never blocks the page:

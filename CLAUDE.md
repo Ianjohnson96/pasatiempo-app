@@ -112,6 +112,15 @@ tech | reporter), screens at `/admin/fix-me`, installable as its own phone app
   `supabase/migration-maintenance-3.sql` (one additive column) run first.
 - Emails: `lib/maintenance/email.ts` (tested) builds every alert and the
   summary; who gets what is `recipients.ts`.
+- **The Planner (Ian, Dec 5): Patrick runs it.** Recurring jobs and planning
+  are the "plan" permission in `rules.ts`: techs and admins (settings and
+  areas stay admin-only, "schedules"). The Planner (`/admin/fix-me/calendar`)
+  opens on "Coming up" (overdue, then the next two weeks day by day) with the
+  month beside it on wide screens; its data is `lib/maintenance/planner.ts`
+  (tested). A recurring job's next date can be made now or skipped
+  (`skipOne` in `schedule.ts`, `skipNextDate` in `actions.ts`); a recurring
+  job can go to one tech or "whoever's free"; "Plan a job" is the report form
+  in plan mode (`/admin/fix-me/report?plan=1&due=YYYY-MM-DD`).
 
 ## Email
 

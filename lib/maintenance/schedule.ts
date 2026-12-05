@@ -266,6 +266,18 @@ export function fromCompletion(rule: RepeatRule, doneOn: string): { startOn: str
   return { startOn: doneOn, nextDueOn: nextOccurrence(rule, doneOn, doneOn) };
 }
 
+/**
+ * Skip the next date without making a job ("the vendor's coming next week
+ * anyway"). A calendar job moves to its following date and stays in step; a
+ * from-completion job counts one round on from the skipped date, as if it had
+ * been done then. Null when there's nothing to skip (waiting on the last one).
+ */
+export function skipOne(s: ScheduleClock): { startOn: string; nextDueOn: string | null } | null {
+  if (!s.nextDueOn) return null;
+  if (s.rule.basis === "completion") return fromCompletion(s.rule, s.nextDueOn);
+  return { startOn: s.startOn, nextDueOn: nextOccurrence(s.rule, s.startOn, s.nextDueOn) };
+}
+
 /** Upcoming due dates for the calendar, without creating anything. */
 export function projected(s: ScheduleClock, from: string, to: string): string[] {
   if (!s.active || !s.nextDueOn) return [];

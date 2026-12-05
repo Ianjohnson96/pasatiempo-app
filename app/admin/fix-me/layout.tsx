@@ -28,7 +28,7 @@ export const viewport: Viewport = {
 };
 
 export default async function FixMeLayout({ children }: { children: React.ReactNode }) {
-  const ctx = await pageCtx();
+  await pageCtx(); // signs the person in and checks they have Fix Me, before any screen renders
   return (
     <div className="fx">
       <header className="fx-top">
@@ -44,7 +44,7 @@ export default async function FixMeLayout({ children }: { children: React.ReactN
         </div>
       </header>
       {children}
-      <TabBar admin={ctx.admin} />
+      <TabBar />
     </div>
   );
 }

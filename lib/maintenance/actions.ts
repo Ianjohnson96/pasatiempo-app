@@ -10,7 +10,7 @@ import { notify } from "./notify";
 import { inLine, reorder, type QueueMove } from "./queue";
 import { can, canMove, type Action } from "./rules";
 import { getSettings, runSchedule, sendSummaryIfDue } from "./run";
-import { addDays, fromCompletion, nextOccurrence, validateRule, type RepeatRule } from "./schedule";
+import { addDays, fromCompletion, nextOccurrence, skipOne, validateRule, type RepeatRule } from "./schedule";
 import { withDefaults, type MxSettings } from "./settings";
 import { CATEGORIES, DEPARTMENTS, PRIORITIES, STATUS_LABEL, type ActionResult, type Category, type MxRole, type Priority, type Status, type WorkOrder } from "./types";
 
@@ -509,7 +509,7 @@ export async function saveArea(input: { id?: string; name: string; department: s
 }
 
 // ---------------------------------------------------------------------------
-// Recurring jobs (admins)
+// Recurring jobs (the planner: techs and admins)
 // ---------------------------------------------------------------------------
 
 export interface ScheduleInput {
@@ -528,7 +528,7 @@ export interface ScheduleInput {
 export async function saveSchedule(input: ScheduleInput): Promise<ActionResult> {
   try {
     const { email, role } = await me();
-    check(role, "schedules", email);
+    check(role, "plan", email);
     const title = input.title.trim().slice(0, 140);
     if (!title) return { ok: false, error: "Say what needs doing." };
     if (!PRIORITIES.includes(input.priority)) return { ok: false, error: "Pick a priority." };
@@ -542,13 +542,16 @@ export async function saveSchedule(input: ScheduleInput): Promise<ActionResult> 
     if (!first) return { ok: false, error: "That repeat never happens. Check the days and months." };
     const today = clubToday();
     const nextDue = first >= today ? first : nextOccurrence(input.rule, input.startOn, addDays(today, -1));
+    // Recurring jobs go to Patrick, his assistant, or whichever of them is free (none).
+    const assignee = input.assignee ? input.assignee.trim().toLowerCase() : null;
+    if (assignee && !(await listPeople()).some((p) => p.email === assignee && p.role === "tech")) return { ok: false, error: "Recurring jobs can only go to the maintenance team." };
     const row = {
       title,
       details: input.details?.trim() || null,
       area_id: uuidOrNull(input.areaId),
       item_id: uuidOrNull(input.itemId),
       priority: input.priority,
-      assignee_email: input.assignee || null,
+      assignee_email: assignee,
       rule: input.rule,
       start_on: input.startOn,
       lead_days: leadDays,
@@ -569,7 +572,7 @@ export async function saveSchedule(input: ScheduleInput): Promise<ActionResult> 
 export async function setScheduleActive(id: string, active: boolean): Promise<ActionResult> {
   try {
     const { email, role } = await me();
-    check(role, "schedules", email);
+    check(role, "plan", email);
     const { error } = await db().from("schedules").update({ active, updated_at: new Date().toISOString() }).eq("id", id);
     if (error) throw error;
     refresh();
@@ -582,7 +585,7 @@ export async function setScheduleActive(id: string, active: boolean): Promise<Ac
 export async function deleteSchedule(id: string): Promise<ActionResult> {
   try {
     const { email, role } = await me();
-    check(role, "schedules", email);
+    check(role, "plan", email);
     const { error } = await db().from("schedules").delete().eq("id", id);
     if (error) throw error;
     refresh();
@@ -592,11 +595,35 @@ export async function deleteSchedule(id: string): Promise<ActionResult> {
   }
 }
 
+/** Skip the next date without making a job; the one after becomes next. */
+export async function skipNextDate(id: string): Promise<ActionResult<{ nextDueOn: string | null }>> {
+  try {
+    const { email, role } = await me();
+    check(role, "plan", email);
+    const { data: row, error } = await db().from("schedules").select("*").eq("id", id).maybeSingle();
+    if (error) throw error;
+    if (!row) return { ok: false, error: "That recurring job no longer exists." };
+    const s = toSchedule(row);
+    const next = skipOne({ rule: s.rule, startOn: s.startOn, nextDueOn: s.nextDueOn, leadDays: s.leadDays, active: s.active });
+    if (!next) return { ok: false, error: "There's no next date to skip: it's waiting on the last one to be done." };
+    const { error: upErr } = await db()
+      .from("schedules")
+      .update({ start_on: next.startOn, next_due_on: next.nextDueOn, updated_at: new Date().toISOString() })
+      .eq("id", id);
+    if (upErr) throw upErr;
+    await logActivity({ actor: email, app: "maintenance", action: "schedule.skip", detail: { id, skipped: s.nextDueOn, next: next.nextDueOn } });
+    refresh();
+    return { ok: true, value: { nextDueOn: next.nextDueOn } };
+  } catch (e) {
+    return fail(e, "Couldn't skip it.");
+  }
+}
+
 /** Make this recurring job's next work order now, instead of waiting for the morning run. */
 export async function runScheduleNow(id: string): Promise<ActionResult<{ number: number | null }>> {
   try {
     const { email, role } = await me();
-    check(role, "schedules", email);
+    check(role, "plan", email);
     const number = await runSchedule(id, { force: true, actor: email });
     refresh();
     return { ok: true, value: { number } };
