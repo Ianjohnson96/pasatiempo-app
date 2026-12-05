@@ -198,7 +198,7 @@ export default function ManageRegistration({
     );
   }
 
-  async function saveEdit(regId: string) {
+  async function saveEdit() {
     setBusy(true);
     setError("");
     const size = Math.max(1, parseInt(dParty, 10) || 1);
@@ -389,7 +389,7 @@ export default function ManageRegistration({
               )}
 
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button className="btn" disabled={busy} onClick={() => saveEdit(r.id)}>
+                <button className="btn" disabled={busy} onClick={() => saveEdit()}>
                   {busy ? "Saving…" : "Save changes"}
                 </button>
                 <button
