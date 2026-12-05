@@ -193,6 +193,15 @@ tech | reporter), screens at `/admin/fix-me`, installable as its own phone app
   report with its track. It hangs off the band onto the page, and that job
   isn't repeated in the list under it. The rules are the "Tee sign, round 2"
   block at the very end of `fixme.css`.
+- **See Fix Me as (Ian, Dec 5):** an admin can switch to seeing and using
+  Fix Me as a tech or a reporter (Settings → See Fix Me as), to check it works
+  for them. The choice is the `fx-view` cookie (8 hours), read through
+  `viewRole` in `rules.ts` (tested: only a real admin's choice counts, and it
+  only steps down) by both `pageCtx` and the actions' `me()`, so screens and
+  permissions agree; what they do is real and recorded under their name. A
+  sand bar at the top of every screen (`ViewBanner` in `TabBar.tsx`) says so
+  and goes back. New jobs have **no due date** unless the reporter picks one
+  (the per-urgency targets in Settings are blank by default).
 
 ## Email
 

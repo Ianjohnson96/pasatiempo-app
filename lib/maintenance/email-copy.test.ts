@@ -57,7 +57,11 @@ describe("the wording reaches the emails", () => {
   });
 
   it("an admin's words show up filled in, and are escaped", () => {
-    const m = sampleEmail("fixed", { fixed: { heading: "Sorted, {actor}!", intro: "<b>{title}</b> is done.", outro: "Thanks for telling us." } }, "https://app.example");
+    const m = sampleEmail(
+      "fixed",
+      { fixed: { heading: "Sorted, {actor}!", intro: "<b>{title}</b> is done.", outro: "Thanks for telling us." } },
+      "https://app.example",
+    );
     expect(m.html).toContain("Sorted, Patrick!");
     expect(m.html).toContain("&lt;b&gt;Ice machine leaking&lt;/b&gt; is done.");
     expect(m.html).toContain("Thanks for telling us.");
@@ -65,7 +69,11 @@ describe("the wording reaches the emails", () => {
   });
 
   it("the summary takes its subject and closing line from the settings", () => {
-    const m = sampleEmail("summary", { summary: { subject: "Maintenance, {date} ({count})", outro: "Reply to this email with questions." } }, "https://app.example");
+    const m = sampleEmail(
+      "summary",
+      { summary: { subject: "Maintenance, {date} ({count})", outro: "Reply to this email with questions." } },
+      "https://app.example",
+    );
     expect(m.subject).toBe("Maintenance, Sat, Dec 5 (3)");
     expect(m.html).toContain("Reply to this email with questions.");
   });
@@ -74,5 +82,12 @@ describe("the wording reaches the emails", () => {
     expect(withDefaults({ emails: { fixed: { heading: "All sorted" } } }).emails).toEqual({ fixed: { heading: "All sorted" } });
     expect(withDefaults({ emails: "junk" }).emails).toEqual({});
     expect(withDefaults({}).emails).toEqual({});
+  });
+});
+
+describe("due dates", () => {
+  it("a new job has no due date unless an admin sets targets in Settings", () => {
+    expect(withDefaults({}).dueDays).toEqual({ urgent: null, high: null, normal: null, low: null });
+    expect(withDefaults({ dueDays: { normal: 7 } }).dueDays).toEqual({ urgent: null, high: null, normal: 7, low: null });
   });
 });

@@ -1,6 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
+import { cookies } from "next/headers";
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { assertApp, roleIn } from "@/lib/hub/access";
@@ -11,11 +12,22 @@ import { cleanOverrides, EDITABLE, type EmailKind } from "./email-copy";
 import { sampleEmail } from "./email-samples";
 import { notify } from "./notify";
 import { inLine, reorder, type QueueMove } from "./queue";
-import { can, canMove, type Action } from "./rules";
+import { can, canMove, VIEW_COOKIE, viewRole, type Action } from "./rules";
 import { getSettings, runSchedule, sendSummaryIfDue } from "./run";
 import { addDays, fromCompletion, nextOccurrence, skipOne, validateRule, type RepeatRule } from "./schedule";
 import { withDefaults, type MxSettings } from "./settings";
-import { CATEGORIES, DEPARTMENTS, PRIORITIES, STATUS_LABEL, type ActionResult, type Category, type MxRole, type Priority, type Status, type WorkOrder } from "./types";
+import {
+  CATEGORIES,
+  DEPARTMENTS,
+  PRIORITIES,
+  STATUS_LABEL,
+  type ActionResult,
+  type Category,
+  type MxRole,
+  type Priority,
+  type Status,
+  type WorkOrder,
+} from "./types";
 
 // Every change to Fix Me goes through here. Each action re-checks the
 // signed-in person's role and, for a work order, what that role may do to it
@@ -30,13 +42,28 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 
 function fail(e: unknown, fallback: string): { ok: false; error: string } {
-  if (e instanceof Error && e.message && !/fetch failed|JWT|PGRST|violates|duplicate key|relation|schema/i.test(e.message)) return { ok: false, error: e.message };
+  if (e instanceof Error && e.message && !/fetch failed|JWT|PGRST|violates|duplicate key|relation|schema/i.test(e.message))
+    return { ok: false, error: e.message };
   return { ok: false, error: fallback };
 }
 
 async function me(): Promise<{ email: string; role: MxRole }> {
   const p = await assertApp("maintenance");
-  return { email: p.email, role: roleIn(p, "maintenance") as MxRole };
+  // An admin seeing Fix Me as a tech or a reporter acts as one, so what they
+  // check is what Patrick or a reporter gets.
+  return { email: p.email, role: viewRole(roleIn(p, "maintenance") as MxRole, (await cookies()).get(VIEW_COOKIE)?.value) };
+}
+
+/** Admins: see and use Fix Me as a tech or a reporter, or go back to their own view. */
+export async function setView(view: "tech" | "reporter" | null): Promise<ActionResult> {
+  const p = await assertApp("maintenance");
+  if (roleIn(p, "maintenance") !== "admin") return { ok: false, error: "Only Fix Me admins can switch views." };
+  const jar = await cookies();
+  if (view === "tech" || view === "reporter") jar.set(VIEW_COOKIE, view, { path: BASE, httpOnly: true, sameSite: "lax", secure: true, maxAge: 8 * 3600 });
+  else jar.delete({ name: VIEW_COOKIE, path: BASE });
+  await logActivity({ actor: p.email, app: "maintenance", action: view ? `view.${view}` : "view.admin" });
+  revalidatePath(BASE, "layout");
+  return { ok: true, value: undefined };
 }
 
 function refresh(wo?: { number: number }) {
@@ -68,7 +95,10 @@ async function logEvent(woId: string, kind: string, actor: string, f: { body?: s
 }
 
 async function touch(id: string, patch: Record<string, unknown>) {
-  const { error } = await db().from("work_orders").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id);
+  const { error } = await db()
+    .from("work_orders")
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq("id", id);
   if (error) throw error;
 }
 
@@ -93,11 +123,15 @@ async function savePhotos(woId: string, files: File[], eventId: string | null, a
     if (f.size > MAX_PHOTO_BYTES) throw new Error("A photo is too large. Try again: the app shrinks them before sending.");
     const ext = f.type === "image/png" ? "png" : f.type === "image/webp" ? "webp" : "jpg";
     const path = `${woId}/${randomUUID()}.${ext}`;
-    const { error } = await db().storage.from(PHOTO_BUCKET).upload(path, Buffer.from(await f.arrayBuffer()), { contentType: f.type, upsert: false });
+    const { error } = await db()
+      .storage.from(PHOTO_BUCKET)
+      .upload(path, Buffer.from(await f.arrayBuffer()), { contentType: f.type, upsert: false });
     if (error) throw new Error("Couldn't save the photo. Check your signal and try again.");
     // The picker names files "photo_<w>x<h>.jpg" so the size is known without decoding.
     const size = f.name.match(/_(\d+)x(\d+)\./);
-    await db().from("photos").insert({ work_order_id: woId, event_id: eventId, path, width: size ? Number(size[1]) : null, height: size ? Number(size[2]) : null, taken_by: actor });
+    await db()
+      .from("photos")
+      .insert({ work_order_id: woId, event_id: eventId, path, width: size ? Number(size[1]) : null, height: size ? Number(size[2]) : null, taken_by: actor });
     saved.push(path);
   }
   return saved;
@@ -175,14 +209,21 @@ export async function markDone(fd: FormData): Promise<ActionResult> {
   return changeStatus(str(fd, "id") ?? "", "done", str(fd, "note", 2000), null, filesFrom(fd));
 }
 
-async function changeStatus(id: string, to: Status, reason: string | null | undefined, expectedOn: string | null | undefined, files: File[]): Promise<ActionResult> {
+async function changeStatus(
+  id: string,
+  to: Status,
+  reason: string | null | undefined,
+  expectedOn: string | null | undefined,
+  files: File[],
+): Promise<ActionResult> {
   try {
     const { email, role } = await me();
     const wo = await load(id);
     const action: Action = to === "cancelled" ? "cancel" : "status";
     check(role, action, email, wo);
     if (wo.status === to) return { ok: true, value: undefined };
-    if (!canMove(wo.status, to)) return { ok: false, error: `A ${STATUS_LABEL[wo.status].toLowerCase()} job can't go straight to ${STATUS_LABEL[to].toLowerCase()}.` };
+    if (!canMove(wo.status, to))
+      return { ok: false, error: `A ${STATUS_LABEL[wo.status].toLowerCase()} job can't go straight to ${STATUS_LABEL[to].toLowerCase()}.` };
     if (to === "on_hold" && !reason?.trim()) return { ok: false, error: "Say what it's waiting on." };
     const expected = to === "on_hold" && expectedOn ? expectedOn : null;
     if (expected && !DATE_RE.test(expected)) return { ok: false, error: "That date doesn't look right." };
@@ -236,7 +277,8 @@ export async function assign(id: string, to: string | null): Promise<ActionResul
     const target = to ? to.trim().toLowerCase() : null;
     if (wo.assignee === target) return { ok: true, value: undefined };
     // Jobs go to the maintenance team only: Patrick and his assistant.
-    if (target && !(await listPeople()).some((p) => p.email === target && p.role === "tech")) return { ok: false, error: "Jobs can only go to the maintenance team." };
+    if (target && !(await listPeople()).some((p) => p.email === target && p.role === "tech"))
+      return { ok: false, error: "Jobs can only go to the maintenance team." };
     await touch(id, { assignee_email: target });
     await logEvent(id, "assign", email, { from: wo.assignee, to: target });
     const next = await load(id);
@@ -256,7 +298,14 @@ async function applyQueueMove(id: string, move: QueueMove): Promise<void> {
   const next = reorder(line, id, move);
   const pos = new Map(next.map((x, i) => [x, i + 1]));
   const changed = [...new Set([...line, ...next])].filter((x) => (line.includes(x) ? line.indexOf(x) + 1 : null) !== (pos.get(x) ?? null));
-  await Promise.all(changed.map((x) => db().from("work_orders").update({ queue_pos: pos.get(x) ?? null }).eq("id", x)));
+  await Promise.all(
+    changed.map((x) =>
+      db()
+        .from("work_orders")
+        .update({ queue_pos: pos.get(x) ?? null })
+        .eq("id", x),
+    ),
+  );
 }
 
 /**
@@ -270,7 +319,10 @@ export async function moveInQueue(id: string, move: QueueMove): Promise<ActionRe
     check(role, "queue", email, wo);
     if (wo.status !== "open" && move !== "remove") return { ok: false, error: "Only jobs nobody has started go in the queue." };
     await applyQueueMove(id, move);
-    if (move === "add" || move === "next" || move === "remove") await logEvent(id, "edit", email, { body: move === "remove" ? "Took it out of the queue" : move === "next" ? "Put it next in the queue" : "Added it to the queue" });
+    if (move === "add" || move === "next" || move === "remove")
+      await logEvent(id, "edit", email, {
+        body: move === "remove" ? "Took it out of the queue" : move === "next" ? "Put it next in the queue" : "Added it to the queue",
+      });
     refresh(wo);
     return { ok: true, value: undefined };
   } catch (e) {
@@ -398,7 +450,10 @@ export async function deleteWorkOrder(id: string): Promise<ActionResult> {
     const wo = await load(id);
     check(role, "delete", email, wo);
     const { data: files } = await db().storage.from(PHOTO_BUCKET).list(id);
-    if (files?.length) await db().storage.from(PHOTO_BUCKET).remove(files.map((f) => `${id}/${f.name}`));
+    if (files?.length)
+      await db()
+        .storage.from(PHOTO_BUCKET)
+        .remove(files.map((f) => `${id}/${f.name}`));
     const { error } = await db().from("work_orders").delete().eq("id", id);
     if (error) throw error;
     await logActivity({ actor: email, app: "maintenance", action: "work_order.delete", target: `#${wo.number}`, detail: { title: wo.title } });
@@ -448,7 +503,11 @@ export async function saveItem(fd: FormData): Promise<ActionResult<{ id: string 
       const { error } = await db().from("items").update(row).eq("id", id);
       if (error) throw error;
     } else {
-      const { data, error } = await db().from("items").insert({ ...row, created_by: email }).select("id").single();
+      const { data, error } = await db()
+        .from("items")
+        .insert({ ...row, created_by: email })
+        .select("id")
+        .single();
       if (error) throw error;
       saved = String(data.id);
     }
@@ -496,7 +555,11 @@ export async function importItems(rows: ImportRow[]): Promise<ActionResult<{ add
     if (clean.length > 1000) return { ok: false, error: "Import 1,000 rows or fewer at a time." };
     const { data: areas } = await db().from("areas").select("id, name");
     const areaId = (n?: string) => (n ? ((areas ?? []).find((a) => String(a.name).toLowerCase() === n.trim().toLowerCase())?.id ?? null) : null);
-    const lower = (c?: string) => (c ?? "").trim().toLowerCase().replace(/[^a-z]/g, "");
+    const lower = (c?: string) =>
+      (c ?? "")
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z]/g, "");
     const catOf = (c?: string): Category => {
       const k = lower(c);
       return (CATEGORIES.find((x) => x.replace("_", "") === k || k.startsWith(x.slice(0, 4))) ?? "other") as Category;
@@ -536,7 +599,11 @@ export async function saveArea(input: { id?: string; name: string; department: s
     if (!name) return { ok: false, error: "Give the area a name." };
     if (!(DEPARTMENTS as readonly string[]).includes(input.department)) return { ok: false, error: "Pick a department." };
     const row = { name, department: input.department, active: input.active !== false };
-    const { error } = input.id ? await db().from("areas").update(row).eq("id", input.id) : await db().from("areas").insert({ ...row, sort: 999 });
+    const { error } = input.id
+      ? await db().from("areas").update(row).eq("id", input.id)
+      : await db()
+          .from("areas")
+          .insert({ ...row, sort: 999 });
     if (error) return { ok: false, error: /duplicate/i.test(error.message) ? "There's already an area with that name." : "Couldn't save the area." };
     refresh();
     return { ok: true, value: undefined };
@@ -581,7 +648,8 @@ export async function saveSchedule(input: ScheduleInput): Promise<ActionResult> 
     const nextDue = first >= today ? first : nextOccurrence(input.rule, input.startOn, addDays(today, -1));
     // Recurring jobs go to Patrick, his assistant, or whichever of them is free (none).
     const assignee = input.assignee ? input.assignee.trim().toLowerCase() : null;
-    if (assignee && !(await listPeople()).some((p) => p.email === assignee && p.role === "tech")) return { ok: false, error: "Recurring jobs can only go to the maintenance team." };
+    if (assignee && !(await listPeople()).some((p) => p.email === assignee && p.role === "tech"))
+      return { ok: false, error: "Recurring jobs can only go to the maintenance team." };
     const row = {
       title,
       details: input.details?.trim() || null,
@@ -597,7 +665,9 @@ export async function saveSchedule(input: ScheduleInput): Promise<ActionResult> 
     };
     const { error } = input.id
       ? await db().from("schedules").update(row).eq("id", input.id)
-      : await db().from("schedules").insert({ ...row, created_by: email });
+      : await db()
+          .from("schedules")
+          .insert({ ...row, created_by: email });
     if (error) throw error;
     refresh();
     return { ok: true, value: undefined };
@@ -729,7 +799,8 @@ export async function sendTestEmail(kind: EmailKind, raw: unknown): Promise<Acti
     const site = (process.env.NEXT_PUBLIC_SITE_URL || "https://app.pasatiempo.com").replace(/\/$/, "");
     const m = sampleEmail(kind, c.value, site);
     const err = await sendMail({ to: email, subject: `[Test] ${m.subject}`, html: m.html, text: m.text });
-    if (err) return { ok: false, error: err === "Email isn't set up." ? "Email isn't set up on this site yet, so nothing was sent." : `It didn't send: ${err}` };
+    if (err)
+      return { ok: false, error: err === "Email isn't set up." ? "Email isn't set up on this site yet, so nothing was sent." : `It didn't send: ${err}` };
     return { ok: true, value: { to: email } };
   } catch (e) {
     return fail(e, "Couldn't send the test email.");
@@ -754,7 +825,10 @@ export async function subscribePush(keys: { endpoint: string; p256dh: string; au
     if (!/^https:\/\//.test(keys.endpoint) || !keys.p256dh || !keys.auth) return { ok: false, error: "This browser didn't give a usable subscription." };
     const { error } = await db()
       .from("push_subscriptions")
-      .upsert({ endpoint: keys.endpoint, email, p256dh: keys.p256dh, auth: keys.auth, user_agent: userAgent?.slice(0, 300) ?? null }, { onConflict: "endpoint" });
+      .upsert(
+        { endpoint: keys.endpoint, email, p256dh: keys.p256dh, auth: keys.auth, user_agent: userAgent?.slice(0, 300) ?? null },
+        { onConflict: "endpoint" },
+      );
     if (error) throw error;
     return { ok: true, value: undefined };
   } catch (e) {
@@ -775,9 +849,7 @@ export async function unsubscribePush(endpoint: string): Promise<ActionResult> {
 export async function savePrefs(p: { push: boolean; email: boolean; digest: boolean }): Promise<ActionResult> {
   try {
     const { email } = await me();
-    const { error } = await db()
-      .from("notify_prefs")
-      .upsert({ email, push: !!p.push, email_alerts: !!p.email, digest: !!p.digest }, { onConflict: "email" });
+    const { error } = await db().from("notify_prefs").upsert({ email, push: !!p.push, email_alerts: !!p.email, digest: !!p.digest }, { onConflict: "email" });
     if (error) throw error;
     revalidatePath(`${BASE}/settings`);
     return { ok: true, value: undefined };

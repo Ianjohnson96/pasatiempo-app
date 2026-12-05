@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { age, can, canMove, compareWorkOrders, initials, isOverdue, matchesFilter, matchesSearch, nameOf, primaryStep } from "./rules";
+import { age, can, canMove, compareWorkOrders, initials, isOverdue, matchesFilter, matchesSearch, nameOf, primaryStep, viewRole } from "./rules";
 import type { WorkOrder } from "./types";
 
 function wo(over: Partial<WorkOrder> = {}): WorkOrder {
@@ -150,5 +150,16 @@ describe("display helpers", () => {
     expect(nameOf("sam@x", people)).toBe("Sam");
     expect(nameOf(null, people)).toBe("Nobody yet");
     expect(initials("Ian Johnson")).toBe("IJ");
+  });
+});
+
+describe("viewRole", () => {
+  it("lets an admin see Fix Me as a tech or a reporter, and nobody else switch", () => {
+    expect(viewRole("admin", "tech")).toBe("tech");
+    expect(viewRole("admin", "reporter")).toBe("reporter");
+    expect(viewRole("admin", undefined)).toBe("admin");
+    expect(viewRole("admin", "super")).toBe("admin");
+    expect(viewRole("reporter", "tech")).toBe("reporter");
+    expect(viewRole("tech", "reporter")).toBe("tech");
   });
 });

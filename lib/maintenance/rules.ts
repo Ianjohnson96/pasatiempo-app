@@ -65,6 +65,18 @@ export function can(role: MxRole | null, action: Action, me: string, wo?: Pick<W
   }
 }
 
+/** The cookie an admin's "See Fix Me as" choice is kept in. */
+export const VIEW_COOKIE = "fx-view";
+
+/**
+ * The role Fix Me treats this person as. An admin can choose to see (and
+ * use) Fix Me as a tech or a reporter, to check how it works for them
+ * (Ian, Dec 5); anyone else's choice is ignored, so it can only step down.
+ */
+export function viewRole(real: MxRole, chosen: string | undefined): MxRole {
+  return real === "admin" && (chosen === "tech" || chosen === "reporter") ? chosen : real;
+}
+
 const NEXT: Record<Status, readonly Status[]> = {
   open: ["in_progress", "on_hold", "done", "cancelled"],
   in_progress: ["on_hold", "done", "open", "cancelled"],
@@ -168,8 +180,7 @@ export function matchesFilter(wo: WorkOrder, filter: ListFilter, me: string): bo
 export function matchesSearch(wo: WorkOrder, q: string): boolean {
   const s = q.trim().toLowerCase().replace(/^#/, "");
   if (!s) return true;
-  return [String(wo.number), wo.title, wo.details, wo.areaName, wo.itemName, wo.spot]
-    .some((v) => !!v && v.toLowerCase().includes(s));
+  return [String(wo.number), wo.title, wo.details, wo.areaName, wo.itemName, wo.spot].some((v) => !!v && v.toLowerCase().includes(s));
 }
 
 /** "just now", "12m", "3h", "2d", "5w". */
