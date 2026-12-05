@@ -240,3 +240,16 @@ Lesson Book cover's palette on purpose; the Lesson Book keeps its own cover
 and "own password" note so the two sign-ins aren't confused. Supabase errors
 never reach the screen raw: `lib/hub/auth-messages.ts` (tested) turns them
 into plain English. Design: `docs/superpowers/specs/2026-12-05-club-hub-sign-in-design.md`.
+
+## Emailed sign-in links need a button press (Dec 5)
+
+Microsoft 365's Safe Links opens every link in club email before the person
+does. A one-time link that signed in on opening was spent by the scanner (seen
+on the Lesson Book's password link: verified 14 s after sending, then Ian's
+click got "One-time token not found"). So `/auth/confirm` (Club Hub reset,
+invite and sign-in links) and `/lessons/auth/confirm` (Lesson Book password
+link) are pages with a Continue / "Set my password" button; only the button's
+server action (`confirmSignInLink` in `lib/hub/confirm-actions.ts`,
+`confirmLessonLink` in `lib/lessons/session-actions.ts`) uses the token.
+Parameter checks and where each link goes: `lib/hub/confirm-link.ts` (tested).
+Never make a one-time link act on GET.

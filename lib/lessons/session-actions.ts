@@ -1,8 +1,10 @@
 "use server";
 
 import { after } from "next/server";
+import { redirect } from "next/navigation";
 import { createHubClient } from "@/lib/supabase/admin";
 import { logActivity } from "@/lib/hub/log";
+import { isLessonRecoveryLink } from "@/lib/hub/confirm-link";
 import { sendMail } from "@/lib/mail";
 import { getLessonViewer } from "./auth";
 import { lessonBookClient } from "./db";
@@ -113,6 +115,28 @@ async function sendLink(typed: string, origin: string | null): Promise<void> {
   } catch (e) {
     console.error("Lesson Book password link failed:", e instanceof Error ? e.message : "unknown error");
   }
+}
+
+/**
+ * The button on /lessons/auth/confirm. Uses the emailed one-time link only
+ * when Ian presses it, so a mail scanner opening the link can't spend it
+ * first; the session lands on the lesson cookie. The token is never logged.
+ */
+export async function confirmLessonLink(formData: FormData): Promise<void> {
+  const tokenHash = formData.get("token_hash");
+  const type = formData.get("type");
+  if (typeof tokenHash !== "string" || typeof type !== "string" || !isLessonRecoveryLink(type, tokenHash)) {
+    redirect("/lessons?link=expired");
+  }
+  let ok = false;
+  try {
+    const { error } = await (await lessonBookClient()).auth.verifyOtp({ type: "recovery", token_hash: tokenHash });
+    ok = !error;
+    if (error) console.error("Lesson Book link not accepted:", error.code ?? error.message);
+  } catch (e) {
+    console.error("Lesson Book link check failed:", e instanceof Error ? e.message : "unknown error");
+  }
+  redirect(ok ? "/lessons/password" : "/lessons?link=expired");
 }
 
 export async function setLessonPassword(password: string): Promise<{ ok: boolean; error?: string }> {
