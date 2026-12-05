@@ -207,6 +207,30 @@ tech | reporter), screens at `/admin/fix-me`, installable as its own phone app
   `warrantyBadge` and `daysTo` live in `components/fix-me/bits.tsx`: the
   equipment item page is a server component and can't call a function from a
   "use client" file (that crashed every equipment page).
+- **Round 4 (Ian, Dec 5): vendors, Reports, the checklist.** Needs
+  `supabase/migration-maintenance-4.sql` (additive: `maintenance.vendors`,
+  `vendor_id` on items and work_orders, and copies the typed-in vendors on
+  equipment into the directory) run first.
+  - **Vendors** (`/admin/fix-me/vendors`, beside Equipment under the same tab
+    via `EquipmentNav` in `bits.tsx`): the directory, each vendor's page (tap
+    to call, what they look after, their jobs), kept by techs and admins
+    ("items" permission), read by everyone. Equipment picks its vendor from
+    the directory or adds one from the form (`vendorFromForm`); the old
+    vendor text fields on items are cleared on save. On a job, the team picks
+    the vendor called out (`setJobVendor`, said in the thread); everyone sees
+    it, or who services the equipment, with a call link.
+  - **Reports** (`/admin/fix-me/reports`, techs and admins, "plan"): a
+    golf-scorecard strip (reported, fixed, open, typical fix and start times
+    as medians, on time), reported vs fixed per day/week/month
+    (`ReportChart.tsx`, colours checked with the dataviz validator), and
+    tables by area, equipment, vendor, urgency and tech, plus waiting longest;
+    "Download the jobs" is `reports/csv`. Numbers are `lib/maintenance/
+    reports.ts` (tested). On the desk rail and the Planner's buttons.
+  - **Start from a checklist** (`/admin/fix-me/recurring/checklist`): common
+    clubhouse, kitchen, cart and shop upkeep by how often it comes round
+    (`lib/maintenance/checklist.ts`, tested); ticked tasks become recurring
+    jobs in one go (`addChecklist`), spread across the week, with the area
+    guessed from its words; titles already recurring are skipped.
 
 ## Email
 

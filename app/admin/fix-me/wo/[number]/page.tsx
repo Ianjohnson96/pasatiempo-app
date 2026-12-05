@@ -6,7 +6,7 @@ import Gallery from "@/components/fix-me/Gallery";
 import Icon from "@/components/fix-me/Icon";
 import JobControls from "@/components/fix-me/JobControls";
 import { EditDetails, FollowToggle, JobFacts, JobManage } from "@/components/fix-me/JobExtras";
-import { getWorkOrder, listAreas, listItems, markSeen } from "@/lib/maintenance/data";
+import { getWorkOrder, itemVendor, listAreas, listItems, listVendors, markSeen } from "@/lib/maintenance/data";
 import { pageCtx } from "@/lib/maintenance/page";
 import { can, isOverdue, nameOf } from "@/lib/maintenance/rules";
 import { PRIORITY_LABEL, STATUS_LABEL, type MxPerson, type Priority, type Status, type WoEvent } from "@/lib/maintenance/types";
@@ -72,6 +72,11 @@ export default async function JobPage({
   // Reporters edit their own report until it's done; techs and admins any open job.
   const canEdit = active && can(ctx.role, "edit", ctx.email, wo);
   const [areas, items] = canEdit ? await Promise.all([listAreas().catch(() => []), listItems().catch(() => [])]) : [[], []];
+  // The vendor: the team picks from the directory; everyone sees who's called out (or who services the equipment) with a tap to call.
+  const [vendors, eqVendor] = await Promise.all([
+    can(ctx.role, "items", ctx.email) || wo.vendorId ? listVendors().catch(() => []) : Promise.resolve([]),
+    itemVendor(wo.itemId).catch(() => null),
+  ]);
 
   return (
     <main className="fx-page wide">
@@ -126,7 +131,7 @@ export default async function JobPage({
           <JobControls wo={wo} role={ctx.role} me={ctx.email} people={ctx.people} today={ctx.today} />
         </div>
         <aside className="fx-job-side" aria-label="About this job">
-          <JobFacts wo={wo} role={ctx.role} me={ctx.email} reporter={reporter} late={late} />
+          <JobFacts wo={wo} role={ctx.role} me={ctx.email} reporter={reporter} late={late} vendors={vendors} itemVendor={eqVendor} />
           {canEdit && <EditDetails key={wo.updatedAt} wo={wo} areas={areas} items={items} />}
         </aside>
         <div className="fx-job-thread">

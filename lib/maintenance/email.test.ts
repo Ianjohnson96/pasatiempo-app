@@ -14,6 +14,8 @@ function wo(over: Partial<WorkOrder> = {}): WorkOrder {
     spot: null,
     itemId: null,
     itemName: null,
+    vendorId: null,
+    vendorName: null,
     priority: "normal",
     status: "open",
     holdReason: null,
@@ -55,7 +57,11 @@ describe("alert emails", () => {
   });
 
   it("fixed shows the after photo, linking to the job", () => {
-    const m = alertEmail({ kind: "status", to: "done" }, wo({ status: "done", doneAt: "2026-12-05T18:00:00Z" }), { ...ctx, photos: 2, photo: "https://store.example/a.jpg?token=1&x=2" })!;
+    const m = alertEmail({ kind: "status", to: "done" }, wo({ status: "done", doneAt: "2026-12-05T18:00:00Z" }), {
+      ...ctx,
+      photos: 2,
+      photo: "https://store.example/a.jpg?token=1&x=2",
+    })!;
     expect(m.html).toContain('<img src="https://store.example/a.jpg?token=1&amp;x=2"');
     expect(m.html).toContain('alt="The finished repair"');
     expect(m.html).toContain("1 more photo on the job");
@@ -65,7 +71,7 @@ describe("alert emails", () => {
   it("fixed still mentions a photo it couldn't link", () => {
     const m = alertEmail({ kind: "status", to: "done" }, wo({ status: "done", doneAt: "2026-12-05T18:00:00Z" }), { ...ctx, photos: 1, photo: null })!;
     expect(m.html).toContain("There's a photo of the finished repair on the job");
-    expect(m.html).not.toContain("<img src=\"https://store");
+    expect(m.html).not.toContain('<img src="https://store');
   });
 
   it("the reporter's emails carry the four-step track, and every email says why it came", () => {
@@ -85,7 +91,11 @@ describe("alert emails", () => {
   });
 
   it("waiting names the reason and the expected date", () => {
-    const m = alertEmail({ kind: "status", to: "on_hold" }, wo({ status: "on_hold", holdReason: "Getting parts: gasket from the maker", expectedOn: "2026-12-09" }), ctx)!;
+    const m = alertEmail(
+      { kind: "status", to: "on_hold" },
+      wo({ status: "on_hold", holdReason: "Getting parts: gasket from the maker", expectedOn: "2026-12-09" }),
+      ctx,
+    )!;
     expect(m.subject).toBe("Getting parts: Ice machine leaking (#1042)");
     expect(m.html).toContain("Expected Wed, Dec 9");
     expect(m.html).toContain("Gasket from the maker");

@@ -53,8 +53,9 @@ function Row({ s, people, today }: { s: Schedule; people: MxPerson[]; today: str
   );
 }
 
-export default async function RecurringPage() {
-  const ctx = await pageCtx();
+export default async function RecurringPage({ searchParams }: { searchParams: Promise<{ added?: string }> }) {
+  const [sp, ctx] = await Promise.all([searchParams, pageCtx()]);
+  const added = Number(sp.added ?? NaN);
   if (!can(ctx.role, "plan", ctx.email)) redirect("/admin/fix-me/calendar");
   let list: Schedule[] = [];
   let failed = false;
@@ -87,14 +88,27 @@ export default async function RecurringPage() {
           <h1 className="fx-h1">Recurring jobs</h1>
           <p className="fx-sub">Upkeep that makes its own jobs: septic, filters, cart service, anything on a schedule.</p>
         </div>
-        <Link href="/admin/fix-me/recurring/new" className="fx-btn small">
-          <Icon name="plus" /> Add recurring job
-        </Link>
+        <div className="fx-btns">
+          <Link href="/admin/fix-me/recurring/new" className="fx-btn small">
+            <Icon name="plus" /> Add recurring job
+          </Link>
+          <Link href="/admin/fix-me/recurring/checklist" className="fx-btn ghost small">
+            <Icon name="checklist" /> Start from a checklist
+          </Link>
+        </div>
       </div>
+      {Number.isFinite(added) && (
+        <div className="fx-notice ok" role="status">
+          {added === 0
+            ? "Those were already recurring jobs, so nothing new was added."
+            : `Added ${added} recurring ${added === 1 ? "job" : "jobs"}. Each makes its own job when it's due; open one to change its schedule.`}
+        </div>
+      )}
       {failed && <div className="fx-notice err">Couldn&apos;t load recurring jobs. Check your signal and refresh.</div>}
       {!failed && list.length === 0 ? (
-        <Empty title="Nothing recurring yet" action={{ href: "/admin/fix-me/recurring/new", label: "Add the first one" }}>
+        <Empty title="Nothing recurring yet" action={{ href: "/admin/fix-me/recurring/checklist", label: "Start from a checklist" }}>
           Set it once (&ldquo;septic every 2 weeks&rdquo;, &ldquo;ice machine filter every 6 months&rdquo;) and the job appears on its own when it&apos;s due.
+          The checklist has the usual clubhouse, kitchen and cart upkeep ready to tick.
         </Empty>
       ) : (
         groups.map((g) => (

@@ -127,11 +127,11 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
               <Link href="/admin/fix-me/recurring" className="fx-btn ghost small">
                 <Icon name="repeat" /> Recurring jobs
               </Link>
+              <Link href="/admin/fix-me/reports" className="fx-btn ghost small">
+                <Icon name="chart" /> Reports
+              </Link>
             </>
           )}
-          <Link href="/admin/fix-me/settings" className="fx-btn ghost small icon-only" aria-label={ctx.admin ? "Settings" : "My alerts"} title={ctx.admin ? "Settings" : "My alerts"}>
-            <Icon name={ctx.admin ? "settings" : "bell"} />
-          </Link>
         </div>
       </div>
       {failed && <div className="fx-notice err">Couldn&apos;t load the planner. Check your signal and refresh.</div>}
@@ -182,7 +182,8 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
           )}
           {noDate > 0 && (
             <p className="fx-hint fx-plan-foot">
-              {noDate} open {noDate === 1 ? "job has" : "jobs have"} no due date, so {noDate === 1 ? "it isn't" : "they aren't"} here. <Link href="/admin/fix-me/jobs">See all jobs</Link>
+              {noDate} open {noDate === 1 ? "job has" : "jobs have"} no due date, so {noDate === 1 ? "it isn't" : "they aren't"} here.{" "}
+              <Link href="/admin/fix-me/jobs">See all jobs</Link>
             </p>
           )}
         </section>

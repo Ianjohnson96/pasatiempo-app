@@ -12,6 +12,7 @@ import type { Metadata, Viewport } from "next";
 import Icon from "@/components/fix-me/Icon";
 import TabBar, { ViewBanner } from "@/components/fix-me/TabBar";
 import { pageCtx } from "@/lib/maintenance/page";
+import { can } from "@/lib/maintenance/rules";
 
 // Fix Me: the staff app for reporting what's broken and tracking it to done.
 // Installs on a phone as its own home-screen app (public/fix-me.webmanifest),
@@ -51,7 +52,7 @@ export default async function FixMeLayout({ children }: { children: React.ReactN
         </div>
       </header>
       {children}
-      <TabBar />
+      <TabBar reports={can(ctx.role, "plan", ctx.email)} />
     </div>
   );
 }

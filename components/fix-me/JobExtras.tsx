@@ -3,10 +3,21 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { deleteWorkOrder, editWorkOrder, setDueDate, setPriority, setStatus, toggleFollow } from "@/lib/maintenance/actions";
+import { deleteWorkOrder, editWorkOrder, setDueDate, setJobVendor, setPriority, setStatus, toggleFollow } from "@/lib/maintenance/actions";
 import { can } from "@/lib/maintenance/rules";
 import { shortDate } from "@/lib/maintenance/track";
-import { DEPARTMENT_LABEL, DEPARTMENTS, PRIORITIES, PRIORITY_LABEL, type Area, type Item, type MxRole, type Priority, type WorkOrder } from "@/lib/maintenance/types";
+import {
+  DEPARTMENT_LABEL,
+  DEPARTMENTS,
+  PRIORITIES,
+  PRIORITY_LABEL,
+  type Area,
+  type Item,
+  type MxRole,
+  type Priority,
+  type Vendor,
+  type WorkOrder,
+} from "@/lib/maintenance/types";
 
 // The quieter parts of a job page: the facts (with urgency and needed-by
 // editable by whoever may change them), Follow, and Cancel / Delete at the
@@ -38,15 +49,24 @@ export function JobFacts({
   me,
   reporter,
   late,
+  vendors = [],
+  itemVendor = null,
 }: {
   wo: WorkOrder;
   role: MxRole;
   me: string;
   reporter: string;
   late: boolean;
+  /** The directory, for the team's vendor picker. */
+  vendors?: Vendor[];
+  /** Who services the job's equipment, offered when no vendor is set on the job. */
+  itemVendor?: Pick<Vendor, "id" | "name" | "phone"> | null;
 }) {
   const { pending, error, saved, act } = useAct();
   const edit = can(role, "priority", me, wo) && wo.status !== "done" && wo.status !== "cancelled";
+  const pickVendor = can(role, "items", me) && wo.status !== "cancelled";
+  const jobVendor = wo.vendorId ? (vendors.find((v) => v.id === wo.vendorId) ?? { id: wo.vendorId, name: wo.vendorName ?? "Vendor", phone: null }) : null;
+  const shownVendor = jobVendor ?? itemVendor;
   return (
     <>
       <dl className="fx-dl">
@@ -77,7 +97,12 @@ export function JobFacts({
           </dt>
           <dd>
             {edit ? (
-              <select id="fx-urgency" value={wo.priority} disabled={pending} onChange={(e) => act(() => setPriority(wo.id, e.target.value as Priority), "Urgency saved")}>
+              <select
+                id="fx-urgency"
+                value={wo.priority}
+                disabled={pending}
+                onChange={(e) => act(() => setPriority(wo.id, e.target.value as Priority), "Urgency saved")}
+              >
                 {PRIORITIES.map((p) => (
                   <option key={p} value={p}>
                     {PRIORITY_LABEL[p]}
@@ -112,6 +137,40 @@ export function JobFacts({
           <div>
             <dt>Best time</dt>
             <dd>{wo.timingNote}</dd>
+          </div>
+        )}
+        {(pickVendor || shownVendor) && (
+          <div>
+            <dt>{pickVendor ? <label htmlFor="fx-vendor">Vendor</label> : "Vendor"}</dt>
+            <dd>
+              {pickVendor ? (
+                <select
+                  id="fx-vendor"
+                  value={wo.vendorId ?? ""}
+                  disabled={pending}
+                  onChange={(e) => act(() => setJobVendor(wo.id, e.target.value || null), e.target.value ? "Vendor saved" : "Vendor taken off")}
+                >
+                  <option value="">{itemVendor ? "None called out" : "None"}</option>
+                  {vendors.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <Link href={`/admin/fix-me/vendors/${shownVendor!.id}`} className="fx-link">
+                  {shownVendor!.name}
+                </Link>
+              )}
+              {shownVendor && (
+                <span className="sub">
+                  {!jobVendor && (
+                    <>Services this equipment: {pickVendor ? <Link href={`/admin/fix-me/vendors/${shownVendor.id}`}>{shownVendor.name}</Link> : null} </>
+                  )}
+                  {shownVendor.phone && <a href={`tel:${shownVendor.phone.replace(/[^\d+]/g, "")}`}>Call {shownVendor.phone}</a>}
+                </span>
+              )}
+            </dd>
           </div>
         )}
       </dl>
@@ -284,7 +343,12 @@ export function EditDetails({ wo, areas, items }: { wo: WorkOrder; areas: Area[]
 export function FollowToggle({ id, following }: { id: string; following: boolean }) {
   const { pending, act } = useAct();
   return (
-    <button className="fx-follow" aria-pressed={following} disabled={pending} onClick={() => act(() => toggleFollow(id), following ? "Unfollowed" : "Following")}>
+    <button
+      className="fx-follow"
+      aria-pressed={following}
+      disabled={pending}
+      onClick={() => act(() => toggleFollow(id), following ? "Unfollowed" : "Following")}
+    >
       {following ? "Following" : "Follow"}
     </button>
   );

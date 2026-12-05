@@ -19,6 +19,8 @@ function wo(over: Partial<WorkOrder> = {}): WorkOrder {
     spot: null,
     itemId: null,
     itemName: null,
+    vendorId: null,
+    vendorName: null,
     priority: "normal",
     status: "open",
     holdReason: null,

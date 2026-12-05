@@ -80,7 +80,16 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         {fact("Bought", item.purchasedOn ? shortDate(item.purchasedOn) : null)}
         {fact("Warranty ends", item.warrantyEndsOn ? shortDate(item.warrantyEndsOn) : null)}
         {fact("Warranty notes", item.warrantyNotes)}
-        {fact("Vendor", item.vendorName)}
+        {fact(
+          "Vendor",
+          item.vendorId ? (
+            <Link href={`/admin/fix-me/vendors/${item.vendorId}`} className="fx-link">
+              {item.vendorName}
+            </Link>
+          ) : (
+            item.vendorName
+          ),
+        )}
         {fact(
           "Call or email",
           item.vendorPhone || item.vendorEmail ? (

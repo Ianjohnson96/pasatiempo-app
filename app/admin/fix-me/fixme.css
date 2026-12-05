@@ -4445,3 +4445,514 @@
     padding: 0 10px;
   }
 }
+
+/* ===== Round 4: vendors, reports, the checklist ===================================
+   Equipment and Vendors share the Equipment tab: a two-way pill switch under the
+   band. A vendor's plaque is their monogram on sand, so it never reads as a job
+   number (pine) or a piece of equipment (palm tint). */
+.fx-subnav {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  margin: 18px 0 2px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+}
+.fx-subnav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 20px;
+  border-radius: 999px;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.fx-subnav a:hover {
+  background: var(--hover);
+}
+.fx-subnav a[aria-current="page"] {
+  background: var(--olive-deep);
+  color: #fff;
+}
+.fx-vendor-mono {
+  background: var(--sand-tint);
+  color: var(--olive-deep);
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: 0.03em;
+}
+.fx-vendor-reach {
+  margin: 18px 0 4px;
+  flex-wrap: wrap;
+}
+.fx-vendor-reach .fx-btn {
+  gap: 8px;
+}
+.fx-vendor-reach .fx-btn svg {
+  width: 18px;
+  height: 18px;
+}
+.fx-newvendor {
+  margin: 4px 0 8px;
+  padding-left: 14px;
+  border-left: 3px solid var(--sand-soft);
+}
+
+/* Reports. The scorecard reads like a golf card: a pine strip of labels over
+   white cells of numbers, ruled between. Tables are hairline rows, numbers
+   right-aligned in tabular figures; a thin palm bar under each name shows its
+   share. Chart colours are checked (dataviz validator): reported #c08a3e,
+   fixed #5a7a1e. */
+.fx-periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 18px 0 16px;
+}
+.fx-periods a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  background: var(--paper);
+}
+.fx-periods a:hover {
+  background: var(--hover);
+}
+.fx-periods a[aria-current="page"] {
+  background: var(--olive-deep);
+  border-color: var(--olive-deep);
+  color: #fff;
+}
+.fx-scorecard {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 2px solid var(--olive-deep);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--paper);
+}
+.fx-scorecard .c {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.fx-scorecard .c:nth-child(3n) {
+  border-right: 0;
+}
+.fx-scorecard .c:nth-last-child(-n + 3) {
+  border-bottom: 0;
+}
+.fx-scorecard .k {
+  background: var(--olive-deep);
+  color: var(--sand-soft);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 12px;
+}
+.fx-scorecard .v {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 30px;
+  line-height: 1.1;
+  color: var(--ink);
+  padding: 10px 12px 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.fx-scorecard .s {
+  font-size: 13px;
+  color: var(--muted);
+  padding: 2px 12px 12px;
+}
+.fx-scorecard .c.late .s {
+  color: var(--red);
+  font-weight: 600;
+}
+@media (max-width: 520px) {
+  .fx-scorecard .v {
+    font-size: 24px;
+  }
+  .fx-scorecard .k,
+  .fx-scorecard .v,
+  .fx-scorecard .s {
+    padding-left: 10px;
+    padding-right: 8px;
+  }
+}
+@media (min-width: 960px) {
+  .fx-scorecard {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .fx-scorecard .c,
+  .fx-scorecard .c:nth-child(3n) {
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+  }
+  .fx-scorecard .c:last-child {
+    border-right: 0;
+  }
+}
+.fx-rsec {
+  min-width: 0;
+}
+.fx-rgrid {
+  display: grid;
+  gap: 0 40px;
+}
+@media (min-width: 1100px) {
+  .fx-rgrid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.fx-rtable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.fx-rtable th,
+.fx-rtable td {
+  text-align: left;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.fx-rtable thead th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 2px solid var(--olive-deep);
+  padding-top: 4px;
+}
+.fx-rtable tbody th {
+  font-weight: 600;
+}
+.fx-rtable .n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.fx-rtable th:first-child,
+.fx-rtable td:first-child {
+  padding-left: 0;
+}
+.fx-rtable th:last-child,
+.fx-rtable td:last-child {
+  padding-right: 0;
+}
+@media (max-width: 520px) {
+  .fx-rtable .wide-only {
+    display: none;
+  }
+}
+.fx-rname {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fx-rbar {
+  display: block;
+  height: 3px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: #5a7a1e;
+  opacity: 0.55;
+  min-width: 3px;
+}
+.fx-rprio::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 8px;
+  background: var(--line);
+}
+.fx-rprio.urgent::before {
+  background: var(--red);
+}
+.fx-rprio.high::before {
+  background: var(--sand);
+}
+.fx-rprio.normal::before {
+  background: var(--olive);
+}
+.fx-rold {
+  position: relative;
+}
+.fx-rdays {
+  position: absolute;
+  top: 10px;
+  right: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--red);
+  background: var(--paper);
+  padding-left: 6px;
+}
+
+/* The chart: columns grow from one baseline, 4px rounded tops, a 2px gap
+   between the pair, hairline grid; the tip shows on hover and focus. */
+.fx-chart {
+  margin: 0;
+}
+.fx-chart-legend {
+  display: flex;
+  gap: 18px;
+  font-size: 14px;
+  color: var(--ink);
+  margin-bottom: 12px;
+}
+.fx-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.fx-chart .sw {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.fx-chart .rep {
+  background: #c08a3e;
+}
+.fx-chart .fix {
+  background: #5a7a1e;
+}
+.fx-chart-plot {
+  position: relative;
+  height: 200px;
+  margin-left: 28px;
+  padding-bottom: 26px;
+}
+.fx-chart-grid {
+  position: absolute;
+  inset: 0 0 26px 0;
+}
+.fx-chart-grid span {
+  position: absolute;
+  left: -28px;
+  right: 0;
+  border-top: 1px solid var(--line);
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 0;
+  font-variant-numeric: tabular-nums;
+}
+.fx-chart-grid span:last-child {
+  border-top-color: #9aa38f;
+}
+.fx-chart-cols {
+  position: absolute;
+  inset: 0 0 0 0;
+  display: flex;
+  align-items: stretch;
+}
+.fx-chart-col {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+  border-radius: 6px;
+}
+.fx-chart-col .bars {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+}
+.fx-chart-col .bar {
+  width: min(12px, 34%);
+  min-height: 0;
+  border-radius: 4px 4px 0 0;
+}
+.fx-chart-col .lbl {
+  height: 26px;
+  padding-top: 7px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.fx-chart-col .lbl.skip {
+  visibility: hidden;
+}
+.fx-chart-col:hover,
+.fx-chart-col:focus-visible {
+  background: var(--hover);
+}
+.fx-chart-col:focus-visible {
+  box-shadow: 0 0 0 2px var(--olive-deep);
+}
+.fx-chart-col .tip {
+  display: none;
+  position: absolute;
+  bottom: calc(100% - 20px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  white-space: nowrap;
+  background: var(--olive-deep);
+  color: #fff;
+  font-size: 13px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  pointer-events: none;
+}
+.fx-chart-col .tip b {
+  display: block;
+  color: var(--sand-soft);
+  font-weight: 600;
+}
+.fx-chart-col:first-child .tip {
+  left: 0;
+  transform: none;
+}
+.fx-chart-col:last-child .tip {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.fx-chart-col:hover .tip,
+.fx-chart-col:focus-visible .tip {
+  display: block;
+}
+.fx-chart-table {
+  margin-top: 10px;
+  font-size: 14px;
+}
+.fx-chart-table summary {
+  cursor: pointer;
+  color: var(--olive);
+  font-weight: 600;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+}
+@media (max-width: 959px) {
+  .fx-tab.desk-only {
+    display: none;
+  }
+}
+
+/* The checklist: hairline rows; a ticked row gets a palm rule on the left and
+   its "where" picker; ones already set up are greyed with a note. */
+.fx-cl-note {
+  margin: 0 0 16px;
+  max-width: 68ch;
+}
+.fx-cl-group {
+  margin-top: 26px;
+}
+.fx-cl-all {
+  margin-left: auto;
+  font-size: 14px;
+}
+.fx-cl-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.fx-cl-item {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0 12px 12px;
+  border-left: 3px solid transparent;
+  transition: border-color 0.15s var(--ease);
+}
+.fx-cl-item.on {
+  border-left-color: var(--olive);
+  background: linear-gradient(90deg, var(--olive-tint), transparent 60%);
+}
+.fx-cl-main {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.fx-cl-main input {
+  width: 22px;
+  height: 22px;
+  margin: 2px 0 0;
+  flex: none;
+  accent-color: var(--olive-deep);
+}
+.fx-cl-main .txt {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.fx-cl-main .t {
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--ink);
+}
+.fx-cl-main .d {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.45;
+  max-width: 70ch;
+}
+.fx-cl-vendor {
+  color: var(--sand);
+  font-weight: 600;
+}
+.fx-cl-item.done .fx-cl-main {
+  cursor: default;
+  opacity: 0.6;
+}
+.fx-cl-have {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--olive);
+}
+.fx-cl-where {
+  display: block;
+  margin: 10px 0 0 34px;
+  max-width: 340px;
+}
+.fx-cl-where select {
+  width: 100%;
+}
+/* A small line under a title on the band (an item's type, a vendor's trade) reads light. */
+.fx-page > .fx-headrow .fx-hint {
+  color: var(--sand-soft);
+}
+/* Long values (an email, a website) take the full width rather than breaking mid-word. */
+.fx-fact.wide {
+  grid-column: 1 / -1;
+}
+.fx-rold {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.fx-rold > :first-child {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+}
+.fx-rdays {
+  position: static;
+  flex: none;
+  padding: 14px 0 0;
+}
+.fx-rgrid > .fx-rsec {
+  border-top: 0;
+  padding-top: 4px;
+  margin-bottom: 18px;
+}

@@ -188,3 +188,27 @@ export function warrantyBadge(item: Pick<Item, "warrantyEndsOn">, today: string,
 }
 
 export const WARRANTY_SOON = 60;
+
+// Shared by the vendor list (client) and a vendor's page (server).
+/** Two letters for the plaque: "Coastal Refrigeration" → "CR". */
+export function monogram(name: string): string {
+  const words = name
+    .replace(/[^A-Za-z0-9 ]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w && !/^(the|and|of|inc|llc|co)$/i.test(w));
+  return ((words[0]?.[0] ?? "") + (words[1]?.[0] ?? words[0]?.[1] ?? "")).toUpperCase() || "?";
+}
+
+/** Equipment and Vendors share the Equipment tab: this switch sits under the page's band on both. */
+export function EquipmentNav({ at }: { at: "equipment" | "vendors" }) {
+  return (
+    <nav className="fx-subnav" aria-label="Equipment and vendors">
+      <Link href="/admin/fix-me/equipment" aria-current={at === "equipment" ? "page" : undefined}>
+        Equipment
+      </Link>
+      <Link href="/admin/fix-me/vendors" aria-current={at === "vendors" ? "page" : undefined}>
+        Vendors
+      </Link>
+    </nav>
+  );
+}

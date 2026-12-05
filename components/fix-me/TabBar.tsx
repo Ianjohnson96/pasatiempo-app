@@ -17,15 +17,17 @@ interface Tab {
   icon: IconName;
   match: (p: string) => boolean;
   report?: boolean;
+  /** Only on the desk rail, not the phone's tab bar. */
+  desk?: boolean;
 }
 
-export default function TabBar() {
+export default function TabBar({ reports = false }: { reports?: boolean }) {
   const path = usePathname() ?? "";
   const tabs: Tab[] = [
     { href: B, label: "Home", icon: "home", match: (p) => p === B },
     { href: `${B}/jobs`, label: "Jobs", icon: "list", match: (p) => p.startsWith(`${B}/jobs`) || p.startsWith(`${B}/wo`) },
     { href: `${B}/report`, label: "Report", icon: "plus", match: (p) => p.startsWith(`${B}/report`), report: true },
-    { href: `${B}/equipment`, label: "Equipment", icon: "wrench", match: (p) => p.startsWith(`${B}/equipment`) },
+    { href: `${B}/equipment`, label: "Equipment", icon: "wrench", match: (p) => p.startsWith(`${B}/equipment`) || p.startsWith(`${B}/vendors`) },
     {
       href: `${B}/calendar`,
       label: "Planner",
@@ -33,11 +35,18 @@ export default function TabBar() {
       match: (p) => p.startsWith(`${B}/calendar`) || p.startsWith(`${B}/recurring`) || p.startsWith(`${B}/settings`),
     },
   ];
+  // Reports: the team and admins. On the desk rail; on a phone it's a button on the Planner.
+  if (reports) tabs.push({ href: `${B}/reports`, label: "Reports", icon: "chart", match: (p) => p.startsWith(`${B}/reports`), desk: true });
   return (
     <nav className="fx-tabs" aria-label="Fix Me">
       <div className="fx-tabs-inner">
         {tabs.map((t) => (
-          <Link key={t.href} href={t.href} className={t.report ? "fx-tab fx-tab-report" : "fx-tab"} aria-current={t.match(path) ? "page" : undefined}>
+          <Link
+            key={t.href}
+            href={t.href}
+            className={`fx-tab${t.report ? " fx-tab-report" : ""}${t.desk ? " desk-only" : ""}`}
+            aria-current={t.match(path) ? "page" : undefined}
+          >
             {t.report ? (
               <span className="fx-tab-plus">
                 <Icon name="plus" />
