@@ -3075,3 +3075,19 @@
     flex: 1;
   }
 }
+.fx-chips-sep {
+  flex: none;
+  width: 1px;
+  align-self: stretch;
+  margin: 6px 4px;
+  background: var(--line);
+}
+.fx-headrow + .fx-search,
+.fx-headrow + .fx-notice + .fx-search {
+  margin-top: 4px;
+}
+@media (max-width: 599px) {
+  .fx-headrow .fx-btns {
+    margin-bottom: 8px;
+  }
+}
