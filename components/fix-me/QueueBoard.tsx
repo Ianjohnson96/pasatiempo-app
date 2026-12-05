@@ -140,7 +140,7 @@ export default function QueueBoard({
                 <JobRow wo={w} people={people} today={today} />
                 {canQueue && (
                   <span className="fx-qbtns wide">
-                    <button type="button" disabled={pending} onClick={() => move(w.id, "add")}>
+                    <button type="button" disabled={pending} onClick={() => move(w.id, "add")} aria-label={`Queue job ${w.number}, ${w.title}`}>
                       Queue it
                     </button>
                   </span>

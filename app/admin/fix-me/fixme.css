@@ -3844,3 +3844,25 @@
 .fx-plan-acts button {
   min-height: 40px;
 }
+
+/* Accessibility pass (Dec 5): the preview note was sand on white (3.5:1);
+   inline links in the facts get a taller hit area without moving the text. */
+.fx-mail-inbox .note {
+  color: #7a5c33;
+}
+.fx .fx-dl .fx-link {
+  display: inline-block;
+  padding: 10px 0;
+  margin: -10px 0;
+}
+/* Commas between a row's facts for screen readers only ("Urgent, Next up, Needed today"). */
+.fx-ticket-meta > * + *::before,
+.fx-row-meta > * + *::before {
+  content: ", ";
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -156,8 +156,8 @@ export default function EmailEditor({ saved, site, mailOn, me }: { saved: EmailC
                 {LONG.includes(part) ? <textarea rows={3} {...props} /> : <input type="text" {...props} />}
                 {unknown.length > 0 && (
                   <p id={`mail-${part}-warn`} className="fx-mail-warn">
-                    {unknown.map((u) => `{${u}}`).join(", ")} {unknown.length === 1 ? "isn't a fill-in" : "aren't fill-ins"} this email knows, so {unknown.length === 1 ? "it" : "they"} will show
-                    exactly as typed.
+                    {unknown.map((u) => `{${u}}`).join(", ")} {unknown.length === 1 ? "isn't a fill-in" : "aren't fill-ins"} this email knows, so{" "}
+                    {unknown.length === 1 ? "it" : "they"} will show exactly as typed.
                   </p>
                 )}
               </div>
@@ -188,7 +188,7 @@ export default function EmailEditor({ saved, site, mailOn, me }: { saved: EmailC
           )}
         </section>
 
-        <section className="fx-mail-preview" aria-label="Preview">
+        <section className="fx-mail-preview" aria-label="Preview" tabIndex={0}>
           <div className="fx-mail-inbox">
             <div className="from">Pasatiempo</div>
             <div className="subj">{mail.subject}</div>

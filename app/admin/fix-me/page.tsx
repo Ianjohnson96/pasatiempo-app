@@ -105,7 +105,7 @@ export default async function FixMeHome() {
 
   return (
     <>
-      <header className="fx-dayband">
+      <section className="fx-dayband" aria-label="Today">
         <div className="fx-dayband-inner">
           <h1 className="date">{dateLine}</h1>
           {team ? (
@@ -136,7 +136,7 @@ export default async function FixMeHome() {
             </>
           )}
         </div>
-      </header>
+      </section>
       <main className="fx-page wide">
         {failed && (
           <div className="fx-notice err">

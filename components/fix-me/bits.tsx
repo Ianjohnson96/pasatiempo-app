@@ -18,7 +18,12 @@ export function PrioTag({ priority, quiet }: { priority: Priority; quiet?: boole
 }
 
 export function Avatar({ email, people }: { email: string | null; people: MxPerson[] }) {
-  if (!email) return <span className="fx-avatar none" title="Nobody yet">?</span>;
+  if (!email)
+    return (
+      <span className="fx-avatar none" title="Nobody yet">
+        ?
+      </span>
+    );
   const n = nameOf(email, people);
   return (
     <span className="fx-avatar" title={n}>
@@ -94,12 +99,23 @@ export function JobRow({ wo, people, today, mine = false }: { wo: WorkOrder; peo
   const where = [wo.areaName, wo.itemName].filter(Boolean).join(", ");
   return (
     <Link href={`/admin/fix-me/wo/${wo.number}`} className={`fx-ticket tone-${st.tone}`}>
-      <span className="fx-ticket-no" aria-label={`Job ${wo.number}`}>
+      {/* Read as "Job 1042: Ice machine leaking. Kitchen. Urgent, Next up, …" */}
+      <span className="fx-ticket-no">
+        <span className="sr">Job </span>
         {wo.number}
+        <span className="sr">: </span>
       </span>
       <span className="fx-ticket-main">
-        <span className="fx-ticket-title">{wo.title}</span>
-        {where && <span className="fx-ticket-where">{where}</span>}
+        <span className="fx-ticket-title">
+          {wo.title}
+          <span className="sr">. </span>
+        </span>
+        {where && (
+          <span className="fx-ticket-where">
+            {where}
+            <span className="sr">. </span>
+          </span>
+        )}
         <span className="fx-ticket-meta">
           {active && wo.priority === "urgent" && <span className="flag urgent">Urgent</span>}
           {active && wo.priority === "high" && <span className="flag high">High</span>}

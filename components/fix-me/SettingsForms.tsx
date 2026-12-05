@@ -44,7 +44,11 @@ export function MyAlerts({ vapidKey, prefs }: { vapidKey: string | null; prefs: 
           </small>
         </span>
         {(push.state === "on" || push.state === "off") && (
-          <button className={`fx-btn small${push.state === "on" ? " ghost" : ""}`} disabled={push.busy} onClick={push.state === "on" ? push.turnOff : push.turnOn}>
+          <button
+            className={`fx-btn small${push.state === "on" ? " ghost" : ""}`}
+            disabled={push.busy}
+            onClick={push.state === "on" ? push.turnOff : push.turnOn}
+          >
             {push.state === "on" ? "Turn off" : "Turn on"}
           </button>
         )}
@@ -70,8 +74,16 @@ export function MyAlerts({ vapidKey, prefs }: { vapidKey: string | null; prefs: 
         </span>
         <input type="checkbox" checked={p.digest} onChange={(e) => set({ ...p, digest: e.target.checked })} />
       </label>
-      {push.error && <p className="fx-hint" style={{ color: "var(--red)" }}>{push.error}</p>}
-      {error && <p className="fx-hint" style={{ color: "var(--red)" }}>{error}</p>}
+      {push.error && (
+        <p className="fx-hint" style={{ color: "var(--red)" }}>
+          {push.error}
+        </p>
+      )}
+      {error && (
+        <p className="fx-hint" style={{ color: "var(--red)" }}>
+          {error}
+        </p>
+      )}
       {saved && <p className="fx-hint">Saved.</p>}
     </div>
   );
@@ -99,7 +111,14 @@ export function AppSettings({ initial }: { initial: MxSettings }) {
     setMsg(null);
     const r = await sendSummaryNow();
     setBusy(false);
-    setMsg(r.ok ? { ok: true, text: r.value.sent ? `Sent to ${r.value.sent} ${r.value.sent === 1 ? "person" : "people"}.` : "Nobody to send to yet, or email isn't set up." } : { ok: false, text: r.error });
+    setMsg(
+      r.ok
+        ? {
+            ok: true,
+            text: r.value.sent ? `Sent to ${r.value.sent} ${r.value.sent === 1 ? "person" : "people"}.` : "Nobody to send to yet, or email isn't set up.",
+          }
+        : { ok: false, text: r.error },
+    );
   }
 
   return (
@@ -154,7 +173,13 @@ export function AppSettings({ initial }: { initial: MxSettings }) {
               <label className="fx-field" style={{ marginTop: 8 }}>
                 <span className="fx-label">Call out jobs waiting longer than</span>
                 <div className="fx-inline">
-                  <input type="number" min={1} max={90} value={sum.holdDays} onChange={(e) => setSum({ holdDays: Math.max(1, Math.min(90, Number(e.target.value) || 7)) })} />
+                  <input
+                    type="number"
+                    min={1}
+                    max={90}
+                    value={sum.holdDays}
+                    onChange={(e) => setSum({ holdDays: Math.max(1, Math.min(90, Number(e.target.value) || 7)) })}
+                  />
                   <span>days</span>
                 </div>
               </label>
@@ -166,7 +191,8 @@ export function AppSettings({ initial }: { initial: MxSettings }) {
       <div className="fx-card">
         <h2 className="fx-card-title">Default due dates</h2>
         <p className="fx-hint" style={{ marginTop: 0 }}>
-          When someone reports a problem without a date, it&apos;s due this many days later. Leave blank for no date. This is what makes &ldquo;overdue&rdquo; mean something.
+          When someone reports a problem without a date, it&apos;s due this many days later. Leave blank for no date. This is what makes &ldquo;overdue&rdquo;
+          mean something.
         </p>
         <div className="fx-due-grid">
           {PRIORITIES.map((p) => (
@@ -178,7 +204,9 @@ export function AppSettings({ initial }: { initial: MxSettings }) {
                   min={0}
                   max={365}
                   value={s.dueDays[p] ?? ""}
-                  onChange={(e) => setS({ ...s, dueDays: { ...s.dueDays, [p]: e.target.value === "" ? null : Math.max(0, Math.min(365, Number(e.target.value))) } })}
+                  onChange={(e) =>
+                    setS({ ...s, dueDays: { ...s.dueDays, [p]: e.target.value === "" ? null : Math.max(0, Math.min(365, Number(e.target.value))) } })
+                  }
                 />
                 <span>{s.dueDays[p] === 0 ? "same day" : "days"}</span>
               </div>
@@ -187,7 +215,11 @@ export function AppSettings({ initial }: { initial: MxSettings }) {
         </div>
       </div>
 
-      {msg && <div className={`fx-notice ${msg.ok ? "ok" : "err"}`} style={{ marginTop: 12 }}>{msg.text}</div>}
+      {msg && (
+        <div className={`fx-notice ${msg.ok ? "ok" : "err"}`} style={{ marginTop: 12 }}>
+          {msg.text}
+        </div>
+      )}
       <div className="fx-btns" style={{ marginTop: 12 }}>
         <button className="fx-btn" onClick={save} disabled={busy} style={{ flex: 1 }}>
           {busy ? "Saving…" : "Save settings"}
@@ -241,7 +273,11 @@ export function AreasEditor({ areas }: { areas: Area[] }) {
                   >
                     Rename
                   </button>
-                  <button className="fx-linkbtn" disabled={busy} onClick={() => run(() => saveArea({ id: a.id, name: a.name, department: a.department, active: !a.active }))}>
+                  <button
+                    className="fx-linkbtn"
+                    disabled={busy}
+                    onClick={() => run(() => saveArea({ id: a.id, name: a.name, department: a.department, active: !a.active }))}
+                  >
                     {a.active ? "Hide" : "Show"}
                   </button>
                 </span>
@@ -250,8 +286,15 @@ export function AreasEditor({ areas }: { areas: Area[] }) {
         </div>
       ))}
       <div className="fx-row2" style={{ marginTop: 14 }}>
-        <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="New area, e.g. Halfway house" maxLength={80} />
-        <select value={dept} onChange={(e) => setDept(e.target.value as Department)}>
+        <input
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="New area, e.g. Halfway house"
+          maxLength={80}
+          aria-label="New area name"
+        />
+        <select value={dept} onChange={(e) => setDept(e.target.value as Department)} aria-label="Which group the new area goes in">
           {DEPARTMENTS.map((d) => (
             <option key={d} value={d}>
               {DEPARTMENT_LABEL[d]}
@@ -273,7 +316,11 @@ export function AreasEditor({ areas }: { areas: Area[] }) {
       >
         Add area
       </button>
-      {error && <p className="fx-hint" style={{ color: "var(--red)" }}>{error}</p>}
+      {error && (
+        <p className="fx-hint" style={{ color: "var(--red)" }}>
+          {error}
+        </p>
+      )}
     </div>
   );
 }
