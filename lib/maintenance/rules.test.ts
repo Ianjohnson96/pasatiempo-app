@@ -30,6 +30,7 @@ function wo(over: Partial<WorkOrder> = {}): WorkOrder {
     updatedAt: "2026-12-01T10:00:00Z",
     startedAt: null,
     doneAt: null,
+    queuePos: null,
     ...over,
   };
 }
@@ -38,40 +39,37 @@ describe("permissions", () => {
   const mine = wo({ reportedBy: "pat@pasatiempo.com" });
   const theirs = wo({ reportedBy: "sam@pasatiempo.com" });
 
-  it("lets admins do everything", () => {
+  it("lets the admin run the app but not work jobs", () => {
     expect(can("admin", "delete", "a@x", theirs)).toBe(true);
     expect(can("admin", "schedules", "a@x")).toBe(true);
+    expect(can("admin", "edit", "a@x", theirs)).toBe(true);
+    expect(can("admin", "status", "a@x", theirs)).toBe(false);
+    expect(can("admin", "assign", "a@x", theirs)).toBe(false);
+    expect(can("admin", "queue", "a@x", theirs)).toBe(false);
   });
 
-  it("lets techs work jobs but not delete or schedule", () => {
-    expect(can("tech", "status", "t@x", theirs)).toBe(true);
-    expect(can("tech", "assign", "t@x", theirs)).toBe(true);
+  it("lets techs work, edit, hand off and order any job, but not delete or schedule", () => {
+    for (const a of ["status", "assign", "queue", "edit", "priority", "cancel"] as const) expect(can("tech", a, "t@x", theirs)).toBe(true);
     expect(can("tech", "delete", "t@x", theirs)).toBe(false);
     expect(can("tech", "schedules", "t@x")).toBe(false);
   });
 
-  it("lets reporters change only their own report, and only while it is open", () => {
-    expect(can("reporter", "edit", "pat@pasatiempo.com", mine)).toBe(true);
-    expect(can("reporter", "cancel", "pat@pasatiempo.com", mine)).toBe(true);
-    expect(can("reporter", "edit", "pat@pasatiempo.com", theirs)).toBe(false);
-    expect(can("reporter", "cancel", "pat@pasatiempo.com", { ...mine, status: "in_progress" })).toBe(false);
-  });
-
-  it("never lets a reporter assign or set the team's statuses", () => {
-    expect(can("reporter", "assign", "pat@pasatiempo.com", mine)).toBe(false);
-    expect(can("reporter", "status", "pat@pasatiempo.com", mine)).toBe(false);
-  });
-
-  it("lets a reporter mark their own report completed at any stage, and reopen it once done", () => {
+  it("lets reporters edit their own report (urgency too) until it's done, and cancel it while it's new", () => {
     const me = "pat@pasatiempo.com";
-    expect(can("reporter", "complete", me, mine)).toBe(true);
-    expect(can("reporter", "complete", me, { ...mine, status: "on_hold" })).toBe(true);
-    expect(can("reporter", "complete", me, { ...mine, status: "done" })).toBe(false);
-    expect(can("reporter", "complete", me, theirs)).toBe(false);
-    expect(can("reporter", "reopen", me, { ...mine, status: "done" })).toBe(true);
-    expect(can("reporter", "reopen", me, { ...mine, status: "cancelled" })).toBe(false);
-    expect(can("reporter", "reopen", me, { ...theirs, status: "done" })).toBe(false);
-    expect(can("tech", "complete", "t@x", theirs)).toBe(true);
+    expect(can("reporter", "edit", me, mine)).toBe(true);
+    expect(can("reporter", "priority", me, { ...mine, status: "in_progress" })).toBe(true);
+    expect(can("reporter", "edit", me, { ...mine, status: "done" })).toBe(false);
+    expect(can("reporter", "edit", me, theirs)).toBe(false);
+    expect(can("reporter", "cancel", me, mine)).toBe(true);
+    expect(can("reporter", "cancel", me, { ...mine, status: "in_progress" })).toBe(false);
+  });
+
+  it("never lets a reporter work a job: no status, handing off or queue", () => {
+    for (const a of ["status", "assign", "queue"] as const) expect(can("reporter", a, "pat@pasatiempo.com", mine)).toBe(false);
+  });
+
+  it("lets everyone report, follow and comment", () => {
+    for (const a of ["create", "follow", "comment"] as const) expect(can("reporter", a, "pat@pasatiempo.com", theirs)).toBe(true);
   });
 
   it("gives nothing without a role", () => {

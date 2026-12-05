@@ -35,6 +35,7 @@ function wo(over: Partial<WorkOrder> = {}): WorkOrder {
     updatedAt: "2026-12-04T15:10:00Z",
     startedAt: null,
     doneAt: null,
+    queuePos: null,
     ...over,
   };
 }

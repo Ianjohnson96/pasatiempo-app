@@ -14,8 +14,7 @@ export type Action =
   | "priority"
   | "edit"
   | "cancel"
-  | "complete"
-  | "reopen"
+  | "queue"
   | "delete"
   | "items"
   | "schedules";
@@ -23,35 +22,35 @@ export type Action =
 /**
  * Can this person do this to this work order?
  *
- * Reporters see everything (the cheapest duplicate check is seeing the ice
- * machine is already on the list) but only change their own report, and only
- * while nobody has started on it.
+ * Only the two techs (Patrick and his assistant) work jobs: open them (seen),
+ * start them, mark them waiting or done, hand one to each other and order
+ * the queue. Everyone else with a sign-in reports. Reporters see the whole
+ * board (the cheapest duplicate check is seeing the ice machine is already on
+ * it) and can edit their own report, including its urgency, until it's done.
+ * The admin runs the app (settings, equipment, the planner, deleting) but
+ * doesn't work jobs, so is never on one.
  */
 export function can(role: MxRole | null, action: Action, me: string, wo?: Pick<WorkOrder, "reportedBy" | "status"> | null): boolean {
   if (!role) return false;
-  if (role === "admin") return true;
+  const own = !!wo && wo.reportedBy === me;
+  if (role === "admin") return action !== "status" && action !== "assign" && action !== "queue";
   switch (action) {
     case "create":
     case "comment":
     case "follow":
       return true;
-    case "assign":
     case "status":
-    case "priority":
+    case "assign":
+    case "queue":
     case "items":
       return role === "tech";
     case "edit":
+    case "priority":
+      if (role === "tech") return true;
+      return own && isActive(wo!.status);
     case "cancel":
       if (role === "tech") return true;
-      return !!wo && wo.reportedBy === me && wo.status === "open";
-    // A reporter can close their own report ("it's sorted") and reopen it if
-    // the team marked it done but it's still broken. The team updates status.
-    case "complete":
-      if (role === "tech") return true;
-      return !!wo && wo.reportedBy === me && isActive(wo.status);
-    case "reopen":
-      if (role === "tech") return true;
-      return !!wo && wo.reportedBy === me && wo.status === "done";
+      return own && wo!.status === "open";
     case "delete":
     case "schedules":
       return false;

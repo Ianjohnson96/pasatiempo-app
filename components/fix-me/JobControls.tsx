@@ -13,15 +13,13 @@ import Icon from "./Icon";
 // vendor, delayed, scheduled, with an expected date) and Mark done. No
 // assigning: whoever taps Start is shown as on it.
 //
-// The person who reported it: Mark completed (it's sorted) while it's open,
-// and Still broken once the team has marked it done.
+// Only Patrick and his assistant see these: reporters and the admin don't
+// work jobs.
 //
 // Every button maps to a server action that checks the role again. The
 // facts (urgency, needed by), Follow and Cancel/Delete live in JobExtras.
 
-type Panel = null | "hold" | "done" | "complete" | "reopen";
-
-const COMPLETE_REASONS = ["Fixed now", "Fixed itself", "No longer needed"] as const;
+type Panel = null | "hold" | "done";
 
 export default function JobControls({
   wo,
@@ -47,11 +45,8 @@ export default function JobControls({
   const [holdDetail, setHoldDetail] = useState(known ? (wo.holdReason ?? "").slice(known.length).replace(/^:\s*/, "") : (wo.holdReason ?? ""));
   const [expected, setExpected] = useState(wo.expectedOn ?? "");
   const [note, setNote] = useState("");
-  const [why, setWhy] = useState<string>(COMPLETE_REASONS[0]);
 
   const team = can(role, "status", me, wo);
-  const canComplete = !team && can(role, "complete", me, wo);
-  const canReopen = !team && can(role, "reopen", me, wo);
   const active = wo.status === "open" || wo.status === "in_progress" || wo.status === "on_hold";
   const toggle = (p: Panel) => setPanel((cur) => (cur === p ? null : p));
 
@@ -86,7 +81,8 @@ export default function JobControls({
               : `Moved to ${STATUS_LABEL[to]}`,
     );
 
-  if (!team && !canComplete && !canReopen) return null;
+  // Only the techs work jobs; reporters and the admin see the job and its track.
+  if (!team) return null;
 
   // The team's one obvious next step, big; the others beside it.
   const primary: { label: string; act: () => void; icon?: boolean } | null = !active
@@ -181,55 +177,6 @@ export default function JobControls({
               >
                 {wo.status === "on_hold" ? "Save" : "Mark as waiting"}
               </button>
-            </div>
-          )}
-        </>
-      )}
-
-      {canComplete && (
-        <>
-          <button className="fx-btn ghost" disabled={pending} onClick={() => toggle("complete")}>
-            <Icon name="check" /> Mark completed
-          </button>
-          {panel === "complete" && (
-            <div className="fx-panel">
-              <span className="fx-label">Is it sorted?</span>
-              <div className="fx-pick" style={{ marginBottom: 10 }}>
-                {COMPLETE_REASONS.map((r) => (
-                  <button key={r} type="button" aria-pressed={why === r} onClick={() => setWhy(r)}>
-                    {r}
-                  </button>
-                ))}
-              </div>
-              <input type="text" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Anything to add (optional)" />
-              <button className="fx-btn block" style={{ marginTop: 10 }} disabled={pending} onClick={() => move("done", [why, note.trim()].filter(Boolean).join(": "))}>
-                Mark completed
-              </button>
-              <p className="fx-hint" style={{ margin: "8px 0 0" }}>
-                The maintenance team is told, so nobody goes out for it.
-              </p>
-            </div>
-          )}
-        </>
-      )}
-
-      {canReopen && (
-        <>
-          <button className="fx-btn ghost" disabled={pending} onClick={() => toggle("reopen")}>
-            Still broken
-          </button>
-          {panel === "reopen" && (
-            <div className="fx-panel">
-              <label className="fx-field">
-                <span className="fx-label">What&apos;s still wrong?</span>
-                <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Leaking again this morning." />
-              </label>
-              <button className="fx-btn block" disabled={pending || !note.trim()} onClick={() => move("open", note)}>
-                Reopen it
-              </button>
-              <p className="fx-hint" style={{ margin: "8px 0 0" }}>
-                It goes back to the maintenance team as New.
-              </p>
             </div>
           )}
         </>

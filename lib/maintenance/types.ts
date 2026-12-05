@@ -127,6 +127,10 @@ export interface WorkOrder {
   updatedAt: string;
   startedAt: string | null;
   doneAt: string | null;
+  /** Stored position in the team's queue; null when not in line. */
+  queuePos: number | null;
+  /** Place in line from 1 (worked out from queuePos), for everyone to see. */
+  queuePlace?: number | null;
   /** First photo's signed URL, for the list thumbnail. */
   thumb?: string | null;
   photoCount?: number;

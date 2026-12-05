@@ -5,9 +5,10 @@ import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { assertApp, roleIn } from "@/lib/hub/access";
 import { logActivity } from "@/lib/hub/log";
-import { clubToday, db, PHOTO_BUCKET, toSchedule, toWorkOrder } from "./data";
+import { clubToday, db, listPeople, PHOTO_BUCKET, toSchedule, toWorkOrder } from "./data";
 import { notify } from "./notify";
-import { can, canMove, type Action } from "./rules";
+import { inLine, reorder, type QueueMove } from "./queue";
+import { can, canMove, isActive, type Action } from "./rules";
 import { getSettings, runSchedule, sendSummaryIfDue } from "./run";
 import { addDays, fromCompletion, nextOccurrence, validateRule, type RepeatRule } from "./schedule";
 import { withDefaults, type MxSettings } from "./settings";
@@ -162,7 +163,7 @@ export async function setStatus(id: string, to: Status, reason?: string | null, 
   try {
     const { email, role } = await me();
     const wo = await load(id);
-    const action: Action = to === "cancelled" ? "cancel" : to === "done" ? "complete" : to === "open" && wo.status === "done" ? "reopen" : "status";
+    const action: Action = to === "cancelled" ? "cancel" : "status";
     check(role, action, email, wo);
     if (wo.status === to) return { ok: true, value: undefined };
     if (!canMove(wo.status, to)) return { ok: false, error: `A ${STATUS_LABEL[wo.status].toLowerCase()} job can't go straight to ${STATUS_LABEL[to].toLowerCase()}.` };
@@ -182,6 +183,8 @@ export async function setStatus(id: string, to: Status, reason?: string | null, 
     }
     if (to === "done") patch.done_at = now;
     if (to === "open") patch.done_at = null;
+    // Finished or cancelled jobs leave the queue.
+    if (to === "done" || to === "cancelled") patch.queue_pos = null;
     await touch(id, patch);
     await logEvent(id, "status", email, { from: wo.status, to, body: reason?.trim() || null });
 
@@ -214,6 +217,8 @@ export async function assign(id: string, to: string | null): Promise<ActionResul
     check(role, "assign", email, wo);
     const target = to ? to.trim().toLowerCase() : null;
     if (wo.assignee === target) return { ok: true, value: undefined };
+    // Jobs go to the maintenance team only: Patrick and his assistant.
+    if (target && !(await listPeople()).some((p) => p.email === target && p.role === "tech")) return { ok: false, error: "Jobs can only go to the maintenance team." };
     await touch(id, { assignee_email: target });
     await logEvent(id, "assign", email, { from: wo.assignee, to: target });
     const next = await load(id);
@@ -222,6 +227,31 @@ export async function assign(id: string, to: string | null): Promise<ActionResul
     return { ok: true, value: undefined };
   } catch (e) {
     return fail(e, "Couldn't change who it's assigned to.");
+  }
+}
+
+/**
+ * Put a job in the team's queue, move it, or take it out. Rewrites the line's
+ * positions 1..n so the order stays clean.
+ */
+export async function moveInQueue(id: string, move: QueueMove): Promise<ActionResult> {
+  try {
+    const { email, role } = await me();
+    const wo = await load(id);
+    check(role, "queue", email, wo);
+    if (!isActive(wo.status) && move !== "remove") return { ok: false, error: "Only open jobs go in the queue." };
+    const { data, error } = await db().from("work_orders").select("id, status, queue_pos").not("queue_pos", "is", null).in("status", ["open", "in_progress", "on_hold"]);
+    if (error) throw error;
+    const line = inLine((data ?? []).map((r) => ({ id: String(r.id), status: r.status as Status, queuePos: Number(r.queue_pos) }))).map((w) => w.id);
+    const next = reorder(line, id, move);
+    const pos = new Map(next.map((x, i) => [x, i + 1]));
+    const changed = [...new Set([...line, ...next])].filter((x) => (line.includes(x) ? line.indexOf(x) + 1 : null) !== (pos.get(x) ?? null));
+    await Promise.all(changed.map((x) => db().from("work_orders").update({ queue_pos: pos.get(x) ?? null }).eq("id", x)));
+    if (move === "add" || move === "next" || move === "remove") await logEvent(id, "edit", email, { body: move === "remove" ? "Took it out of the queue" : move === "next" ? "Put it next in the queue" : "Added it to the queue" });
+    refresh(wo);
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't change the queue.");
   }
 }
 

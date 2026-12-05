@@ -1,6 +1,7 @@
 import { createAdminClient, createHubClient } from "@/lib/supabase/admin";
 import { pacificToday } from "@/lib/merch/schedule";
-import { compareWorkOrders, isOverdue } from "./rules";
+import { places } from "./queue";
+import { compareWorkOrders, isActive, isOverdue } from "./rules";
 import type { RepeatRule } from "./schedule";
 export { toSchedule };
 import type {
@@ -75,6 +76,7 @@ export function toWorkOrder(r: Row): WorkOrder {
     updatedAt: String(r.updated_at),
     startedAt: s(r.started_at),
     doneAt: s(r.done_at),
+    queuePos: r.queue_pos == null ? null : Number(r.queue_pos),
   };
 }
 
@@ -220,7 +222,21 @@ export async function listWorkOrders(opts: { closedDays?: number } = {}): Promis
     .limit(500);
   if (error) throw error;
   const list = (data ?? []).map(toWorkOrder).sort(compareWorkOrders(clubToday()));
+  const place = places(list);
+  for (const w of list) w.queuePlace = place.get(w.id) ?? null;
   return attachThumbs(list);
+}
+
+/** One job's place in the team's queue: how many active queued jobs are ahead of it, plus one. */
+async function placeOf(wo: WorkOrder): Promise<number | null> {
+  if (wo.queuePos == null || !isActive(wo.status)) return null;
+  const { count } = await db()
+    .from("work_orders")
+    .select("id", { count: "exact", head: true })
+    .in("status", ["open", "in_progress", "on_hold"])
+    .not("queue_pos", "is", null)
+    .lt("queue_pos", wo.queuePos);
+  return (count ?? 0) + 1;
 }
 
 export interface WorkOrderDetail {
@@ -242,6 +258,7 @@ export async function getWorkOrder(idOrNumber: string): Promise<WorkOrderDetail 
   if (error) throw error;
   if (!r) return null;
   const wo = toWorkOrder(r);
+  wo.queuePlace = await placeOf(wo);
   const [{ data: ev }, { data: ph }, { data: wa }] = await Promise.all([
     db().from("events").select("*").eq("work_order_id", wo.id).order("created_at"),
     db().from("photos").select("*").eq("work_order_id", wo.id).order("created_at"),
