@@ -48,10 +48,12 @@ import {
 import { teamEmails } from "./tournament-email";
 import { signupEmail, manageLinksEmail } from "./registration-email";
 import { manageUrl, verifyManageToken } from "./manage-link";
-import { linkRequestDecision } from "./link-limits";
 import { sendMail, type Mail } from "@/lib/mail";
 import { resolveOrigin } from "@/lib/caddie/origin";
 import { headers } from "next/headers";
+import { after } from "next/server";
+import { linkRequestPlan } from "./link-request-plan";
+import { trustedOrigin } from "./trusted-origin";
 import type {
   Answers,
   CustomField,
@@ -588,19 +590,29 @@ function teamColumns(team: TeamInput) {
   };
 }
 
-// The site's origin, for links in emails; null when there is no request to
-// read the host from.
+// The origin manage links may use: configuration only in production (never
+// the request's Host headers, which a caller can spoof); the request origin is
+// a development fallback. Null means "no link".
 async function eventOrigin(): Promise<string | null> {
+  let requestOrigin: string | null = null;
   try {
     const h = await headers();
-    return resolveOrigin({
-      configured: process.env.NEXT_PUBLIC_SITE_URL,
+    requestOrigin = resolveOrigin({
+      configured: undefined,
       host: h.get("x-forwarded-host") ?? h.get("host"),
       proto: h.get("x-forwarded-proto"),
     });
   } catch {
-    return null;
+    // no request to read; configuration may still give an origin
   }
+  return trustedOrigin(
+    {
+      NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
+      VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
+      NODE_ENV: process.env.NODE_ENV,
+    },
+    requestOrigin,
+  );
 }
 
 // The private "change or cancel" link for one registration, for its emails.
@@ -958,22 +970,19 @@ function entryLabel(ev: EventRec, r: Registration): string {
   return "Your entry";
 }
 
-// "Find my entry": emails the member a private link for each of their live
-// entries on this event. Public, so it says the same thing whether or not the
-// address has an entry, and is limited per address/event and per day.
-export async function requestManageLinks(
-  slug: string,
-  email: string,
-): Promise<{ ok: true; message: string }> {
-  const e = String(email ?? "").trim().toLowerCase();
-  const s = String(slug ?? "");
-  const generic = { ok: true as const, message: LINK_SENT };
-  if (!e || e.length > 320 || !e.includes("@") || !s || s.length > 200) return generic;
-
+// The work behind "Find my entry", run after the response so every address
+// gets the same visible timing. Fails closed: any failed read sends nothing.
+async function sendManageLinks(slug: string, e: string): Promise<void> {
   try {
     const supa = createAdminClient("events");
-    const { data: evRow } = await supa.from("events").select("*").eq("slug", s).maybeSingle();
-    const ev = evRow ? rowToEvent(evRow) : null;
+    const { data: evRow, error: evErr } = await supa
+      .from("events")
+      .select("*")
+      .eq("slug", slug)
+      .maybeSingle();
+    if (evErr) return void console.error("requestManageLinks: event lookup failed:", evErr.message);
+    if (!evRow) return;
+    const ev = rowToEvent(evRow);
 
     // Rate-limit rows hold email addresses and only matter for 24 hours.
     const now = new Date();
@@ -982,62 +991,94 @@ export async function requestManageLinks(
     if (purge.error) console.warn("link_requests purge failed:", purge.error.message);
 
     const since = new Date(now.getTime() - 86_400_000).toISOString();
-    const { count } = await supa
+    const { count, error: countErr } = await supa
       .from("link_requests")
       .select("id", { count: "exact", head: true })
       .gte("sent_at", since);
-    let last: Date | null = null;
-    if (ev) {
-      const { data: lastRow } = await supa
-        .from("link_requests")
-        .select("sent_at")
-        .eq("email", e)
-        .eq("event_id", ev.id)
-        .order("sent_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (lastRow?.sent_at) last = new Date(lastRow.sent_at as string);
-    }
-    const decision = linkRequestDecision({
-      lastForThisEmailAndEvent: last,
-      sentInLast24h: count ?? 0,
+    if (countErr) console.error("requestManageLinks: count failed:", countErr.message);
+    const { data: lastRow, error: lastErr } = await supa
+      .from("link_requests")
+      .select("sent_at")
+      .eq("email", e)
+      .eq("event_id", ev.id)
+      .order("sent_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (lastErr) console.error("requestManageLinks: last-request lookup failed:", lastErr.message);
+    const plan = linkRequestPlan({
+      count: countErr ? null : (count ?? 0),
+      last: lastRow?.sent_at ? new Date(lastRow.sent_at as string) : null,
+      lastFailed: !!lastErr,
       now,
     });
-    if (decision === "cap") return { ok: true, message: LINK_CAP };
-    if (decision !== "send" || !ev) return generic;
+    if (plan !== "send") return;
 
     // registrations.email holds the entering member only, so a guest's address
     // never finds an entry.
-    const { data: regRows } = await supa
+    const { data: regRows, error: regErr } = await supa
       .from("registrations")
       .select("*")
       .eq("event_id", ev.id)
       .eq("email", e);
+    if (regErr) return void console.error("requestManageLinks: entry lookup failed:", regErr.message);
     const regs = (regRows ?? []).map(rowToReg).filter((r) => r.status !== "cancelled");
-    if (regs.length === 0) return generic;
+    if (regs.length === 0) return;
 
     const secret = process.env.EVENTS_LINK_SECRET;
     const origin = await eventOrigin();
     if (!secret || !origin) {
-      console.warn("requestManageLinks: no origin or EVENTS_LINK_SECRET; no link sent.");
-      return generic;
+      console.warn("requestManageLinks: no trusted origin or EVENTS_LINK_SECRET; no link sent.");
+      return;
     }
+
+    // Record the request first and send only if that worked (fails closed, and
+    // narrows the double-send race).
+    const { error: insErr } = await supa.from("link_requests").insert({ email: e, event_id: ev.id });
+    if (insErr) return void console.error("requestManageLinks: could not record request:", insErr.message);
+
     const links = regs.map((r) => ({
       label: entryLabel(ev, r),
       url: manageUrl(origin, ev.slug, r.id, secret),
     }));
     const err = await sendMail(manageLinksEmail(ev, e, links));
-    if (err) {
-      console.error(`requestManageLinks: mail failed: ${err}`);
-      return generic;
-    }
-    const { error: insErr } = await supa
-      .from("link_requests")
-      .insert({ email: e, event_id: ev.id });
-    if (insErr) console.error("link_requests insert failed:", insErr.message);
+    if (err) console.error(`requestManageLinks: mail failed: ${err}`);
   } catch (err) {
     console.error("requestManageLinks", err);
   }
+}
+
+// "Find my entry": emails the member a private link for each of their live
+// entries on this event. Public, so it answers at once with the same message
+// whether or not the address has an entry; the lookups and the send happen
+// after the response. Only the site-wide daily cap changes the message.
+export async function requestManageLinks(
+  slug: string,
+  email: string,
+): Promise<{ ok: true; message: string; limited?: true }> {
+  const e = String(email ?? "").trim().toLowerCase();
+  const s = String(slug ?? "");
+  const generic = { ok: true as const, message: LINK_SENT };
+  if (!e || e.length > 320 || !e.includes("@") || !s || s.length > 200) return generic;
+
+  try {
+    const supa = createAdminClient("events");
+    const since = new Date(Date.now() - 86_400_000).toISOString();
+    const { count, error } = await supa
+      .from("link_requests")
+      .select("id", { count: "exact", head: true })
+      .gte("sent_at", since);
+    if (error) {
+      console.error("requestManageLinks: count failed:", error.message);
+      return generic; // fail closed: nothing is sent
+    }
+    if (linkRequestPlan({ count: count ?? 0, last: null, lastFailed: false, now: new Date() }) === "cap")
+      return { ok: true, message: LINK_CAP, limited: true };
+  } catch (err) {
+    console.error("requestManageLinks", err);
+    return generic;
+  }
+
+  after(() => sendManageLinks(s, e));
   return generic;
 }
 
@@ -1066,11 +1107,21 @@ async function managedEntry(
 ): Promise<{ reg: Registration; ev: EventRec } | null> {
   const regId = verifyManageToken(String(token ?? ""), process.env.EVENTS_LINK_SECRET ?? "");
   if (!regId) return null;
-  const { data: regRow } = await supa.from("registrations").select("*").eq("id", regId).maybeSingle();
+  const { data: regRow, error: regErr } = await supa
+    .from("registrations")
+    .select("*")
+    .eq("id", regId)
+    .maybeSingle();
+  if (regErr) console.error("managedEntry: entry lookup failed:", regErr.message);
   if (!regRow) return null;
   const reg = rowToReg(regRow);
   if (reg.status === "cancelled") return null;
-  const { data: evRow } = await supa.from("events").select("*").eq("id", reg.eventId).maybeSingle();
+  const { data: evRow, error: evErr } = await supa
+    .from("events")
+    .select("*")
+    .eq("id", reg.eventId)
+    .maybeSingle();
+  if (evErr) console.error("managedEntry: event lookup failed:", evErr.message);
   if (!evRow) return null;
   return { reg, ev: rowToEvent(evRow) };
 }

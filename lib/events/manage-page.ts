@@ -23,17 +23,19 @@ export async function loadManaged(
   if (!tokenRegId) return { state: "bad-link" };
 
   const supa = createAdminClient("events");
-  const { data: regRow } = await supa
+  const { data: regRow, error: regErr } = await supa
     .from("registrations")
     .select("*")
     .eq("id", tokenRegId)
     .maybeSingle();
+  if (regErr) console.error("loadManaged: entry lookup failed:", regErr.message);
   const reg = regRow ? rowToReg(regRow) : null;
 
   // The entry's own event, so a link can never be read against another one.
-  const { data: evRow } = reg
+  const { data: evRow, error: evErr } = reg
     ? await supa.from("events").select("*").eq("id", reg.eventId).maybeSingle()
-    : { data: null };
+    : { data: null, error: null };
+  if (evErr) console.error("loadManaged: event lookup failed:", evErr.message);
   const ev = evRow ? rowToEvent(evRow) : null;
 
   const state = resolveManaged({

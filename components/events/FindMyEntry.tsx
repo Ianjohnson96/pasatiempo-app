@@ -17,6 +17,7 @@ export default function FindMyEntry({
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [limited, setLimited] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const [opened, setOpened] = useState(0);
@@ -46,6 +47,7 @@ export default function FindMyEntry({
     try {
       const res = await requestManageLinks(slug, email);
       setMessage(res.message);
+      setLimited(!!res.limited);
     } catch {
       setMessage("Something went wrong. Please try again.");
     }
@@ -88,7 +90,7 @@ export default function FindMyEntry({
       </div>
 
       {message && (
-        <div className="notice ok" role="status">
+        <div className={`notice ${limited ? "warn" : "ok"}`} role="status">
           {message}
         </div>
       )}
