@@ -8,8 +8,8 @@ import {
   SyncLine,
   Volume,
 } from "@/components/lessons/DashboardSections";
-import { requireLessonBook } from "@/lib/lessons/auth";
-import { gateFirst } from "@/lib/lessons/gate";
+import LessonCover from "@/components/lessons/LessonCover";
+import { getLessonViewer } from "@/lib/lessons/auth";
 import { courseDay } from "@/lib/lessons/calc";
 import { dashboardData } from "@/lib/lessons/data";
 
@@ -21,8 +21,21 @@ export const dynamic = "force-dynamic";
 // takes longer than the default limit.
 export const maxDuration = 60;
 
-export default async function LessonBookHome() {
-  const [viewer, d] = await gateFirst(requireLessonBook(), dashboardData());
+export default async function LessonBookHome({
+  searchParams,
+}: {
+  searchParams: Promise<{ link?: string }>;
+}) {
+  // Start the reads alongside the sign-in check (see lib/lessons/gate.ts), but
+  // let the check speak first: a signed-out visitor gets the cover, not an error.
+  const load = dashboardData();
+  load.catch(() => {});
+  const viewer = await getLessonViewer();
+  if (!viewer) {
+    const { link } = await searchParams;
+    return <LessonCover expired={link === "expired"} />;
+  }
+  const d = await load;
   const today = courseDay(d.now);
 
   return (
