@@ -44,7 +44,9 @@ export const DEFAULT_SETTINGS: MxSettings = {
     holdDays: 7,
     lastSentOn: null,
   },
-  dueDays: { urgent: 0, high: 1, normal: 7, low: 30 },
+  // No due date unless the reporter picks one (Ian, Dec 5). Admins can still
+  // set a standard target per urgency in Settings.
+  dueDays: { urgent: null, high: null, normal: null, low: null },
 };
 
 export const INCLUDE_LABEL: Record<keyof SummarySettings["include"], string> = {

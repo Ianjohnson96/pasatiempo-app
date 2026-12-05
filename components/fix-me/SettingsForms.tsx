@@ -191,8 +191,8 @@ export function AppSettings({ initial }: { initial: MxSettings }) {
       <div className="fx-card">
         <h2 className="fx-card-title">Default due dates</h2>
         <p className="fx-hint" style={{ marginTop: 0 }}>
-          When someone reports a problem without a date, it&apos;s due this many days later. Leave blank for no date. This is what makes &ldquo;overdue&rdquo;
-          mean something.
+          Leave these blank and a job only has a due date when the person reporting it picks one. Fill one in and a job of that urgency reported without a date
+          is due that many days later.
         </p>
         <div className="fx-due-grid">
           {PRIORITIES.map((p) => (

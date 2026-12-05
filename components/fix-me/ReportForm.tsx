@@ -5,7 +5,17 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addComment, createWorkOrder } from "@/lib/maintenance/actions";
 import { age } from "@/lib/maintenance/rules";
-import { DEPARTMENT_LABEL, DEPARTMENTS, PRIORITIES, PRIORITY_HINT, PRIORITY_LABEL, type Area, type Item, type Priority, type WorkOrder } from "@/lib/maintenance/types";
+import {
+  DEPARTMENT_LABEL,
+  DEPARTMENTS,
+  PRIORITIES,
+  PRIORITY_HINT,
+  PRIORITY_LABEL,
+  type Area,
+  type Item,
+  type Priority,
+  type WorkOrder,
+} from "@/lib/maintenance/types";
 import { WHEN_LABEL, whenDate, type WhenKey } from "@/lib/maintenance/when";
 import PhotoPicker, { type Shot } from "./PhotoPicker";
 
@@ -233,7 +243,12 @@ export default function ReportForm({
           <span className="fx-label">
             More detail <span className="opt">optional</span>
           </span>
-          <textarea value={details} onChange={(e) => setDetails(e.target.value)} placeholder="When it started, what you tried, anything the team should know." rows={2} />
+          <textarea
+            value={details}
+            onChange={(e) => setDetails(e.target.value)}
+            placeholder="When it started, what you tried, anything the team should know."
+            rows={2}
+          />
         </label>
       </section>
 
@@ -354,12 +369,22 @@ export default function ReportForm({
             <input type="date" min={today} value={pickedDate} onChange={(e) => setPickedDate(e.target.value)} />
           </label>
         )}
-        {when === "none" && <p className="fx-hint" style={{ margin: "8px 0 0" }}>The team works to the usual target for how urgent it is.</p>}
+        {when === "none" && (
+          <p className="fx-hint" style={{ margin: "8px 0 0" }}>
+            No due date. The team takes it in queue order; urgent jobs go to the front.
+          </p>
+        )}
         <label className="fx-field" style={{ marginTop: 14 }}>
           <span className="fx-label">
             Best time to work on it <span className="opt">optional</span>
           </span>
-          <input type="text" value={timingNote} onChange={(e) => setTimingNote(e.target.value)} maxLength={200} placeholder="Before 10am, the dining room fills up at lunch" />
+          <input
+            type="text"
+            value={timingNote}
+            onChange={(e) => setTimingNote(e.target.value)}
+            maxLength={200}
+            placeholder="Before 10am, the dining room fills up at lunch"
+          />
         </label>
       </section>
 
@@ -374,7 +399,12 @@ export default function ReportForm({
         <button type="submit" className={`fx-btn block big${priority === "urgent" ? " urgent" : ""}`} disabled={busy}>
           {busy ? "Sending…" : priority === "urgent" ? "Send as urgent" : plan ? "Add to the plan" : "Send to maintenance"}
         </button>
-        {sendsTo && !busy && <p className="fx-sendbar-note">{sendsTo.charAt(0).toUpperCase() + sendsTo.slice(1)}{shots.length ? `, ${shots.length} ${shots.length === 1 ? "photo" : "photos"}` : ""}</p>}
+        {sendsTo && !busy && (
+          <p className="fx-sendbar-note">
+            {sendsTo.charAt(0).toUpperCase() + sendsTo.slice(1)}
+            {shots.length ? `, ${shots.length} ${shots.length === 1 ? "photo" : "photos"}` : ""}
+          </p>
+        )}
       </div>
     </form>
   );
