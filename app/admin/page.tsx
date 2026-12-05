@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createAdminClient, createHubClient } from "@/lib/supabase/admin";
 import { getPerson, hasApp, isAppAdmin, roleIn, signedInEmail } from "@/lib/hub/access";
 import { APPS, type AppKey } from "@/lib/hub/apps";
+import { caddieIsOn } from "@/lib/hub/sites";
 import HubView from "@/components/hub/HubView";
 import { listClientSummaries, listPackages } from "@/lib/lessons/data";
 import { reportStatus } from "@/lib/merch/reminders";
@@ -151,10 +152,11 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   const isSuper = !!person?.isSuper;
   const managesPeople = !!person && (isSuper || (Object.keys(APPS) as AppKey[]).some((a) => isAppAdmin(person, a)));
 
+  const caddieOn = await caddieIsOn();
   const [ev, mhi, cad, sites, reports, lsn, sho, mx] = await Promise.all([
     see("events") ? eventsStats() : null,
     isSuper ? mhiStats() : null,
-    see("caddie") ? caddieStats() : null,
+    see("caddie") && caddieOn ? caddieStats() : null,
     isSuper ? siteSwitches() : Promise.resolve({} as Record<string, boolean>),
     see("merch") ? merchReports() : Promise.resolve([]),
     // Nobody is granted `lessons`, so only a super admin gets this far.
@@ -174,6 +176,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
       ev={ev}
       mhi={mhi}
       cad={cad}
+      caddieOn={caddieOn}
       sites={sites}
       reports={reports}
       lsn={lsn}

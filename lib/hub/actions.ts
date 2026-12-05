@@ -174,6 +174,21 @@ export async function setPersonFlags(email: string, flags: { superAdmin?: boolea
   return done();
 }
 
+/** Super admin only: switch the Caddie Program on or off. */
+export async function setCaddieEnabled(enabled: boolean): Promise<Result> {
+  const actor = await getPerson();
+  if (!actor?.isSuper) return deny();
+  const { error } = await createHubClient()
+    .from("sites")
+    .update({ enabled, updated_by: actor.email, updated_at: new Date().toISOString() })
+    .eq("key", "caddie");
+  if (error) return deny("That didn't save. Try again.");
+  forgetSites();
+  await logActivity({ actor: actor.email, app: "sites", action: enabled ? "site.on" : "site.off", target: "caddie" });
+  revalidatePath("/admin");
+  return done();
+}
+
 /** Super admin only: switch a public site on or off. */
 export async function setSiteEnabled(key: SiteKey, enabled: boolean): Promise<Result> {
   const actor = await getPerson();

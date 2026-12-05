@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import HubTile from "@/components/hub/HubTile";
 import SiteSwitch from "@/components/hub/SiteSwitch";
+import CaddieSwitch from "@/components/hub/CaddieSwitch";
 import type { AppKey, SiteKey } from "@/lib/hub/apps";
 
 // The club hub's markup (app/admin/page.tsx fetches its data and passes it in). Kept apart from the fetching so the
@@ -19,6 +20,8 @@ export interface HubData {
   ev: { events: number; regs: number; ok: boolean } | null;
   mhi: { teams: number; players: number; ok: boolean } | null;
   cad: { caddies: number; open: number; ok: boolean } | null;
+  /** Whether the Caddie Program is switched on (super admin's switch). */
+  caddieOn: boolean;
   sites: Record<string, boolean>;
   reports: { period: { key: string; label: string }; left: number; status: string }[];
   lsn: { clients: number; unpaid: number; pending: number; runningOut: number; ok: boolean } | null;
@@ -47,7 +50,7 @@ const ROLE_LABEL: Record<string, string> = {
   reporter: "reporter",
 };
 
-export default function HubView({ email, isSuper, managesPeople, denied, apps, roles, ev, mhi, cad, sites, reports, lsn, sho, mx }: HubData) {
+export default function HubView({ email, isSuper, managesPeople, denied, apps, roles, ev, mhi, cad, caddieOn, sites, reports, lsn, sho, mx }: HubData) {
   const see = (app: AppKey) => !!apps[app];
   const reportsLate = reports.some((r) => r.status === "overdue");
   const role = (app: AppKey) => {
@@ -397,6 +400,13 @@ export default function HubView({ email, isSuper, managesPeople, denied, apps, r
             />
           )}
         </div>
+
+        {isSuper && (
+          <div className="hub-footnote" style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            <span>Caddie Program (tabled): switched off, its pages and tile are hidden from everyone but you.</span>
+            <CaddieSwitch enabled={caddieOn} />
+          </div>
+        )}
 
         {isSuper && (
           <p className="hub-footnote">
