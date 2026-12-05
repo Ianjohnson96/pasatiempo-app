@@ -112,7 +112,7 @@ tech | reporter), screens at `/admin/fix-me`, installable as its own phone app
   `supabase/migration-maintenance-3.sql` (one additive column) run first.
 - Emails: `lib/maintenance/email.ts` (tested) builds every alert and the
   summary; who gets what is `recipients.ts`. Each is a white sheet under the
-  pine Fix Me bar: the job as a ticket, the four-step track on the reporter's
+  pine Fix Me bar: the job as a ticket with its number as a plaque, as in the app, the four-step track on the reporter's
   emails, the first photo (the report's, or the after photo on "It's fixed")
   as a 30-day signed link made only when an email goes out (`notify.ts`), and
   a line saying why the person got it. The summary opens with the counts at

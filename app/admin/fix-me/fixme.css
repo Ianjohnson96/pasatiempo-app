@@ -3817,3 +3817,30 @@
 .fx-qitem > .fx-qbtns {
   flex: none;
 }
+
+/* Critique pass (Dec 5): red is for urgent and late only, so equipment with
+   open jobs gets an outlined pine badge. Nothing on a phone below 12.5px,
+   and the small links in headings get a full tap height. */
+.fx-badge.work {
+  background: #fff;
+  color: var(--olive-deep);
+  box-shadow: inset 0 0 0 1.5px var(--olive-deep);
+}
+.fx-seg button small {
+  font-size: 12.5px;
+}
+.fx-plan .fx-prio.urgent,
+.fx-ticket-meta .flag.urgent {
+  font-size: 12.5px;
+}
+.fx-h2 .more,
+.fx-h2 .fx-linkbtn {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 2px;
+  font-size: 14.5px;
+}
+.fx-plan-acts button {
+  min-height: 40px;
+}

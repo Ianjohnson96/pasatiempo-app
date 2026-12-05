@@ -142,7 +142,7 @@ export default function EquipmentList({ items, today }: { items: Item[]; today: 
                 </span>
                 <span className="fx-row-side">
                   {i.openCount ? (
-                    <span className="fx-badge red">
+                    <span className="fx-badge work">
                       {i.openCount} open {i.openCount === 1 ? "job" : "jobs"}
                     </span>
                   ) : null}

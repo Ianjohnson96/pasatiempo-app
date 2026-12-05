@@ -67,7 +67,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {warrantyBadge(item, ctx.today)}
-        {open.length > 0 && <span className="fx-badge red">{open.length} open</span>}
+        {open.length > 0 && <span className="fx-badge work">{open.length} open</span>}
         <span className="fx-badge gray">
           {lastYear} {lastYear === 1 ? "repair" : "repairs"} in the last year
         </span>
