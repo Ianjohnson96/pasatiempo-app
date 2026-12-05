@@ -4542,3 +4542,25 @@
   margin-left: -5px;
   color: var(--muted);
 }
+
+/* Email section: the organisers' alerts */
+.ep .email-alerts {
+  border: 0;
+  border-top: 1.5px solid var(--line, #e3ddcc);
+  margin: 18px 0 0;
+  padding: 14px 0 0;
+}
+.ep .email-alerts legend {
+  font-weight: 700;
+  font-size: 15px;
+  padding: 0;
+}
+.ep .email-alerts .check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+}
+.ep .email-alerts .field {
+  margin-top: 10px;
+}

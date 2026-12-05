@@ -69,9 +69,32 @@ records results at `/admin/shootout` (hub app `shootout`, roles admin | staff).
   stale name further along. Results that stop fitting are swept on every save.
 - Players' email addresses are on `shootout.teams` for the result updates; the
   public page gets teams through `publicTeams()`, which drops them.
-- Result emails to every entrant are the next step (not built yet):
-  `recordResult` in `lib/shootout/actions.ts` is where they hook in, using
-  `lib/mail.ts`.
+- **Emails to the players (Dec 5):** Shootout → Emails
+  (`/admin/shootout/<id>/emails`, `EmailsEditor.tsx`, admins). A first result
+  (not a correction) sends "You won" (score, who and when next) and "You lost"
+  to the two teams, and "Next match set" to the team already waiting;
+  "Your match" goes to every team with a match to play when an admin presses
+  Send. Each can be switched off; copies can go to the shop (up to five
+  addresses); the other team's addresses are included only if "Include the
+  other team's email addresses" is on (off by default). Admins edit each
+  email's subject, heading, opening line, button and closing line with
+  fill-ins, live preview and "Send me a test". Built by
+  `lib/shootout/email.ts` (tested), sent from `recordResult` /
+  `sendMatchEmails` in `actions.ts`, best effort (a failed email never fails
+  a result). Stored on `shootout.shootouts.notify`: needs
+  `supabase/migration-shootout-2.sql` (one additive column) run first; until
+  then the defaults still send and only saving the Emails page is refused.
+
+## Event Planner: organiser alerts
+
+Each event can email its organisers when someone signs up, changes their
+registration or cancels (all off by default): "Tell the organisers" in the
+editor's Email section and the Emails card on the event's Manage page, beside
+the confirmation email's wording. Stored on the event's `theme.notify`
+(`OrganiserNotify` in `lib/events/theme.ts`, no migration); addresses blank =
+the event's contact. Built by `lib/events/organiser-email.ts` (tested), sent by
+`alertOrganisers` in `lib/events/actions.ts` (best effort; never fails the
+member's sign-up). Staff changes on the roster don't send alerts.
 
 ## Fix Me (maintenance work orders)
 

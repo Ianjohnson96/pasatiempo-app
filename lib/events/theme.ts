@@ -27,6 +27,32 @@ export interface EventTheme {
   emailSubject?: string;
   emailIntro?: string; // replaces "You're registered for …"
   emailSignOff?: string; // e.g. "— The Men's Club"
+  // Email the organisers when someone signs up, changes or cancels (all off by default).
+  notify?: OrganiserNotify;
+}
+
+/** Which alerts the organisers get, and where; `to` empty = the event's contact. */
+export interface OrganiserNotify {
+  signup?: boolean;
+  change?: boolean;
+  cancel?: boolean;
+  to?: string[];
+}
+
+const NOTIFY_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** A clean OrganiserNotify, or undefined when nothing is on and no address is set. */
+export function parseNotify(raw: unknown): OrganiserNotify | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  const list = Array.isArray(r.to) ? r.to : typeof r.to === "string" ? r.to.split(/[\s,;]+/) : [];
+  const to = [...new Set(list.map((e) => String(e).trim().toLowerCase()).filter((e) => NOTIFY_EMAIL_RE.test(e)))].slice(0, 5);
+  const n: OrganiserNotify = {};
+  if (r.signup === true) n.signup = true;
+  if (r.change === true) n.change = true;
+  if (r.cancel === true) n.cancel = true;
+  if (to.length) n.to = to;
+  return Object.keys(n).length ? n : undefined;
 }
 
 export type HeroStyle = "photo" | "banner" | "plain";
@@ -303,6 +329,8 @@ export function parseTheme(raw: unknown): EventTheme | null {
     const v = wording(r[k], WORDING_LIMITS[k]);
     if (v) t[k] = v;
   }
+  const notify = parseNotify(r.notify);
+  if (notify) t.notify = notify;
   const h = r.headings as Record<string, unknown> | undefined;
   if (h && typeof h === "object") {
     const headings: NonNullable<EventTheme["headings"]> = {};
@@ -460,8 +488,9 @@ export type EmailWords = Partial<Record<(typeof EMAIL_WORD_KEYS)[number], string
  * The look with only the confirmation email's words replaced (blank = the
  * usual words). Everything else on the look is kept; nothing else can be set.
  */
-export function withEmailWording(theme: EventTheme | null, words: EmailWords): EventTheme | null {
+export function withEmailWording(theme: EventTheme | null, words: EmailWords, notify?: OrganiserNotify): EventTheme | null {
   const next: Record<string, unknown> = { ...(theme ?? { preset: "clubhouse" }) };
+  if (notify !== undefined) next.notify = notify;
   for (const k of EMAIL_WORD_KEYS) {
     const v = words[k];
     if (typeof v === "string" && v.trim()) next[k] = v;
