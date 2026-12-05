@@ -41,14 +41,14 @@ export default function LessonCover({ expired }: { expired?: boolean }) {
         </p>
       )}
       <form onSubmit={onSubmit} className="card" style={{ padding: 20, textAlign: "left" }}>
-        <label style={{ display: "block", marginBottom: 12 }}>
-          <div className="empty">Email</div>
-          <input className="field" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={320} />
-        </label>
-        <label style={{ display: "block", marginBottom: 16 }}>
-          <div className="empty">Password</div>
-          <input className="field" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required maxLength={200} />
-        </label>
+        <div className="field">
+          <label>Email</label>
+          <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={320} />
+        </div>
+        <div className="field">
+          <label>Password</label>
+          <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required maxLength={200} />
+        </div>
         {error && <p role="alert" style={{ color: "var(--danger)", marginTop: 0 }}>{error}</p>}
         <button className="btn" type="submit" disabled={busy} style={{ width: "100%" }}>
           {busy ? "Signing in…" : "Sign in"}
@@ -68,11 +68,6 @@ export default function LessonCover({ expired }: { expired?: boolean }) {
           </button>
         )}
       </p>
-      {!linkSent && (
-        <p className="empty" style={{ fontSize: 13 }}>
-          Type your email above first.
-        </p>
-      )}
     </main>
   );
 }

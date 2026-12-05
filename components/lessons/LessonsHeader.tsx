@@ -34,7 +34,8 @@ export default function LessonsHeader({
   waiting,
 }: {
   email: string;
-  active: LessonTab;
+  /** The highlighted tab; null on pages that belong to none (e.g. password). */
+  active: LessonTab | null;
   /** Unanswered review entries, for the badge. */
   waiting: number;
 }) {

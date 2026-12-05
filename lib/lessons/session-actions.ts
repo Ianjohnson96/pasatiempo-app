@@ -27,12 +27,17 @@ export async function signInToLessonBook(
     return { ok: false, error: MISMATCH };
   }
   if (!isLessonOwnerEmail(email, process.env.LESSON_OWNER_EMAIL)) return { ok: false, error: MISMATCH };
-  const { error } = await (await lessonBookClient()).auth.signInWithPassword({
-    email: lessonAlias(email),
-    password,
-  });
-  if (error) return { ok: false, error: MISMATCH };
-  return { ok: true };
+  try {
+    const { error } = await (await lessonBookClient()).auth.signInWithPassword({
+      email: lessonAlias(email),
+      password,
+    });
+    if (error) return { ok: false, error: MISMATCH };
+    return { ok: true };
+  } catch (e) {
+    console.error("Lesson Book sign-in failed:", e instanceof Error ? e.message : "unknown error");
+    return { ok: false, error: MISMATCH };
+  }
 }
 
 /**

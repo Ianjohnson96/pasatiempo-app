@@ -27,14 +27,14 @@ export default function LessonPasswordForm() {
   return (
     <form onSubmit={onSubmit} className="card" style={{ padding: 20 }}>
       <h1 className="section-title" style={{ marginTop: 0 }}>Set your Lesson Book password</h1>
-      <label style={{ display: "block", marginBottom: 12 }}>
-        <div className="empty">New password</div>
-        <input className="field" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} required maxLength={200} />
-      </label>
-      <label style={{ display: "block", marginBottom: 16 }}>
-        <div className="empty">Type it again</div>
-        <input className="field" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} required maxLength={200} />
-      </label>
+      <div className="field">
+        <label>New password</label>
+        <input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} required maxLength={200} />
+        </div>
+      <div className="field">
+        <label>Type it again</label>
+        <input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} required maxLength={200} />
+        </div>
       {error && <p role="alert" style={{ color: "var(--danger)", marginTop: 0 }}>{error}</p>}
       <button className="btn" type="submit" disabled={busy}>{busy ? "Saving…" : "Save password"}</button>
     </form>

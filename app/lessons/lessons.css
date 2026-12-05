@@ -1721,3 +1721,22 @@ a.lb-next .lb-lastnote span {
 .lb-paidchoice {
   margin-top: 10px;
 }
+
+/* The shared stylesheet's text-input rule lists input types and leaves out
+   password, so the Lesson Book's sign-in and set-password fields carry the
+   same look here (scoped to .lb: other screens are unchanged). */
+.lb .field input[type="password"] {
+  width: 100%;
+  font: inherit;
+  padding: 10px 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: #fffdf8;
+  color: var(--ink);
+  min-height: 44px;
+}
+.lb .field input[type="password"]:focus {
+  outline: none;
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px rgba(31, 93, 58, 0.12);
+}

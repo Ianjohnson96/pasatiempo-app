@@ -9,7 +9,7 @@ export default async function LessonPasswordPage() {
   const viewer = await requireLessonBook();
   return (
     <>
-      <LessonsHeader email={viewer.email} active="dashboard" waiting={0} />
+      <LessonsHeader email={viewer.email} active={null} waiting={0} />
       <main className="container" style={{ maxWidth: 460, paddingTop: 24 }}>
         <LessonPasswordForm />
       </main>
