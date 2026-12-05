@@ -400,7 +400,7 @@ if (window.MERCH_HOST){
   $('#acctNm').textContent = who;
   $('#acctAv').textContent = who.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join('');
   $('#acctPop').innerHTML = `<div class="lab" style="padding:8px 10px 4px">Signed in as</div><div style="padding:0 10px 8px;font-size:13px;font-weight:600;overflow-wrap:anywhere">${esc(who)}</div><hr>
-    ${H.base ? '<a href="/admin">All Pasatiempo apps</a>' : ''}${H.me.role === 'owner' ? `<a href="${esc(H.base)}/admin">Load month-end data</a>` : ''}<a href="${esc(H.base)}/account">Change your password</a>
+    ${H.base ? '<a href="/admin">← Club Hub</a>' : ''}${H.me.role === 'owner' ? `<a href="${esc(H.base)}/admin">Load month-end data</a>` : ''}<a href="${esc(H.base)}/account">Change your password</a>
     <form method="post" action="${esc(H.base)}/signout"><button type="submit">Sign out</button></form>`;
 }
 render(); applyMode();

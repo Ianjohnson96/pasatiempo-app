@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import StaffBar from "@/components/hub/StaffBar";
 import { SEASON_LABEL, type Shootout } from "@/lib/shootout/types";
 
 // The staff screens' top bar and, inside one Shootout, its header and tabs.
@@ -7,25 +7,7 @@ import { SEASON_LABEL, type Shootout } from "@/lib/shootout/types";
 export type ShootoutTab = "bracket" | "teams" | "settings";
 
 export function AdminBar({ email }: { email: string }) {
-  return (
-    <div className="sho-admin-bar">
-      <div className="sho-admin-bar-inner">
-        <Link href="/admin" className="home">
-          <Image src="/brand/pasatiempo-logo-1929-reverse.png" alt="" width={18} height={31} />
-          Club Hub
-        </Link>
-        <span className="sep">/</span>
-        <Link href="/admin/shootout">Shootouts</Link>
-        <span className="spacer" />
-        <span className="who">{email}</span>
-        <form action="/auth/signout" method="post" style={{ margin: 0 }}>
-          <button className="btn secondary small" type="submit">
-            Sign out
-          </button>
-        </form>
-      </div>
-    </div>
-  );
+  return <StaffBar app="Shootouts" home="/admin/shootout" email={email} />;
 }
 
 export function ShootoutHead({ s, active, isAdmin, children }: { s: Shootout; active: ShootoutTab; isAdmin: boolean; children?: React.ReactNode }) {

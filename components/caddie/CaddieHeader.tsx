@@ -1,4 +1,5 @@
 import Link from "next/link";
+import StaffBar from "@/components/hub/StaffBar";
 import { getSettings } from "@/lib/caddie/data";
 
 // Shared chrome for the three caddie admin screens. A server component — it
@@ -51,20 +52,7 @@ export default async function CaddieHeader({
   );
   return (
     <>
-      <div className="appbar">
-        <div className="appbar-inner">
-          <Link href="/admin" className="brand">
-            <span className="mark">P</span> Pasatiempo Admin
-          </Link>
-          <span className="spacer" />
-          <span className="navlink">{email}</span>
-          <form action="/auth/signout" method="post" style={{ margin: 0 }}>
-            <button className="btn secondary small" type="submit">
-              Sign out
-            </button>
-          </form>
-        </div>
-      </div>
+      <StaffBar app="Caddie Program" home="/admin/caddie" email={email} />
 
       <div className="container" style={{ paddingBottom: 0 }}>
         <div className="seg" style={{ marginTop: 18 }}>

@@ -32,7 +32,7 @@ export default async function FixMeLayout({ children }: { children: React.ReactN
           </Link>
           <span className="spacer" />
           <Link href="/admin" className="fx-top-link">
-            Club Hub
+            ← Club Hub
           </Link>
         </div>
       </header>
