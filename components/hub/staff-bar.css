@@ -2,28 +2,32 @@
    looks the same under the Event Planner's `.ep` scope and everywhere else.
    Values mirror the Event Planner's own app bar. Fonts use the planner's
    variables when present and fall back to similar system faces otherwise. */
-.staffbar {
+.appbar.staffbar {
   --sb-club: #173a2a;
   --sb-ivory: #f5f1e6;
   --sb-brass: #a2814a;
   --sb-brass-soft: #d4c29a;
-  --sb-serif: var(--font-display), "EB Garamond", Garamond, Georgia, serif;
-  --sb-sans: var(--font-text), "Libre Franklin", "Helvetica Neue", Arial, sans-serif;
+  --sb-serif: var(--font-display, "EB Garamond"), "EB Garamond", Garamond, Georgia, serif;
+  --sb-sans: var(--font-text, "Libre Franklin"), "Libre Franklin", "Helvetica Neue", Arial, sans-serif;
   background: var(--sb-club);
   color: var(--sb-ivory);
   box-shadow: none;
   border-bottom: 1px solid rgba(162, 129, 74, 0.55);
 }
-.staffbar .appbar-inner {
+.appbar.staffbar .appbar-inner {
   max-width: var(--maxw);
   margin: 0 auto;
   padding: 0 32px;
   min-height: 68px;
   gap: 28px;
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
 }
-.staffbar .brand {
+.appbar.staffbar .brand {
+  min-width: 0;
+  flex-shrink: 1;
+  white-space: nowrap;
   display: flex;
   gap: 12px;
   align-items: center;
@@ -32,26 +36,28 @@
   min-height: 44px;
   text-decoration: none;
 }
-.staffbar .brand img {
+.appbar.staffbar .brand img {
   height: 34px;
 }
-.staffbar .brand-word {
+.appbar.staffbar .brand-word {
+  white-space: nowrap;
   font-family: var(--sb-serif);
   font-size: 24px;
   font-weight: 500;
   letter-spacing: 0.005em;
   line-height: 1;
 }
-.staffbar .brand-sub {
+.appbar.staffbar .brand-sub {
   align-self: center;
   padding-left: 12px;
   border-left: 1px solid rgba(212, 194, 154, 0.45);
   font: 600 10.5px/18px var(--sb-sans);
   letter-spacing: 0.2em;
+  white-space: nowrap;
   text-transform: uppercase;
   color: var(--sb-brass-soft);
 }
-.staffbar .spacer {
+.appbar.staffbar .spacer {
   flex: 1;
 }
 .staffbar-nav {
@@ -59,13 +65,13 @@
   align-items: center;
   gap: 24px;
 }
-.staffbar .navlink,
-.staffbar form {
+.appbar.staffbar .navlink,
+.appbar.staffbar form {
   font: 600 11.5px/1 var(--sb-sans);
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
-.staffbar .navlink {
+.appbar.staffbar .navlink {
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
@@ -77,11 +83,11 @@
   background-position: 0 calc(100% - 10px);
   background-size: 0 2px;
 }
-.staffbar .navlink:hover {
+.appbar.staffbar .navlink:hover {
   color: var(--sb-ivory);
   background-size: 100% 2px;
 }
-.staffbar .u-email {
+.appbar.staffbar .u-email {
   text-transform: none;
   letter-spacing: 0;
   font-size: 13px;
@@ -89,15 +95,15 @@
   color: rgba(245, 241, 230, 0.62);
   background: none;
 }
-.staffbar form button.navlink {
+.appbar.staffbar form button.navlink {
   padding: 0;
   border: none;
   cursor: pointer;
   color: rgba(245, 241, 230, 0.82);
   background-color: transparent;
 }
-.staffbar a:focus-visible,
-.staffbar button:focus-visible {
+.appbar.staffbar a:focus-visible,
+.appbar.staffbar button:focus-visible {
   outline: 2px solid var(--sb-brass-soft);
   outline-offset: 2px;
 }
@@ -109,7 +115,7 @@
   padding: 14px 32px 0;
 }
 .staffbar-sub a {
-  font: 600 11.5px/1 var(--sb-sans, "Libre Franklin", Arial, sans-serif);
+  font: 600 11.5px/1 var(--font-text, "Libre Franklin"), "Helvetica Neue", Arial, sans-serif;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: #173a2a;
@@ -119,47 +125,64 @@
   text-decoration: underline;
 }
 
-@media (max-width: 760px) {
-  .staffbar .appbar-inner {
+/* One line at every width. The email goes first (below 720px), then the app
+   name (below 600px); "← Club Hub" and Sign out always stay. The Event
+   Planner's own `.ep .appbar` small-screen rules are overridden here by the
+   higher-specificity selectors. */
+@media (max-width: 720px) {
+  .appbar.staffbar .appbar-inner {
     padding: 0 16px;
     gap: 16px;
     min-height: 60px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
   }
-  .staffbar .brand-word {
+  .appbar.staffbar .brand-word {
     font-size: 21px;
   }
-  .staffbar-nav {
+  .appbar.staffbar .u-email {
+    display: none;
+  }
+  .appbar.staffbar .staffbar-nav {
     gap: 16px;
   }
 }
-@media (max-width: 560px) {
-  .staffbar .appbar-inner {
-    flex-wrap: nowrap;
+@media (max-width: 600px) {
+  .appbar.staffbar .appbar-inner {
     gap: 14px;
     padding: 0 14px;
   }
-  .staffbar .brand {
+  .appbar.staffbar .brand {
     gap: 10px;
   }
-  .staffbar .brand img {
+  .appbar.staffbar .brand img {
     height: 30px;
   }
-  .staffbar .brand-word {
+  .appbar.staffbar .brand-word {
     font-size: 20px;
   }
-  /* The app name and email are non-essential on a phone. */
-  .staffbar .brand-sub,
-  .staffbar .u-email {
+  .appbar.staffbar .brand-sub {
     display: none;
   }
-  .staffbar .navlink,
-  .staffbar form {
+  .appbar.staffbar .navlink,
+  .appbar.staffbar form {
     font-size: 10.5px;
     letter-spacing: 0.12em;
   }
   /* "All events" stays hidden on phones, as before: the brand links there. */
   .staffbar-sub {
     display: none;
+  }
+}
+/* Very small phones: keep the logo mark, drop the word beside it. */
+@media (max-width: 420px) {
+  .appbar.staffbar .appbar-inner {
+    gap: 10px;
+    padding: 0 12px;
+  }
+  .appbar.staffbar .brand-word {
+    display: none;
+  }
+  .appbar.staffbar .staffbar-nav {
+    gap: 12px;
   }
 }

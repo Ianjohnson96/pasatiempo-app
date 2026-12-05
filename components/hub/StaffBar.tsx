@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { display, text } from "@/components/events/fonts";
 import "./staff-bar.css";
 
 // The one top bar every staff app shares: the app's own name on the left, the
 // same "← Club Hub" link in the same place, then who is signed in. Public pages
-// never render it.
+// never render it. It loads the Event Planner's two faces itself (the font
+// variables sit on the bar), so it looks the same outside the planner's scope.
 export default function StaffBar({
   app,
   home,
@@ -14,7 +16,7 @@ export default function StaffBar({
   email: string | null;
 }) {
   return (
-    <header className="appbar staffbar">
+    <header className={`appbar staffbar ${display.variable} ${text.variable}`}>
       <div className="appbar-inner">
         <Link href={home} className="brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
