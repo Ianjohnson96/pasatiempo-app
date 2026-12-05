@@ -4300,3 +4300,36 @@
     animation: none;
   }
 }
+
+/* "See Fix Me as": the bar at the top of every screen, inside the top bar,
+   while an admin views as a tech or a reporter. Sand, so it can't be taken
+   for part of the app. */
+.fx-viewbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 16px;
+  background: var(--sand-bright);
+  color: var(--pine);
+  font-size: 14.5px;
+  line-height: 1.35;
+}
+.fx-viewbar button {
+  flex: none;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--pine);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+@media (min-width: 960px) {
+  .fx:has(.fx-viewbar) .fx-tabs {
+    top: 112px;
+  }
+}

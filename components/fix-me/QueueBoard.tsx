@@ -105,26 +105,33 @@ export default function QueueBoard({
       </h2>
       {line.length ? (
         <ol className={`fx-list fx-queue${ordering ? " ordering" : ""}`} aria-busy={pending}>
-          {line.map((w, i) => (
-            <li key={w.id} className="fx-qitem" hidden={hideFirst && i === 0 && !ordering}>
-              <JobRow wo={w} people={people} today={today} />
-              {canWork && i === 0 && !ordering && <QuickStep wo={w} />}
-              {canReorder && ordering && (
-                <span className="fx-qbtns">
-                  <button type="button" disabled={pending || i === 0} onClick={() => move(w.id, "up")} aria-label={`Move job ${w.number} up`}>
-                    <span className="up">
-                      <Icon name="chevron" />
-                    </span>
-                  </button>
-                  <button type="button" disabled={pending || i === line.length - 1} onClick={() => move(w.id, "down")} aria-label={`Move job ${w.number} down`}>
-                    <span className="down">
-                      <Icon name="chevron" />
-                    </span>
-                  </button>
-                </span>
-              )}
-            </li>
-          ))}
+          {line.map((w, i) =>
+            hideFirst && i === 0 && !ordering ? null : (
+              <li key={w.id} className="fx-qitem">
+                <JobRow wo={w} people={people} today={today} />
+                {canWork && i === 0 && !ordering && <QuickStep wo={w} />}
+                {canReorder && ordering && (
+                  <span className="fx-qbtns">
+                    <button type="button" disabled={pending || i === 0} onClick={() => move(w.id, "up")} aria-label={`Move job ${w.number} up`}>
+                      <span className="up">
+                        <Icon name="chevron" />
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={pending || i === line.length - 1}
+                      onClick={() => move(w.id, "down")}
+                      aria-label={`Move job ${w.number} down`}
+                    >
+                      <span className="down">
+                        <Icon name="chevron" />
+                      </span>
+                    </button>
+                  </span>
+                )}
+              </li>
+            ),
+          )}
         </ol>
       ) : (
         <p className="fx-qempty">

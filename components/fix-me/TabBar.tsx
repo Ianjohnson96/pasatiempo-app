@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+import { setView } from "@/lib/maintenance/actions";
 import Icon, { type IconName } from "./Icon";
 
 // Fix Me's navigation: a bottom tab bar on phones (Report in the middle, in
@@ -35,12 +37,7 @@ export default function TabBar() {
     <nav className="fx-tabs" aria-label="Fix Me">
       <div className="fx-tabs-inner">
         {tabs.map((t) => (
-          <Link
-            key={t.href}
-            href={t.href}
-            className={t.report ? "fx-tab fx-tab-report" : "fx-tab"}
-            aria-current={t.match(path) ? "page" : undefined}
-          >
+          <Link key={t.href} href={t.href} className={t.report ? "fx-tab fx-tab-report" : "fx-tab"} aria-current={t.match(path) ? "page" : undefined}>
             {t.report ? (
               <span className="fx-tab-plus">
                 <Icon name="plus" />
@@ -53,5 +50,27 @@ export default function TabBar() {
         ))}
       </div>
     </nav>
+  );
+}
+
+/** Shown on every screen while an admin sees Fix Me as a tech or a reporter. */
+export function ViewBanner({ as }: { as: "tech" | "reporter" }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  async function back() {
+    setBusy(true);
+    await setView(null);
+    setBusy(false);
+    router.refresh();
+  }
+  return (
+    <div className="fx-viewbar" role="status">
+      <span>
+        <b>Seeing Fix Me as {as === "tech" ? "a tech" : "a reporter"}.</b> What you do is real and shows your name.
+      </span>
+      <button type="button" onClick={back} disabled={busy}>
+        {busy ? "Switching…" : "Back to admin"}
+      </button>
+    </div>
   );
 }

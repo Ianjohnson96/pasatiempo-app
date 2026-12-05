@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AppSettings, AreasEditor, MyAlerts } from "@/components/fix-me/SettingsForms";
+import { AppSettings, AreasEditor, MyAlerts, ViewAs } from "@/components/fix-me/SettingsForms";
 import { db, listAreas } from "@/lib/maintenance/data";
 import { mailProvider } from "@/lib/mail";
 import { vapidPublicKey } from "@/lib/maintenance/notify";
@@ -33,6 +33,7 @@ export default async function SettingsPage() {
       </Link>
       <h1 className="fx-h1">Settings</h1>
       <p className="fx-sub">{ctx.admin ? "Your alerts, and how Fix Me runs for everyone." : "How Fix Me reaches you."}</p>
+      {ctx.realRole === "admin" && <ViewAs current={ctx.role} />}
       <MyAlerts vapidKey={vapidPublicKey()} prefs={prefs} />
       {ctx.admin && (
         <>

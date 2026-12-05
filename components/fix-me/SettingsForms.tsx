@@ -2,14 +2,53 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { saveArea, savePrefs, saveSettings, sendSummaryNow } from "@/lib/maintenance/actions";
+import { saveArea, savePrefs, saveSettings, sendSummaryNow, setView } from "@/lib/maintenance/actions";
 import { WEEKDAY_LONG } from "@/lib/maintenance/schedule";
 import { INCLUDE_LABEL, RECIPIENTS_LABEL, type MxSettings, type SummaryFrequency, type SummaryRecipients } from "@/lib/maintenance/settings";
-import { DEPARTMENT_LABEL, DEPARTMENTS, PRIORITIES, PRIORITY_LABEL, type Area, type Department } from "@/lib/maintenance/types";
+import { DEPARTMENT_LABEL, DEPARTMENTS, PRIORITIES, PRIORITY_LABEL, type Area, type Department, type MxRole } from "@/lib/maintenance/types";
 import { usePush } from "./InstallCard";
 
 // Settings: your own alerts (everyone), and for admins, the summary email,
 // default due dates and the list of areas.
+
+/** Admins: see and use Fix Me as Patrick's team or as a reporter does, to check it works for them. */
+export function ViewAs({ current }: { current: MxRole }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const views: { v: "tech" | "reporter" | null; role: MxRole; label: string; hint: string }[] = [
+    { v: null, role: "admin", label: "Yourself", hint: "As an admin" },
+    { v: "tech", role: "tech", label: "A tech", hint: "Patrick's screens" },
+    { v: "reporter", role: "reporter", label: "A reporter", hint: "Staff who report" },
+  ];
+  async function pick(v: "tech" | "reporter" | null) {
+    setBusy(true);
+    setError(null);
+    const r = await setView(v);
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    router.push("/admin/fix-me");
+    router.refresh();
+  }
+  return (
+    <div className="fx-card">
+      <h2 className="fx-card-title">See Fix Me as</h2>
+      <p className="fx-hint" style={{ marginTop: 0 }}>
+        Check how Fix Me looks and works for the techs or for staff who report. You get their screens and buttons, and what you do is real: a job you start
+        shows you on it. A bar at the top takes you back.
+      </p>
+      <div className="fx-seg stack-sm" style={{ "--n": 3 } as React.CSSProperties} role="group" aria-label="See Fix Me as">
+        {views.map((x) => (
+          <button key={x.role} type="button" aria-pressed={current === x.role} disabled={busy} onClick={() => pick(x.v)}>
+            {x.label}
+            <small>{x.hint}</small>
+          </button>
+        ))}
+      </div>
+      {error && <div className="fx-notice err">{error}</div>}
+    </div>
+  );
+}
 
 export function MyAlerts({ vapidKey, prefs }: { vapidKey: string | null; prefs: { push: boolean; email: boolean; digest: boolean } }) {
   const push = usePush(vapidKey);
