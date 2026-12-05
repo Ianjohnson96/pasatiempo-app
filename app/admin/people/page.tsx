@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createHubClient } from "@/lib/supabase/admin";
 import { getPerson, isAppAdmin } from "@/lib/hub/access";
 import { APP_KEYS, type AppKey } from "@/lib/hub/apps";
+import StaffBar from "@/components/hub/StaffBar";
 import PeopleManager, { type PersonRow } from "@/components/hub/PeopleManager";
 
 export const dynamic = "force-dynamic";
@@ -40,18 +40,7 @@ export default async function PeoplePage() {
 
   return (
     <>
-      <div className="appbar">
-        <div className="appbar-inner">
-          <Link href="/admin" className="brand">
-            <span className="mark">P</span> Pasatiempo Admin
-          </Link>
-          <span className="spacer" />
-          <Link href="/admin" className="navlink">
-            Dashboard
-          </Link>
-          <span className="navlink">{me.email}</span>
-        </div>
-      </div>
+      <StaffBar app="People & access" home="/admin/people" email={me.email} />
       <main className="container">
         <div className="page-head">
           <div>

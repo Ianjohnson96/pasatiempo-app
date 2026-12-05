@@ -1,4 +1,5 @@
 import Link from "next/link";
+import StaffBar from "@/components/hub/StaffBar";
 
 export default function AppBar({
   admin = false,
@@ -7,26 +8,26 @@ export default function AppBar({
   admin?: boolean;
   email?: string | null;
 }) {
+  if (admin) {
+    return (
+      <>
+        <StaffBar app="Event Planner" home="/admin/events" email={email ?? null} />
+        <nav className="staffbar-sub" aria-label="Event Planner">
+          <Link href="/admin/events">All events</Link>
+        </nav>
+      </>
+    );
+  }
   return (
     <header className="appbar">
       <div className="appbar-inner">
-        <Link href={admin ? "/admin/events" : "/"} className="brand">
+        <Link href="/" className="brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo-mark.png" alt="" />
           <span className="brand-word">Pasatiempo</span>
           <span className="brand-sub">Event Planner</span>
         </Link>
         <span className="spacer" />
-        {admin && (
-          <nav className="appbar-nav" aria-label="Event Planner">
-            <Link href="/admin" className="navlink">
-              ← Club Hub
-            </Link>
-            <Link href="/admin/events" className="navlink">
-              All events
-            </Link>
-          </nav>
-        )}
         {email && (
           <>
             <span className="navlink u-email" style={{ opacity: 0.85 }}>

@@ -46,7 +46,7 @@ export default async function FixMeLayout({ children }: { children: React.ReactN
             <span>{ctx.realRole === "admin" ? "Settings" : "My alerts"}</span>
           </Link>
           <Link href="/admin" className="fx-top-link">
-            Club Hub
+            ← Club Hub
           </Link>
         </div>
       </header>

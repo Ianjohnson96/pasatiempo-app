@@ -24,7 +24,7 @@ function buildOne(
   players: Player[],
   teamAnswers: Answers,
   status: "confirmed" | "waitlist",
-  pageUrl: string | null,
+  manageUrl: string | null,
 ): Mail {
   const words = pageSettings(event).email;
   const waitlist = status === "waitlist";
@@ -34,6 +34,7 @@ function buildOne(
     ...(event.location ? [{ label: "Where", lines: [event.location] }] : []),
     { label: "Team", lines: [teamName(players)] },
   ];
+  const enteredBy = recipient === players[0];
   const yours = [
     ...(recipient.ghin.trim() ? [{ label: "Your GHIN #", value: recipient.ghin.trim() }] : []),
     ...answerRows(
@@ -59,12 +60,14 @@ function buildOne(
       ? "Your team is on the waitlist; we'll be in touch if a spot opens."
       : (words.intro ?? "Your team is confirmed."),
     details,
-    note: recipient !== players[0] ? `${players[0].name} entered this team for you.` : undefined,
+    note: enteredBy
+      ? undefined
+      : `${players[0].name} entered this team for you. To change or withdraw, ask ${players[0].name} or the golf shop.`,
     sections: [
       { title: "Your details", rows: yours },
       { title: "Team answers", rows: team },
     ],
-    ...closingParts(event, status, pageUrl, "change or withdraw"),
+    ...closingParts(event, status, enteredBy ? manageUrl : null, "change or withdraw"),
   });
 }
 
@@ -73,8 +76,9 @@ export function teamEmails(
   players: Player[],
   teamAnswers: Answers,
   status: "confirmed" | "waitlist",
-  pageUrl: string | null = null,
+  manageUrl: string | null = null,
 ): Mail[] {
-  // the entering member first; players are stored in seat order
-  return players.map((p) => buildOne(event, p, players, teamAnswers, status, pageUrl));
+  // The entering member (players[0]) gets the private manage link; the others
+  // are told to ask them or the golf shop. Players are stored in seat order.
+  return players.map((p) => buildOne(event, p, players, teamAnswers, status, manageUrl));
 }

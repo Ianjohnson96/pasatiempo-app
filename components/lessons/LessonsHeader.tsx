@@ -34,7 +34,8 @@ export default function LessonsHeader({
   waiting,
 }: {
   email: string;
-  active: LessonTab;
+  /** The highlighted tab; null on pages that belong to none (e.g. password). */
+  active: LessonTab | null;
   /** Unanswered review entries, for the badge. */
   waiting: number;
 }) {
@@ -42,12 +43,12 @@ export default function LessonsHeader({
     <>
       <div className="appbar">
         <div className="appbar-inner">
-          <Link href="/admin" className="brand">
+          <Link href="/lessons" className="brand">
             <span className="mark">P</span> Lesson Book
           </Link>
           <span className="spacer" />
           <span className="navlink u-email">{email}</span>
-          <form action="/auth/signout" method="post" style={{ margin: 0 }}>
+          <form action="/lessons/signout" method="post" style={{ margin: 0 }}>
             <button className="btn secondary small" type="submit">
               Sign out
             </button>

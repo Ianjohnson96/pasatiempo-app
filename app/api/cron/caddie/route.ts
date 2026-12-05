@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { caddieIsOn } from "@/lib/hub/sites";
 import { getSettings } from "@/lib/caddie/data";
 import { escalateTierOffers, processBoard, remindUpcomingLoops } from "@/lib/caddie/push";
 
@@ -28,6 +29,7 @@ export async function GET(request: NextRequest) {
   if (!authorised(request)) {
     return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   }
+  if (!(await caddieIsOn())) return NextResponse.json({ ok: true, skipped: "switched off" });
 
   const supa = createAdminClient("caddie");
 

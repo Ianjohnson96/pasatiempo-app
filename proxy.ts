@@ -2,8 +2,10 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { sectionForHost, isAdminHost, SECTIONS } from "@/lib/sections";
 import { siteForPath } from "@/lib/hub/apps";
-import { isSuperAdmin, siteIsOn } from "@/lib/hub/sites";
+import { caddieIsOn, isSuperAdmin, siteIsOn } from "@/lib/hub/sites";
+import { caddieSwitchApplies } from "@/lib/hub/caddie-switch";
 import { safeNext } from "@/lib/hub/next";
+import { LESSON_COOKIE } from "@/lib/lessons/owner";
 
 // ===========================================================================
 // Proxy (Next.js 16's renamed "middleware"). Two jobs:
@@ -122,6 +124,41 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  // --- 2-lessons) The Lesson Book has its own session and cookie. Refresh it on
+  //        /lessons paths, writing any renewed cookies onto the same response.
+  //        Not a gate: the cover page at /lessons must open without a login.
+  if (internalPath === "/lessons" || internalPath.startsWith("/lessons/")) {
+    const lessonSupabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookieOptions: { name: LESSON_COOKIE },
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
+          },
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value }) =>
+              request.cookies.set(name, value),
+            );
+            // Rebuild the response so the forwarded request headers carry the
+            // renewed lesson cookie (the Server Component must see it), and
+            // keep anything the hub refresh already put on the old response.
+            const previous = response;
+            response = NextResponse.next({ request });
+            previous.cookies
+              .getAll()
+              .forEach((c) => response.cookies.set(c));
+            cookiesToSet.forEach(({ name, value, options }) =>
+              response.cookies.set(name, value, options),
+            );
+          },
+        },
+      },
+    );
+    await lessonSupabase.auth.getUser();
+  }
+
   // Helper: carry any refreshed auth cookies onto a redirect/rewrite response.
   const withCookies = (res: NextResponse) => {
     response.cookies.getAll().forEach((c) => res.cookies.set(c));
@@ -135,6 +172,13 @@ export async function proxy(request: NextRequest) {
   //         Visitors get the "not available" page; super admins still see it.
   const site = isAdminPath(internalPath) ? null : siteForPath(internalPath);
   if (site && !(await siteIsOn(site)) && !(await isSuperAdmin(user?.email))) {
+    url.pathname = "/unavailable";
+    return withCookies(NextResponse.rewrite(url, { request }));
+  }
+
+  // --- 2b) The Caddie Program, switched off -------------------------------
+  //         Same "not available" page; the super admin still gets in.
+  if (caddieSwitchApplies(internalPath) && !(await caddieIsOn()) && !(await isSuperAdmin(user?.email))) {
     url.pathname = "/unavailable";
     return withCookies(NextResponse.rewrite(url, { request }));
   }

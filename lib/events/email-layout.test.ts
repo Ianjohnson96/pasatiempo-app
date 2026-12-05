@@ -33,7 +33,7 @@ describe("renderEmail: plain text", () => {
       "Dietary needs: Vegetarian",
       "Jackets suggested.\nThe bar opens at 6.",
       "— The Social Committee",
-      'To change or cancel, open https://club.test/events/e/holiday-dinner and choose "Manage my registration".',
+      'To change or cancel, open https://club.test/events/e/holiday-dinner.',
       "Questions? Contact Ian Johnson at ijohnson@club.test.",
     ];
     let at = -1;

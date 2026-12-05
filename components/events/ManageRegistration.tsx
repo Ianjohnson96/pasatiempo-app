@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   cancelMyRegistration,
-  lookupMyRegistrations,
   updateMyRegistration,
   type MyRegistration,
 } from "@/lib/events/actions";
@@ -142,13 +141,20 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-// Attendee self-service: look up by the email you registered with, then edit
-// your own sign-up — dates, party size, guests, contact details — or cancel.
-export default function ManageRegistration({ event }: { event: EventRec }) {
-  const slug = event.slug;
-  const [open, setOpen] = useState(false);
-  const [email, setEmail] = useState("");
-  const [regs, setRegs] = useState<MyRegistration[] | null>(null);
+// Attendee self-service, reached from the private link in their emails: edit
+// your own sign-up (dates, party size, guests, contact details) or cancel.
+// The token in the link is what identifies the entry; nothing here asks for an
+// email.
+export default function ManageRegistration({
+  event,
+  token,
+  registration,
+}: {
+  event: EventRec;
+  token: string;
+  registration: MyRegistration;
+}) {
+  const [regs, setRegs] = useState<MyRegistration[]>([registration]);
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -162,43 +168,18 @@ export default function ManageRegistration({ event }: { event: EventRec }) {
   const [dSlots, setDSlots] = useState<string[]>([]);
   const [dAnswers, setDAnswers] = useState<Record<string, string>>({});
 
-  // "Change or cancel" on a confirmation opens this panel with the email
-  // already filled in; the member still presses Look up.
-  const lookupBtn = useRef<HTMLButtonElement>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const [prefilled, setPrefilled] = useState(0);
-  useEffect(() => {
-    const onManage = (e: Event) => {
-      const em = (e as CustomEvent<{ email?: string }>).detail?.email ?? "";
-      setOpen(true);
-      setEmail(em);
-      setPrefilled((n) => n + 1);
-    };
-    window.addEventListener("ep:manage", onManage);
-    return () => window.removeEventListener("ep:manage", onManage);
-  }, []);
-  useEffect(() => {
-    if (!prefilled) return;
-    rootRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    lookupBtn.current?.focus({ preventScroll: true });
-  }, [prefilled]);
-
-  async function refresh(quiet = false) {
-    const res = await lookupMyRegistrations(slug, email);
-    if (!res.ok) {
-      if (!quiet) setError(res.error ?? "Something went wrong.");
-      return;
-    }
-    setRegs(res.registrations ?? []);
-  }
-
-  async function lookup(e: React.FormEvent) {
-    e.preventDefault();
-    setError("");
-    setNote("");
-    setBusy(true);
-    await refresh();
-    setBusy(false);
+  // Reflect a saved edit locally; the server has already checked everything.
+  function applyEdit(patch: Partial<MyRegistration>) {
+    setRegs((rs) =>
+      rs.map((r) => {
+        const next = { ...r, ...patch };
+        next.slots = next.slotIds
+          .map((id) => event.slots.find((s) => s.id === id))
+          .filter((s): s is NonNullable<typeof s> => !!s)
+          .map((s) => ({ id: s.id, label: formatSlot(s) }));
+        return next;
+      }),
+    );
   }
 
   function startEdit(r: MyRegistration) {
@@ -217,15 +198,16 @@ export default function ManageRegistration({ event }: { event: EventRec }) {
     );
   }
 
-  async function saveEdit(regId: string) {
+  async function saveEdit() {
     setBusy(true);
     setError("");
     const size = Math.max(1, parseInt(dParty, 10) || 1);
-    const res = await updateMyRegistration(slug, email, regId, {
+    const guestNames = dGuests.slice(0, Math.max(0, size - 1));
+    const res = await updateMyRegistration(token, {
       name: dName,
       phone: dPhone,
       partySize: size,
-      guestNames: dGuests.slice(0, Math.max(0, size - 1)),
+      guestNames,
       slotIds: dSlots,
       answers: dAnswers,
     });
@@ -234,7 +216,14 @@ export default function ManageRegistration({ event }: { event: EventRec }) {
       setError(res.error ?? "Could not save your changes.");
       return;
     }
-    await refresh(true);
+    applyEdit({
+      name: dName.trim(),
+      phone: dPhone.trim(),
+      partySize: size,
+      guestNames,
+      slotIds: dSlots,
+      answers: dAnswers,
+    });
     setBusy(false);
     setEditing(null);
     setNote("Your registration was updated. See you out there!");
@@ -246,7 +235,7 @@ export default function ManageRegistration({ event }: { event: EventRec }) {
     team: TeamInput,
     phone: string,
   ): Promise<string | null> {
-    const res = await updateMyRegistration(slug, email, r.id, {
+    const res = await updateMyRegistration(token, {
       name: team.players[0]?.name ?? r.name,
       phone,
       partySize: 1,
@@ -256,7 +245,7 @@ export default function ManageRegistration({ event }: { event: EventRec }) {
       team,
     });
     if (!res.ok) return res.error ?? "Could not save your changes.";
-    await refresh(true);
+    applyEdit({ name: team.players[0]?.name ?? r.name, phone, players: team.players, answers: team.teamAnswers });
     return null;
   }
 
@@ -265,92 +254,33 @@ export default function ManageRegistration({ event }: { event: EventRec }) {
     if (!confirm(team ? "Cancel this entry entirely?" : "Cancel this registration entirely?"))
       return;
     setBusy(true);
-    const res = await cancelMyRegistration(slug, email, regId);
+    const res = await cancelMyRegistration(token);
     setBusy(false);
     if (!res.ok) return setError(res.error ?? "Could not cancel.");
     setNote("Your registration was cancelled.");
-    setRegs((rs) => (rs ?? []).filter((r) => r.id !== regId));
+    setRegs((rs) => rs.filter((r) => r.id !== regId));
   }
 
   const size = Math.max(1, parseInt(dParty, 10) || 1);
   const guestCount = Math.max(0, size - 1);
   const isSlots = event.scheduleMode === "slots" && event.slots.length > 0;
 
-  // ---- Big, obvious entry point ------------------------------------------
-  if (!open) {
-    return (
-      <div className="manage-cta" ref={rootRef}>
-        <div className="mc-text">
-          <div className="mc-title">Already signed up?</div>
-          <p>
-            {event.type === "tournament"
-              ? "Update your team's details or withdraw"
-              : event.scheduleMode === "slots"
-                ? "Change your dates, update your party, or cancel"
-                : event.allowGuests
-                  ? "Update your party or guests, or cancel"
-                  : "Update your details or cancel"}{" "}
-            &mdash; all you need is the email you{" "}
-            {event.type === "tournament" ? "entered with" : "registered with"}.
-          </p>
-        </div>
-        <button className="btn secondary block mc-btn" onClick={() => setOpen(true)}>
-          Manage my registration
-        </button>
-      </div>
-    );
-  }
-
   return (
-    <div className="card manage-open" style={{ marginTop: 22 }} ref={rootRef}>
+    <div className="card manage-open" style={{ marginTop: 22 }}>
       <div className="page-head" style={{ marginBottom: 12 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 22 }}>Manage my registration</h2>
-          <div className="sub">
-            Enter the email you signed up with to find your registration.
-          </div>
         </div>
-        <span className="spacer" />
-        <button className="btn ghost small" onClick={() => setOpen(false)}>
-          Close
-        </button>
       </div>
 
       {error && <div className="notice err">{error}</div>}
       {note && <div className="notice ok">{note}</div>}
 
-      <form onSubmit={lookup}>
-        <div className="field" style={{ marginBottom: 10 }}>
-          <label>Your email</label>
-          <div className="row">
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              required
-            />
-            <button
-              ref={lookupBtn}
-              className="btn"
-              type="submit"
-              disabled={busy}
-              style={{ flex: "0 0 auto" }}
-            >
-              {busy ? "…" : "Find my registration"}
-            </button>
-          </div>
-        </div>
-      </form>
-
-      {regs && regs.length === 0 && (
-        <p className="muted">
-          No active registration found for that email. Double-check the address,
-          or sign up above.
-        </p>
+      {regs.length === 0 && !note && (
+        <p className="muted">This entry is no longer active.</p>
       )}
 
-      {regs?.map((r) => (
+      {regs.map((r) => (
         <div key={r.id} className="mc-reg">
           {event.type === "tournament" && r.players ? (
             <TeamRegistration
@@ -459,7 +389,7 @@ export default function ManageRegistration({ event }: { event: EventRec }) {
               )}
 
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button className="btn" disabled={busy} onClick={() => saveEdit(r.id)}>
+                <button className="btn" disabled={busy} onClick={() => saveEdit()}>
                   {busy ? "Saving…" : "Save changes"}
                 </button>
                 <button

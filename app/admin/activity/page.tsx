@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createHubClient } from "@/lib/supabase/admin";
 import { requireSuper } from "@/lib/hub/access";
+import StaffBar from "@/components/hub/StaffBar";
 import { APPS, SITES } from "@/lib/hub/apps";
 
 export const dynamic = "force-dynamic";
@@ -73,17 +74,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <div className="appbar">
-        <div className="appbar-inner">
-          <Link href="/admin" className="brand">
-            <span className="mark">P</span> Pasatiempo Admin
-          </Link>
-          <span className="spacer" />
-          <Link href="/admin" className="navlink">Dashboard</Link>
-          <Link href="/admin/people" className="navlink">People &amp; access</Link>
-          <span className="navlink">{me.email}</span>
-        </div>
-      </div>
+      <StaffBar app="Activity" home="/admin/activity" email={me.email} />
       <main className="container">
         <div className="page-head">
           <div>

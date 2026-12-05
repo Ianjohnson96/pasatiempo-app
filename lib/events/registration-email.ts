@@ -13,7 +13,11 @@ import type { Answers, CustomField, EventRec } from "./types";
 
 export { esc, labelled } from "./email-layout";
 
-/** The end every sign-up email shares: the organisers' words, the change link, the contact. */
+/**
+ * The end every sign-up email shares: the organisers' words, the change link,
+ * the contact. `pageUrl` is the recipient's private manage link, or null when
+ * they have none.
+ */
 export function closingParts(
   event: EventRec,
   status: "confirmed" | "waitlist",
@@ -58,7 +62,7 @@ export function signupEmail(
   event: EventRec,
   reg: SignupDetails,
   status: "confirmed" | "waitlist",
-  pageUrl: string | null,
+  manageUrl: string | null,
 ): Mail {
   const own = pageSettings(event).email;
   const waitlist = status === "waitlist";
@@ -94,7 +98,27 @@ export function signupEmail(
       : (own.intro ?? `You're registered for ${event.title}.`),
     details,
     sections: [{ title: "Your answers", rows: answerRows(event.customFields, reg.answers) }],
-    ...closingParts(event, status, pageUrl, "change or cancel"),
+    ...closingParts(event, status, manageUrl, "change or cancel"),
+  });
+}
+
+/** The "here is your private link" email: one button per entry the address has. */
+export function manageLinksEmail(event: EventRec, to: string, links: { label: string; url: string }[]): Mail {
+  return renderEmail({
+    to,
+    subject: `Your link to manage your entry \u2013 ${event.title}`,
+    preheader: "Your private link to change or cancel your entry.",
+    status: "confirmed",
+    banner: "Your private link",
+    greeting: "Hello,",
+    heading: event.title,
+    intro:
+      "Here's the private link to change or cancel your entry. Don't forward this email: anyone with the link can change your entry.",
+    details: [],
+    sections: [],
+    links,
+    manage: null,
+    contact: eventContact(event),
   });
 }
 
