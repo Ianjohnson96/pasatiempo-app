@@ -5,7 +5,6 @@ import { getPerson, hasApp, isAppAdmin, roleIn, signedInEmail } from "@/lib/hub/
 import { APPS, type AppKey } from "@/lib/hub/apps";
 import { caddieIsOn } from "@/lib/hub/sites";
 import HubView from "@/components/hub/HubView";
-import { listClientSummaries, listPackages } from "@/lib/lessons/data";
 import { reportStatus } from "@/lib/merch/reminders";
 import { pacificToday } from "@/lib/merch/schedule";
 import { buildBracket, currentRound, progress } from "@/lib/shootout/bracket";
@@ -68,32 +67,6 @@ async function caddieStats() {
   }
 }
 
-// Ian's teaching book. Counts rather than money: most packages still have no
-// price recorded, so a total would read "$0 owed" and imply he is square when
-// he is not.
-//
-// Wrapped like the rest, and the catch matters here - these tables are
-// RLS-protected, so a reader outside lesson_owners gets nothing back, and an
-// unguarded throw would take the whole hub down rather than one tile.
-async function lessonStats() {
-  try {
-    const [packages, clients] = await Promise.all([
-      listPackages(),
-      listClientSummaries(),
-    ]);
-    return {
-      clients: clients.filter((c) => c.active).length,
-      unpaid: packages.filter((p) => p.paymentStatus === "unpaid").length,
-      pending: packages.filter((p) => p.paymentStatus === "pending").length,
-      runningOut: packages.filter((p) => !p.isComplete && p.remaining <= 1)
-        .length,
-      ok: true,
-    };
-  } catch {
-    return { clients: 0, unpaid: 0, pending: 0, runningOut: 0, ok: false };
-  }
-}
-
 // The current Shootout (the one at /shootout, else the newest): how far along
 // it is and what's due.
 async function shootoutStats() {
@@ -153,14 +126,12 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   const managesPeople = !!person && (isSuper || (Object.keys(APPS) as AppKey[]).some((a) => isAppAdmin(person, a)));
 
   const caddieOn = await caddieIsOn();
-  const [ev, mhi, cad, sites, reports, lsn, sho, mx] = await Promise.all([
+  const [ev, mhi, cad, sites, reports, sho, mx] = await Promise.all([
     see("events") ? eventsStats() : null,
     isSuper ? mhiStats() : null,
     see("caddie") && caddieOn ? caddieStats() : null,
     isSuper ? siteSwitches() : Promise.resolve({} as Record<string, boolean>),
     see("merch") ? merchReports() : Promise.resolve([]),
-    // Nobody is granted `lessons`, so only a super admin gets this far.
-    see("lessons") ? lessonStats() : null,
     see("shootout") ? shootoutStats() : null,
     see("maintenance") ? maintenanceStats(email) : null,
   ]);
@@ -179,7 +150,6 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
       caddieOn={caddieOn}
       sites={sites}
       reports={reports}
-      lsn={lsn}
       sho={sho}
       mx={mx}
     />

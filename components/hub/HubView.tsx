@@ -24,7 +24,6 @@ export interface HubData {
   caddieOn: boolean;
   sites: Record<string, boolean>;
   reports: { period: { key: string; label: string }; left: number; status: string }[];
-  lsn: { clients: number; unpaid: number; pending: number; runningOut: number; ok: boolean } | null;
   sho?: { name: string | null; teams: number; decided: number; total: number; round: string | null; ok: boolean } | null;
   mx?: { open: number; urgent: number; overdue: number; mine: number; ok: boolean } | null;
 }
@@ -33,7 +32,6 @@ const DENIED: Record<string, string> = {
   events: "You don't have access to the Event Planner.",
   caddie: "You don't have access to the Caddie Program.",
   merch: "You don't have access to the Merchandise Program.",
-  lessons: "The Lesson Book is the teaching pro's own.",
   shootout: "You don't have access to the Shootouts.",
   maintenance: "You don't have access to Fix Me.",
   super: "That page is for the super admin.",
@@ -50,7 +48,7 @@ const ROLE_LABEL: Record<string, string> = {
   reporter: "reporter",
 };
 
-export default function HubView({ email, isSuper, managesPeople, denied, apps, roles, ev, mhi, cad, caddieOn, sites, reports, lsn, sho, mx }: HubData) {
+export default function HubView({ email, isSuper, managesPeople, denied, apps, roles, ev, mhi, cad, caddieOn, sites, reports, sho, mx }: HubData) {
   const see = (app: AppKey) => !!apps[app];
   const reportsLate = reports.some((r) => r.status === "overdue");
   const role = (app: AppKey) => {
@@ -302,39 +300,18 @@ export default function HubView({ email, isSuper, managesPeople, denied, apps, r
             />
           )}
 
-          {lsn && (
+          {isSuper && (
             <HubTile
               index={order++}
               href="/lessons"
               title="Lesson Book"
-              desc="Who you taught, what it cost, and who still owes you."
+              desc="Your teaching book. Has its own password."
               tag="Teaching"
               staffTag
               // The 16th from above - the other three tiles have the green,
               // the bunkers and the clubhouse, so this one needs its own view.
               img="/sombrero/email/altshot.jpg"
               focus="center 55%"
-              badge={
-                <>
-                  {role("lessons")}
-                  {lsn.unpaid > 0 && (
-                    <span className="badge open">{lsn.unpaid} unpaid</span>
-                  )}
-                </>
-              }
-              stats={[
-                { num: lsn.unpaid, lbl: "unpaid" },
-                { num: lsn.clients, lbl: "clients" },
-              ]}
-              meta={
-                <>
-                  {lsn.pending > 0 && <span>{lsn.pending} charges pending</span>}
-                  {lsn.runningOut > 0 && (
-                    <span>{lsn.runningOut} running out</span>
-                  )}
-                  {!lsn.ok && <span className="warn">⚠︎ Couldn&apos;t reach the database</span>}
-                </>
-              }
               cta="Open"
             />
           )}

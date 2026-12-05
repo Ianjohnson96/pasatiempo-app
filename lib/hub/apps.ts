@@ -43,16 +43,6 @@ export const APPS = {
       staff: "Record match results",
     },
   },
-  // Ian's own teaching book. One role, granted to nobody by default - a super
-  // admin holds it automatically, so it stays invisible to other staff.
-  lessons: {
-    label: "Lesson Book",
-    home: "/lessons",
-    roles: ["owner"],
-    roleHelp: {
-      owner: "Teaching book, pricing and payments",
-    },
-  },
   // "Fix Me": work orders, equipment and recurring upkeep for the cart barn,
   // golf shop and clubhouse. Reporters send problems in; the maintenance team
   // (tech) works them; admins run the app. Internal key: maintenance.

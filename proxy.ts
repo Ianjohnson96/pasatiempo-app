@@ -5,6 +5,7 @@ import { siteForPath } from "@/lib/hub/apps";
 import { caddieIsOn, isSuperAdmin, siteIsOn } from "@/lib/hub/sites";
 import { caddieSwitchApplies } from "@/lib/hub/caddie-switch";
 import { safeNext } from "@/lib/hub/next";
+import { LESSON_COOKIE } from "@/lib/lessons/owner";
 
 // ===========================================================================
 // Proxy (Next.js 16's renamed "middleware"). Two jobs:
@@ -122,6 +123,33 @@ export async function proxy(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
+  // --- 2-lessons) The Lesson Book has its own session and cookie. Refresh it on
+  //        /lessons paths, writing any renewed cookies onto the same response.
+  //        Not a gate: the cover page at /lessons must open without a login.
+  if (internalPath === "/lessons" || internalPath.startsWith("/lessons/")) {
+    const lessonSupabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookieOptions: { name: LESSON_COOKIE },
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
+          },
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value }) =>
+              request.cookies.set(name, value),
+            );
+            cookiesToSet.forEach(({ name, value, options }) =>
+              response.cookies.set(name, value, options),
+            );
+          },
+        },
+      },
+    );
+    await lessonSupabase.auth.getUser();
+  }
 
   // Helper: carry any refreshed auth cookies onto a redirect/rewrite response.
   const withCookies = (res: NextResponse) => {
