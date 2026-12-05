@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Gallery from "@/components/events/Gallery";
-import ManageRegistration from "@/components/events/ManageRegistration";
+import FindMyEntry from "@/components/events/FindMyEntry";
 import PublicTeamRoster from "@/components/events/PublicTeamRoster";
 import RichText from "@/components/events/RichText";
 import RegistrationForm, {
@@ -273,7 +273,7 @@ export default async function PublicEventPage({
 
         {open && (
           <div id="manage">
-            <ManageRegistration event={publicEvent(event)} />
+            <FindMyEntry slug={event.slug} tournament={event.type === "tournament"} />
           </div>
         )}
 

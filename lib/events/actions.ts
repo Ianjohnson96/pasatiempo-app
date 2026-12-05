@@ -46,7 +46,9 @@ import {
   type TeamInput,
 } from "./tournament";
 import { teamEmails } from "./tournament-email";
-import { signupEmail } from "./registration-email";
+import { signupEmail, manageLinksEmail } from "./registration-email";
+import { manageUrl, verifyManageToken } from "./manage-link";
+import { linkRequestDecision } from "./link-limits";
 import { sendMail, type Mail } from "@/lib/mail";
 import { resolveOrigin } from "@/lib/caddie/origin";
 import { headers } from "next/headers";
@@ -586,19 +588,31 @@ function teamColumns(team: TeamInput) {
   };
 }
 
-// The event's public page, for the "change or cancel" link in emails.
-async function eventPageUrl(slug: string): Promise<string | null> {
+// The site's origin, for links in emails; null when there is no request to
+// read the host from.
+async function eventOrigin(): Promise<string | null> {
   try {
     const h = await headers();
-    const origin = resolveOrigin({
+    return resolveOrigin({
       configured: process.env.NEXT_PUBLIC_SITE_URL,
       host: h.get("x-forwarded-host") ?? h.get("host"),
       proto: h.get("x-forwarded-proto"),
     });
-    return `${origin}/events/e/${slug}`;
   } catch {
-    return null; // no request to read the host from; the email goes without the link
+    return null;
   }
+}
+
+// The private "change or cancel" link for one registration, for its emails.
+// With no origin or no secret the email goes without a link.
+async function manageLinkFor(slug: string, regId: string): Promise<string | null> {
+  const secret = process.env.EVENTS_LINK_SECRET;
+  const origin = await eventOrigin();
+  if (!origin || !secret) {
+    console.warn("Manage link left out of the email: no site origin or EVENTS_LINK_SECRET.");
+    return null;
+  }
+  return manageUrl(origin, slug, regId, secret);
 }
 
 // Best-effort: send a sign-up's confirmation emails. Never throws and never
@@ -644,7 +658,6 @@ async function promoteWaitlist(
     const { data: rows } = await supa.from("registrations").select("*").eq("event_id", eventId);
     const next = promotable(ev, (rows ?? []).map(rowToReg));
     if (next.length === 0) return;
-    const url = await eventPageUrl(ev.slug);
     for (const r of next) {
       const { data: moved } = await supa
         .from("registrations")
@@ -653,6 +666,7 @@ async function promoteWaitlist(
         .eq("status", "waitlist") // someone else may have moved it already
         .select("id");
       if (!moved?.length) continue;
+      const url = await manageLinkFor(ev.slug, r.id);
       const mails = r.players
         ? teamEmails(ev, r.players, r.answers, "confirmed", url)
         : [
@@ -685,7 +699,7 @@ async function sendTeamConfirmation(
   team: TeamInput,
   status: "confirmed" | "waitlist",
 ): Promise<void> {
-  const url = await eventPageUrl(event.slug);
+  const url = await manageLinkFor(event.slug, regId);
   await sendConfirmations(regId, teamEmails(event, team.players, team.teamAnswers, status, url));
 }
 
@@ -832,7 +846,7 @@ export async function register(input: RegisterInput): Promise<RegisterResult> {
     .single();
   if (insErr || !inserted) return { ok: false, error: "Could not save your registration." };
 
-  const url = await eventPageUrl(ev.slug);
+  const url = await manageLinkFor(ev.slug, inserted.id as string);
   await sendConfirmations(inserted.id as string, [
     signupEmail(
       ev,
@@ -904,8 +918,10 @@ async function registerTeam(
 }
 
 // ---------------------------------------------------------------------------
-// Self-service (public): an attendee looks up and cancels their own sign-up.
-// Identified by the email they registered with (club context — no login).
+// Self-service (public): an attendee changes or cancels their own sign-up
+// through the private link in their emails (see manage-link.ts). The token
+// names the registration; the deadline lock is worked out from that
+// registration's own event, never from anything the caller sends.
 // ---------------------------------------------------------------------------
 
 export interface MyRegistration {
@@ -922,56 +938,113 @@ export interface MyRegistration {
   players: Player[] | null; // tournament team; null for other event types
 }
 
-export async function lookupMyRegistrations(
+const BAD_LINK =
+  "This link doesn’t work. Use “Find my entry” on the event page to get a new one.";
+
+// Kept identical for known and unknown addresses so the answer never reveals
+// whether an entry exists.
+const LINK_SENT =
+  "If that email has an entry for this event, we've sent a link to it. Check your inbox (and spam folder).";
+const LINK_CAP = "We can't send links right now. Please email the golf shop.";
+
+// What a member's entry is called in the link email.
+function entryLabel(ev: EventRec, r: Registration): string {
+  const dates = r.slotIds
+    .map((id) => ev.slots.find((s) => s.id === id))
+    .filter((s): s is NonNullable<typeof s> => !!s)
+    .map((s) => formatSlot(s));
+  if (dates.length) return dates.join(", ");
+  if (r.players && r.name) return r.name;
+  return "Your entry";
+}
+
+// "Find my entry": emails the member a private link for each of their live
+// entries on this event. Public, so it says the same thing whether or not the
+// address has an entry, and is limited per address/event and per day.
+export async function requestManageLinks(
   slug: string,
   email: string,
-): Promise<{ ok: boolean; registrations?: MyRegistration[]; error?: string }> {
-  const e = email.trim().toLowerCase();
-  if (!e || !e.includes("@"))
-    return { ok: false, error: "Please enter the email you registered with." };
+): Promise<{ ok: true; message: string }> {
+  const e = String(email ?? "").trim().toLowerCase();
+  const s = String(slug ?? "");
+  const generic = { ok: true as const, message: LINK_SENT };
+  if (!e || e.length > 320 || !e.includes("@") || !s || s.length > 200) return generic;
 
-  const supa = createAdminClient("events");
-  const { data: evRow } = await supa
-    .from("events")
-    .select("*")
-    .eq("slug", slug)
-    .maybeSingle();
-  if (!evRow) return { ok: false, error: "Event not found." };
-  const ev = rowToEvent(evRow);
+  try {
+    const supa = createAdminClient("events");
+    const { data: evRow } = await supa.from("events").select("*").eq("slug", s).maybeSingle();
+    const ev = evRow ? rowToEvent(evRow) : null;
 
-  const { data: regRows } = await supa
-    .from("registrations")
-    .select("*")
-    .eq("event_id", ev.id)
-    .eq("email", e);
-  const regs = (regRows ?? [])
-    .map(rowToReg)
-    .filter((r) => r.status !== "cancelled");
+    // Rate-limit rows hold email addresses and only matter for 24 hours.
+    const now = new Date();
+    const old = new Date(now.getTime() - 2 * 86_400_000).toISOString();
+    const purge = await supa.from("link_requests").delete().lt("sent_at", old);
+    if (purge.error) console.warn("link_requests purge failed:", purge.error.message);
 
-  return {
-    ok: true,
-    registrations: regs.map((r) => ({
-      id: r.id,
-      name: r.name,
-      status: r.status,
-      partySize: r.partySize,
-      slots: r.slotIds
-        .map((id) => ev.slots.find((s) => s.id === id))
-        .filter((s): s is NonNullable<typeof s> => !!s)
-        .map((s) => ({ id: s.id, label: formatSlot(s) })),
-      phone: r.phone,
-      guestNames: r.guestNames,
-      slotIds: r.slotIds,
-      answers: r.answers,
-      players: r.players,
-    })),
-  };
+    const since = new Date(now.getTime() - 86_400_000).toISOString();
+    const { count } = await supa
+      .from("link_requests")
+      .select("id", { count: "exact", head: true })
+      .gte("sent_at", since);
+    let last: Date | null = null;
+    if (ev) {
+      const { data: lastRow } = await supa
+        .from("link_requests")
+        .select("sent_at")
+        .eq("email", e)
+        .eq("event_id", ev.id)
+        .order("sent_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (lastRow?.sent_at) last = new Date(lastRow.sent_at as string);
+    }
+    const decision = linkRequestDecision({
+      lastForThisEmailAndEvent: last,
+      sentInLast24h: count ?? 0,
+      now,
+    });
+    if (decision === "cap") return { ok: true, message: LINK_CAP };
+    if (decision !== "send" || !ev) return generic;
+
+    // registrations.email holds the entering member only, so a guest's address
+    // never finds an entry.
+    const { data: regRows } = await supa
+      .from("registrations")
+      .select("*")
+      .eq("event_id", ev.id)
+      .eq("email", e);
+    const regs = (regRows ?? []).map(rowToReg).filter((r) => r.status !== "cancelled");
+    if (regs.length === 0) return generic;
+
+    const secret = process.env.EVENTS_LINK_SECRET;
+    const origin = await eventOrigin();
+    if (!secret || !origin) {
+      console.warn("requestManageLinks: no origin or EVENTS_LINK_SECRET; no link sent.");
+      return generic;
+    }
+    const links = regs.map((r) => ({
+      label: entryLabel(ev, r),
+      url: manageUrl(origin, ev.slug, r.id, secret),
+    }));
+    const err = await sendMail(manageLinksEmail(ev, e, links));
+    if (err) {
+      console.error(`requestManageLinks: mail failed: ${err}`);
+      return generic;
+    }
+    const { error: insErr } = await supa
+      .from("link_requests")
+      .insert({ email: e, event_id: ev.id });
+    if (insErr) console.error("link_requests insert failed:", insErr.message);
+  } catch (err) {
+    console.error("requestManageLinks", err);
+  }
+  return generic;
 }
 
 // ---------------------------------------------------------------------------
-// Attendee self-service edit. Same email-match check as the other self-service
-// actions. Unlike a staff edit this DOES respect capacity: newly added dates
-// must have room, and growing the party must fit the program roster cap.
+// Attendee self-service edit. Unlike a staff edit this DOES respect capacity:
+// newly added dates must have room, and growing the party must fit the
+// program roster cap.
 // ---------------------------------------------------------------------------
 
 export interface MyRegistrationEdit {
@@ -985,25 +1058,37 @@ export interface MyRegistrationEdit {
   team?: TeamInput;
 }
 
+// The registration a token names, with the event it belongs to. Null for a bad
+// token, a missing or cancelled registration, or a missing event.
+async function managedEntry(
+  supa: ReturnType<typeof createAdminClient>,
+  token: string,
+): Promise<{ reg: Registration; ev: EventRec } | null> {
+  const regId = verifyManageToken(String(token ?? ""), process.env.EVENTS_LINK_SECRET ?? "");
+  if (!regId) return null;
+  const { data: regRow } = await supa.from("registrations").select("*").eq("id", regId).maybeSingle();
+  if (!regRow) return null;
+  const reg = rowToReg(regRow);
+  if (reg.status === "cancelled") return null;
+  const { data: evRow } = await supa.from("events").select("*").eq("id", reg.eventId).maybeSingle();
+  if (!evRow) return null;
+  return { reg, ev: rowToEvent(evRow) };
+}
+
 export async function updateMyRegistration(
-  slug: string,
-  email: string,
-  regId: string,
+  token: string,
   input: MyRegistrationEdit,
 ): Promise<{ ok: boolean; error?: string }> {
-  const e = email.trim().toLowerCase();
   const name = String(input.name ?? "").trim();
   if (input.team === undefined && !name)
     return { ok: false, error: "Please enter your name." };
 
   const supa = createAdminClient("events");
-  const { data: evRow } = await supa
-    .from("events")
-    .select("*")
-    .eq("slug", slug)
-    .maybeSingle();
-  if (!evRow) return { ok: false, error: "Event not found." };
-  const ev = rowToEvent(evRow);
+  const found = await managedEntry(supa, token);
+  if (!found) return { ok: false, error: BAD_LINK };
+  const { reg: mine, ev } = found;
+  const regId = mine.id;
+  const slug = ev.slug;
   const locked = selfServiceError(ev, new Date());
   if (locked) return { ok: false, error: locked };
 
@@ -1012,10 +1097,6 @@ export async function updateMyRegistration(
     .select("*")
     .eq("event_id", ev.id);
   const all: Registration[] = (allRows ?? []).map(rowToReg);
-
-  const mine = all.find((r) => r.id === regId);
-  if (!mine || mine.email.trim().toLowerCase() !== e)
-    return { ok: false, error: "That registration wasn't found for that email." };
 
   if (ev.type === "tournament") {
     const team = cleanTeam(coerceTeam(input.team, teamSize(ev)), ev.customFields);
@@ -1111,67 +1192,45 @@ export async function updateMyRegistration(
 // After the entry deadline, members change or withdraw through the event's
 // contact unless the event allows otherwise. (A hand-closed event still lets
 // people withdraw, as it always has.)
-async function deadlineLock(
-  supa: ReturnType<typeof createAdminClient>,
-  slug: string,
-): Promise<string | null> {
-  const { data } = await supa.from("events").select("*").eq("slug", slug).maybeSingle();
-  if (!data) return null;
-  const ev = rowToEvent(data);
+function deadlineLock(ev: EventRec): string | null {
   const now = new Date();
   return signupPhase(ev, now) === "deadline" ? selfServiceError(ev, now) : null;
 }
 
-// Cancel an entire registration (verifies the email matches).
+// Cancel an entire registration.
 export async function cancelMyRegistration(
-  slug: string,
-  email: string,
-  regId: string,
+  token: string,
 ): Promise<{ ok: boolean; error?: string }> {
-  const e = email.trim().toLowerCase();
   const supa = createAdminClient("events");
-  const { data: reg } = await supa
-    .from("registrations")
-    .select("id,email,event_id")
-    .eq("id", regId)
-    .maybeSingle();
-  if (!reg || reg.email !== e)
-    return { ok: false, error: "That registration wasn't found for that email." };
-  const locked = await deadlineLock(supa, slug);
+  const found = await managedEntry(supa, token);
+  if (!found) return { ok: false, error: BAD_LINK };
+  const { reg, ev } = found;
+  const locked = deadlineLock(ev);
   if (locked) return { ok: false, error: locked };
   const { error } = await supa
     .from("registrations")
     .update({ status: "cancelled" })
-    .eq("id", regId);
+    .eq("id", reg.id);
   if (error) return { ok: false, error: "Could not cancel. Please try again." };
-  await promoteWaitlist(supa, reg.event_id as string);
-  revalidatePath(`/events/e/${slug}`);
+  await promoteWaitlist(supa, ev.id);
+  revalidatePath(`/events/e/${ev.slug}`);
   return { ok: true };
 }
 
 // Drop a single date from a series registration (removes one slot). If it was
 // the only slot, the whole registration is cancelled.
 export async function dropMySlot(
-  slug: string,
-  email: string,
-  regId: string,
+  token: string,
   slotId: string,
 ): Promise<{ ok: boolean; error?: string }> {
-  const e = email.trim().toLowerCase();
   const supa = createAdminClient("events");
-  const { data: reg } = await supa
-    .from("registrations")
-    .select("id,email,slot_ids")
-    .eq("id", regId)
-    .maybeSingle();
-  if (!reg || reg.email !== e)
-    return { ok: false, error: "That registration wasn't found for that email." };
-  const locked = await deadlineLock(supa, slug);
+  const found = await managedEntry(supa, token);
+  if (!found) return { ok: false, error: BAD_LINK };
+  const { reg, ev } = found;
+  const locked = deadlineLock(ev);
   if (locked) return { ok: false, error: locked };
 
-  const remaining = ((reg.slot_ids as string[]) ?? []).filter(
-    (id) => id !== slotId,
-  );
+  const remaining = reg.slotIds.filter((id) => id !== slotId);
   const patch =
     remaining.length === 0
       ? { status: "cancelled" as RegStatus }
@@ -1179,9 +1238,9 @@ export async function dropMySlot(
   const { error } = await supa
     .from("registrations")
     .update(patch)
-    .eq("id", regId);
+    .eq("id", reg.id);
   if (error) return { ok: false, error: "Could not update. Please try again." };
-  revalidatePath(`/events/e/${slug}`);
+  revalidatePath(`/events/e/${ev.slug}`);
   return { ok: true };
 }
 
