@@ -207,6 +207,57 @@ tech | reporter), screens at `/admin/fix-me`, installable as its own phone app
   `warrantyBadge` and `daysTo` live in `components/fix-me/bits.tsx`: the
   equipment item page is a server component and can't call a function from a
   "use client" file (that crashed every equipment page).
+- **Round 4 (Ian, Dec 5): vendors, Reports, the checklist.** Needs
+  `supabase/migration-maintenance-4.sql` (additive: `maintenance.vendors`,
+  `vendor_id` on items and work_orders, and copies the typed-in vendors on
+  equipment into the directory) run first.
+  - **Vendors** (`/admin/fix-me/vendors`, beside Equipment under the same tab
+    via `EquipmentNav` in `bits.tsx`): the directory, each vendor's page (tap
+    to call, what they look after, their jobs), kept by techs and admins
+    ("items" permission), read by everyone. Equipment picks its vendor from
+    the directory or adds one from the form (`vendorFromForm`); the old
+    vendor text fields on items are cleared on save. On a job, the team picks
+    the vendor called out (`setJobVendor`, said in the thread); everyone sees
+    it, or who services the equipment, with a call link.
+  - **Reports** (`/admin/fix-me/reports`, techs and admins, "plan"): a
+    golf-scorecard strip (reported, fixed, open, typical fix and start times
+    as medians, on time), reported vs fixed per day/week/month
+    (`ReportChart.tsx`, colours checked with the dataviz validator), and
+    tables by area, equipment, vendor, urgency and tech, plus waiting longest;
+    "Download the jobs" is `reports/csv`. Numbers are `lib/maintenance/
+    reports.ts` (tested). On the desk rail and the Planner's buttons.
+  - **Start from a checklist** (`/admin/fix-me/recurring/checklist`): common
+    clubhouse, kitchen, cart and shop upkeep by how often it comes round
+    (`lib/maintenance/checklist.ts`, tested); ticked tasks become recurring
+    jobs in one go (`addChecklist`), spread across the week, with the area
+    guessed from its words; titles already recurring are skipped.
+- **A home for each role, and "Refined Tee sign" (Ian, Dec 5: "the app
+  looks super similar for all types of people").** `app/admin/fix-me/page.tsx`
+  renders one of three homes by the role seen (`ctx.role`, so "See Fix Me
+  as" shows the others):
+  - **Tech:** the sign ("You're on" / "Next up") with Start or Done, then the
+    queue (`QueueBoard`), then recurring jobs coming up this week, waiting,
+    the other tech's work and recently fixed.
+  - **Admin:** the counts on a scorecard hung off the band (open, urgent,
+    late, waiting, fixed this week, each a link), **Needs a look** (urgent not
+    started, late, waiting past its expected date, unopened after a day, no
+    update in a week; each job once, with the reason), **Keeps breaking**
+    (equipment with 3+ reports in 30 days), **The team now** (each tech's job
+    or "Free"), this week's numbers linking to Reports, and Up next. Logic in
+    `lib/maintenance/overview.ts` (tested). No Start/Done: admins don't work
+    jobs.
+  - **Reporter:** the whole board in four lanes (In line, Being worked on,
+    Waiting, Recently fixed; `.fx-lanes`), their own marked "Your report",
+    "Everything / Only mine" (`?mine=1`, `.fx-show`), their latest report on
+    the sign with its track.
+  - Tabs follow the role (`TabBar team`): reporters get Home, Jobs, Report,
+    Equipment; techs and admins add the Planner, and Reports on the desk rail.
+  - The look: pages' headings are back on the white sheet (pine title, muted
+    line, a hairline under it); the pine stays on the top bar, the rail and
+    the home band. Section headings 19px. Rules: the "Refined Tee sign" block
+    at the end of `fixme.css`, which overrides "Tee sign, round 2". Class
+    names `.fx-seg` and `.fx-board` were already taken (form segmented
+    control, old board strip): don't reuse them.
 
 ## Email
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import EquipmentList from "@/components/fix-me/EquipmentList";
-import { Empty } from "@/components/fix-me/bits";
+import { Empty, EquipmentNav } from "@/components/fix-me/bits";
 import { listItems } from "@/lib/maintenance/data";
 import { pageCtx } from "@/lib/maintenance/page";
 import { can } from "@/lib/maintenance/rules";
@@ -37,6 +37,7 @@ export default async function EquipmentPage() {
           </div>
         )}
       </div>
+      <EquipmentNav at="equipment" />
       {failed && <div className="fx-notice err">Couldn&apos;t load equipment. Check your signal and refresh.</div>}
       {!failed && items.length === 0 ? (
         <Empty title="No equipment yet" action={edit ? { href: "/admin/fix-me/equipment/import", label: "Import from a spreadsheet" } : undefined}>

@@ -8,6 +8,7 @@ import { assertApp, roleIn } from "@/lib/hub/access";
 import { logActivity } from "@/lib/hub/log";
 import { sendMail } from "@/lib/mail";
 import { clubToday, db, listPeople, PHOTO_BUCKET, toSchedule, toWorkOrder } from "./data";
+import { checklistSchedules } from "./checklist";
 import { cleanOverrides, EDITABLE, type EmailKind } from "./email-copy";
 import { sampleEmail } from "./email-samples";
 import { notify } from "./notify";
@@ -491,9 +492,12 @@ export async function saveItem(fd: FormData): Promise<ActionResult<{ id: string 
       purchased_on: purchased,
       warranty_ends_on: warranty,
       warranty_notes: str(fd, "warrantyNotes", 500),
-      vendor_name: str(fd, "vendorName", 120),
-      vendor_phone: str(fd, "vendorPhone", 40),
-      vendor_email: str(fd, "vendorEmail", 120),
+      // Round 4: the vendor comes from the directory (or is added to it from
+      // this form); the old typed-in fields are cleared once it's saved.
+      vendor_id: await vendorFromForm(fd, email),
+      vendor_name: null,
+      vendor_phone: null,
+      vendor_email: null,
       notes: str(fd, "notes"),
       updated_at: new Date().toISOString(),
     };
@@ -564,6 +568,11 @@ export async function importItems(rows: ImportRow[]): Promise<ActionResult<{ add
       const k = lower(c);
       return (CATEGORIES.find((x) => x.replace("_", "") === k || k.startsWith(x.slice(0, 4))) ?? "other") as Category;
     };
+    // Vendors named in the sheet join the directory (once each), and the equipment links to them.
+    const vendorIds = await ensureVendors(
+      clean.filter((r) => r.vendorName?.trim()).map((r) => ({ name: r.vendorName!.trim(), phone: r.vendorPhone?.trim() || null })),
+      email,
+    );
     const insert = clean.map((r) => ({
       name: r.name.trim().slice(0, 120),
       area_id: areaId(r.area),
@@ -573,8 +582,7 @@ export async function importItems(rows: ImportRow[]): Promise<ActionResult<{ add
       model: r.model?.trim() || null,
       serial: r.serial?.trim() || null,
       warranty_ends_on: r.warrantyEndsOn && DATE_RE.test(r.warrantyEndsOn.trim()) ? r.warrantyEndsOn.trim() : null,
-      vendor_name: r.vendorName?.trim() || null,
-      vendor_phone: r.vendorPhone?.trim() || null,
+      vendor_id: r.vendorName?.trim() ? (vendorIds.get(r.vendorName.trim().toLowerCase()) ?? null) : null,
       created_by: email,
     }));
     const { error } = await db().from("items").insert(insert);
@@ -584,6 +592,128 @@ export async function importItems(rows: ImportRow[]): Promise<ActionResult<{ add
     return { ok: true, value: { added: insert.length } };
   } catch (e) {
     return fail(e, "Couldn't import the equipment.");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Vendors (round 4): techs and admins keep the directory; everyone can read it
+// ---------------------------------------------------------------------------
+
+/** Name → id for these vendors, adding any not yet in the directory. Matched without regard to case. */
+async function ensureVendors(list: { name: string; phone?: string | null; email?: string | null }[], actor: string): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!list.length) return out;
+  const { data: have, error } = await db().from("vendors").select("id, name");
+  if (error) throw error;
+  for (const v of have ?? []) out.set(String(v.name).toLowerCase(), String(v.id));
+  const fresh = new Map<string, { name: string; phone: string | null; email: string | null; created_by: string }>();
+  for (const v of list) {
+    const k = v.name.trim().toLowerCase();
+    if (!k || out.has(k) || fresh.has(k)) continue;
+    fresh.set(k, { name: v.name.trim().slice(0, 120), phone: v.phone?.slice(0, 40) || null, email: v.email?.slice(0, 120) || null, created_by: actor });
+  }
+  if (fresh.size) {
+    const { data: added, error: addErr } = await db()
+      .from("vendors")
+      .insert([...fresh.values()])
+      .select("id, name");
+    if (addErr) throw addErr;
+    for (const v of added ?? []) out.set(String(v.name).toLowerCase(), String(v.id));
+  }
+  return out;
+}
+
+/** The equipment form's vendor: one picked from the directory, a new one typed in ("new"), or none. */
+async function vendorFromForm(fd: FormData, actor: string): Promise<string | null> {
+  const pick = str(fd, "vendorId");
+  if (pick === "new") {
+    const name = str(fd, "newVendorName", 120);
+    if (!name) return null;
+    const ids = await ensureVendors([{ name, phone: str(fd, "newVendorPhone", 40), email: str(fd, "newVendorEmail", 120) }], actor);
+    return ids.get(name.toLowerCase()) ?? null;
+  }
+  return uuidOrNull(pick);
+}
+
+export async function saveVendor(fd: FormData): Promise<ActionResult<{ id: string }>> {
+  try {
+    const { email, role } = await me();
+    check(role, "items", email);
+    const id = str(fd, "id");
+    const name = str(fd, "name", 120);
+    if (!name) return { ok: false, error: "Give the vendor a name." };
+    const site = str(fd, "website", 200);
+    const row = {
+      name,
+      trade: str(fd, "trade", 80),
+      contact_name: str(fd, "contactName", 120),
+      phone: str(fd, "phone", 40),
+      email: str(fd, "email", 120),
+      website: site && !/^https?:\/\//i.test(site) ? `https://${site}` : site,
+      account_no: str(fd, "accountNo", 80),
+      notes: str(fd, "notes"),
+      updated_at: new Date().toISOString(),
+    };
+    if (row.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email)) return { ok: false, error: "Check the email address." };
+    let saved = id;
+    if (id) {
+      if (!UUID_RE.test(id)) return { ok: false, error: "That vendor doesn't exist." };
+      const { error } = await db().from("vendors").update(row).eq("id", id);
+      if (error) throw error;
+    } else {
+      const { data, error } = await db()
+        .from("vendors")
+        .insert({ ...row, created_by: email })
+        .select("id")
+        .single();
+      if (error) throw error;
+      saved = String(data.id);
+    }
+    refresh();
+    return { ok: true, value: { id: saved! } };
+  } catch (e) {
+    if (/duplicate|vendors_name_key/i.test(String((e as { message?: string })?.message ?? e)))
+      return { ok: false, error: "There's already a vendor with that name." };
+    return fail(e, "Couldn't save the vendor.");
+  }
+}
+
+/** Take a vendor out of the directory. Their equipment and past jobs keep the link, so the history still says who did the work. */
+export async function archiveVendor(id: string): Promise<ActionResult> {
+  try {
+    const { email, role } = await me();
+    check(role, "items", email);
+    if (!UUID_RE.test(id)) return { ok: false, error: "That vendor doesn't exist." };
+    const { error } = await db().from("vendors").update({ active: false, updated_at: new Date().toISOString() }).eq("id", id);
+    if (error) throw error;
+    await logActivity({ actor: email, app: "maintenance", action: "vendor.remove", detail: { id } });
+    refresh();
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't remove the vendor.");
+  }
+}
+
+/** Which vendor is called out for a job (the team and admins). Said in the job's thread. */
+export async function setJobVendor(woId: string, vendorId: string | null): Promise<ActionResult> {
+  try {
+    const { email, role } = await me();
+    check(role, "items", email);
+    const wo = await load(woId);
+    const next = uuidOrNull(vendorId);
+    if (next === wo.vendorId) return { ok: true, value: undefined };
+    let name: string | null = null;
+    if (next) {
+      const { data } = await db().from("vendors").select("name").eq("id", next).maybeSingle();
+      if (!data) return { ok: false, error: "That vendor doesn't exist." };
+      name = String(data.name);
+    }
+    await touch(wo.id, { vendor_id: next });
+    await logEvent(wo.id, "edit", email, { body: name ? `Called out ${name}` : "Took the vendor off this job" });
+    refresh(wo);
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't set the vendor.");
   }
 }
 
@@ -673,6 +803,57 @@ export async function saveSchedule(input: ScheduleInput): Promise<ActionResult> 
     return { ok: true, value: undefined };
   } catch (e) {
     return fail(e, "Couldn't save the recurring job.");
+  }
+}
+
+/**
+ * "Start from a checklist": every ticked task becomes a recurring job, in one
+ * go. Tasks whose title is already a recurring job are skipped, so pressing
+ * it twice never doubles anything.
+ */
+export async function addChecklist(input: {
+  keys: string[];
+  startOn: string;
+  assignee?: string | null;
+  areas?: Record<string, string | null>;
+}): Promise<ActionResult<{ added: number; skipped: number }>> {
+  try {
+    const { email, role } = await me();
+    check(role, "plan", email);
+    if (!DATE_RE.test(input.startOn)) return { ok: false, error: "Pick the first date." };
+    const assignee = input.assignee ? input.assignee.trim().toLowerCase() : null;
+    if (assignee && !(await listPeople()).some((p) => p.email === assignee && p.role === "tech"))
+      return { ok: false, error: "Recurring jobs can only go to the maintenance team." };
+    const list = checklistSchedules(input.keys ?? [], input.startOn, clubToday());
+    if (!list.length) return { ok: false, error: "Tick at least one task." };
+    const { data: have, error: haveErr } = await db().from("schedules").select("title");
+    if (haveErr) throw haveErr;
+    const taken = new Set((have ?? []).map((h) => String(h.title).trim().toLowerCase()));
+    const fresh = list.filter((t) => !taken.has(t.title.toLowerCase()));
+    if (fresh.length) {
+      const { error } = await db()
+        .from("schedules")
+        .insert(
+          fresh.map((t) => ({
+            title: t.title,
+            details: t.details,
+            area_id: uuidOrNull(input.areas?.[t.key] ?? null),
+            priority: t.priority,
+            assignee_email: assignee,
+            rule: t.rule,
+            start_on: t.startOn,
+            lead_days: 0,
+            next_due_on: t.nextDueOn,
+            created_by: email,
+          })),
+        );
+      if (error) throw error;
+    }
+    await logActivity({ actor: email, app: "maintenance", action: "schedule.checklist", detail: { added: fresh.length, skipped: list.length - fresh.length } });
+    refresh();
+    return { ok: true, value: { added: fresh.length, skipped: list.length - fresh.length } };
+  } catch (e) {
+    return fail(e, "Couldn't add the checklist.");
   }
 }
 

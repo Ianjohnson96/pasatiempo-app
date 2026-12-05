@@ -86,6 +86,9 @@ export interface Item {
   purchasedOn: string | null;
   warrantyEndsOn: string | null;
   warrantyNotes: string | null;
+  /** The vendor in the directory who services it (round 4). */
+  vendorId: string | null;
+  /** The vendor's name, phone and email: from the directory, else the old typed-in fields. */
   vendorName: string | null;
   vendorPhone: string | null;
   vendorEmail: string | null;
@@ -106,6 +109,9 @@ export interface WorkOrder {
   spot: string | null;
   itemId: string | null;
   itemName: string | null;
+  /** The vendor called out for this job, if any (round 4). */
+  vendorId: string | null;
+  vendorName: string | null;
   priority: Priority;
   status: Status;
   holdReason: string | null;
@@ -176,6 +182,26 @@ export interface Schedule {
   nextDueOn: string | null;
   lastCreatedOn: string | null;
   active: boolean;
+}
+
+/** A contractor the club calls (round 4: supabase/migration-maintenance-4.sql). */
+export interface Vendor {
+  id: string;
+  name: string;
+  /** What they do: "HVAC", "Kitchen equipment". */
+  trade: string | null;
+  contactName: string | null;
+  phone: string | null;
+  email: string | null;
+  website: string | null;
+  /** The club's account number with them. */
+  accountNo: string | null;
+  notes: string | null;
+  active: boolean;
+  /** Equipment they service (filled by list queries). */
+  itemCount?: number;
+  /** Jobs with them still open (filled by list queries). */
+  openCount?: number;
 }
 
 /** Someone who can use the app, for assignment pickers and names. */

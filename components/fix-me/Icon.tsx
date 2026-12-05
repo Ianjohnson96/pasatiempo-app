@@ -56,6 +56,12 @@ const PATHS = {
   bell: <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" />,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   upload: <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />,
+  chart: <path d="M4 20h16M7 20v-7M12 20V6M17 20v-10" />,
+  truck: <path d="M3 6h11v10H3zM14 10h4l3 3v3h-7M7.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM17.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" />,
+  mail: <path d="M3 6h18v12H3zM3 7l9 6 9-6" />,
+  globe: <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z" />,
+  checklist: <path d="M10 6h10M10 12h10M10 18h10M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17" />,
+  download: <path d="M12 4v12M7 11l5 5 5-5M4 20h16" />,
 } satisfies Record<string, React.ReactNode>;
 
 export type IconName = keyof typeof PATHS;

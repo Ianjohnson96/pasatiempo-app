@@ -17,6 +17,8 @@ const SAMPLE: WorkOrder = {
   spot: null,
   itemId: null,
   itemName: "Hoshizaki ice machine",
+  vendorId: null,
+  vendorName: null,
   priority: "normal",
   status: "open",
   holdReason: null,
@@ -51,7 +53,14 @@ export function sampleEmail(kind: EmailKind, copy: EmailCopyOverrides, site: str
     case "waiting":
       return alertEmail(
         { kind: "status", to: "on_hold" },
-        { ...SAMPLE, ...seen, status: "on_hold", holdReason: "Getting parts: drain pump from the maker", expectedOn: "2026-12-09", startedAt: "2026-12-05T16:00:00Z" },
+        {
+          ...SAMPLE,
+          ...seen,
+          status: "on_hold",
+          holdReason: "Getting parts: drain pump from the maker",
+          expectedOn: "2026-12-09",
+          startedAt: "2026-12-05T16:00:00Z",
+        },
         ctx,
       )!;
     case "fixed":
@@ -65,7 +74,21 @@ export function sampleEmail(kind: EmailKind, copy: EmailCopyOverrides, site: str
     case "summary":
       return summaryEmail(
         [
-          { title: "Overdue", jobs: [{ ...SAMPLE, number: 1038, title: "Cart barn door sticks", areaName: "Cart barn", itemName: null, status: "in_progress", assignee: "pat@sample", dueOn: "2026-12-03" }] },
+          {
+            title: "Overdue",
+            jobs: [
+              {
+                ...SAMPLE,
+                number: 1038,
+                title: "Cart barn door sticks",
+                areaName: "Cart barn",
+                itemName: null,
+                status: "in_progress",
+                assignee: "pat@sample",
+                dueOn: "2026-12-03",
+              },
+            ],
+          },
           { title: "Urgent", jobs: [] },
           { title: "Waiting", jobs: [{ ...SAMPLE, status: "on_hold", holdReason: "Getting parts", expectedOn: "2026-12-09" }] },
           { title: "New", jobs: [{ ...SAMPLE, number: 1044, title: "Light out over the 10th tee sign", areaName: "Course", itemName: null }] },

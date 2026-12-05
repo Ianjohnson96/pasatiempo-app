@@ -3,13 +3,17 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { archiveItem, saveItem } from "@/lib/maintenance/actions";
-import { CATEGORIES, CATEGORY_LABEL, DEPARTMENT_LABEL, DEPARTMENTS, type Area, type Item } from "@/lib/maintenance/types";
+import { CATEGORIES, CATEGORY_LABEL, DEPARTMENT_LABEL, DEPARTMENTS, type Area, type Item, type Vendor } from "@/lib/maintenance/types";
 
 // Add or edit a piece of equipment. Only the name is required; the rest
 // (warranty, vendor) is what makes the history useful later.
 
-export default function ItemForm({ item, areas }: { item?: Item; areas: Area[] }) {
+export default function ItemForm({ item, areas, vendors }: { item?: Item; areas: Area[]; vendors: Vendor[] }) {
   const router = useRouter();
+  // The vendor comes from the directory; "new" adds one from here. An item
+  // from before the directory with a typed-in vendor starts on "new", filled in.
+  const legacy = !item?.vendorId && item?.vendorName ? item : null;
+  const [vendorPick, setVendorPick] = useState(item?.vendorId ?? (legacy ? "new" : ""));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -119,18 +123,36 @@ export default function ItemForm({ item, areas }: { item?: Item; areas: Area[] }
         <h2 className="fx-card-title">Who services it</h2>
         <label className="fx-field">
           <span className="fx-label">Vendor</span>
-          <input type="text" name="vendorName" defaultValue={item?.vendorName ?? ""} maxLength={120} />
+          <select name="vendorId" value={vendorPick} onChange={(e) => setVendorPick(e.target.value)}>
+            <option value="">No vendor</option>
+            {vendors.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.trade ? `${v.name} (${v.trade})` : v.name}
+              </option>
+            ))}
+            <option value="new">Add a new vendor…</option>
+          </select>
+          <span className="fx-hint">Their number shows on this equipment and on every job for it.</span>
         </label>
-        <div className="fx-row2">
-          <label className="fx-field">
-            <span className="fx-label">Phone</span>
-            <input type="tel" name="vendorPhone" defaultValue={item?.vendorPhone ?? ""} maxLength={40} />
-          </label>
-          <label className="fx-field">
-            <span className="fx-label">Email</span>
-            <input type="email" name="vendorEmail" defaultValue={item?.vendorEmail ?? ""} maxLength={120} />
-          </label>
-        </div>
+        {vendorPick === "new" && (
+          <div className="fx-newvendor">
+            <label className="fx-field">
+              <span className="fx-label">New vendor&apos;s company</span>
+              <input type="text" name="newVendorName" defaultValue={legacy?.vendorName ?? ""} maxLength={120} required autoFocus={!legacy} />
+            </label>
+            <div className="fx-row2">
+              <label className="fx-field">
+                <span className="fx-label">Phone</span>
+                <input type="tel" name="newVendorPhone" defaultValue={legacy?.vendorPhone ?? ""} maxLength={40} />
+              </label>
+              <label className="fx-field">
+                <span className="fx-label">Email</span>
+                <input type="email" name="newVendorEmail" defaultValue={legacy?.vendorEmail ?? ""} maxLength={120} />
+              </label>
+            </div>
+            <span className="fx-hint">They&apos;ll join the vendor list, where you can add more about them.</span>
+          </div>
+        )}
         <label className="fx-field">
           <span className="fx-label">Notes</span>
           <textarea name="notes" defaultValue={item?.notes ?? ""} rows={3} placeholder="Filter size, reset procedure, quirks" />
