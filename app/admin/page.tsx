@@ -118,12 +118,14 @@ async function merchReports() {
 export default async function AdminHome({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
   const { denied } = await searchParams;
   const person = await getPerson();
-  const email = person?.email ?? (await signedInEmail());
   // The proxy already sends signed-out visitors to /login; this keeps the page safe on its own.
-  if (!email) redirect("/login");
+  if (!person) redirect((await signedInEmail()) ? "/auth/not-staff" : "/login");
+  // Soft navigation doesn't re-run the /admin layout, so a person set inactive
+  // while signed in is sent to sign out here too (/auth/not-staff signs them out).
+  const email = person.email;
   const see = (app: AppKey) => hasApp(person, app);
-  const isSuper = !!person?.isSuper;
-  const managesPeople = !!person && (isSuper || (Object.keys(APPS) as AppKey[]).some((a) => isAppAdmin(person, a)));
+  const isSuper = person.isSuper;
+  const managesPeople = isSuper || (Object.keys(APPS) as AppKey[]).some((a) => isAppAdmin(person, a));
 
   const caddieOn = await caddieIsOn();
   const [ev, mhi, cad, sites, reports, sho, mx] = await Promise.all([

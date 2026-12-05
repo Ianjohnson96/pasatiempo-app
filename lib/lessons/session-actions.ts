@@ -9,6 +9,7 @@ import { lessonBookClient } from "./db";
 import { isLessonOwnerEmail, lessonAlias } from "./owner";
 import { shouldSendLink } from "./link-cooldown";
 import { lessonLinkOrigin } from "./link-origin";
+import { SIGNIN_WINDOW_MS, TOO_MANY_TRIES, canAttemptSignIn } from "./signin-limit";
 
 // The Lesson Book's own sign-in. It runs on its own Supabase session (cookie
 // sb-lessons-auth) under an alias of the owner's address, so the Club Hub login
@@ -28,11 +29,28 @@ export async function signInToLessonBook(
   }
   if (!isLessonOwnerEmail(email, process.env.LESSON_OWNER_EMAIL)) return { ok: false, error: MISMATCH };
   try {
+    // Only the owner's address is counted: strangers typing other emails never
+    // reach here, so they can't fill the counter and lock the owner out.
+    const since = new Date(Date.now() - SIGNIN_WINDOW_MS).toISOString();
+    const { count, error: countError } = await createHubClient()
+      .from("activity")
+      .select("*", { count: "exact", head: true })
+      .eq("app", "lessons")
+      .eq("action", "lessons.signin_failed")
+      .gte("at", since);
+    if (countError) console.error("Lesson Book sign-in: attempt count read failed:", countError.message);
+    if (!canAttemptSignIn({ failedCount: count ?? 0, readFailed: !!countError || count === null })) {
+      return { ok: false, error: TOO_MANY_TRIES };
+    }
+
     const { error } = await (await lessonBookClient()).auth.signInWithPassword({
       email: lessonAlias(email),
       password,
     });
-    if (error) return { ok: false, error: MISMATCH };
+    if (error) {
+      await logActivity({ actor: null, app: "lessons", action: "lessons.signin_failed" });
+      return { ok: false, error: MISMATCH };
+    }
     return { ok: true };
   } catch (e) {
     console.error("Lesson Book sign-in failed:", e instanceof Error ? e.message : "unknown error");
