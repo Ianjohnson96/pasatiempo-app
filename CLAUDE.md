@@ -111,7 +111,12 @@ tech | reporter), screens at `/admin/fix-me`, installable as its own phone app
   the line once started, waiting, done or cancelled. Needs
   `supabase/migration-maintenance-3.sql` (one additive column) run first.
 - Emails: `lib/maintenance/email.ts` (tested) builds every alert and the
-  summary; who gets what is `recipients.ts`.
+  summary; who gets what is `recipients.ts`. Each is a white sheet under the
+  pine Fix Me bar: the job as a ticket, the four-step track on the reporter's
+  emails, the first photo (the report's, or the after photo on "It's fixed")
+  as a 30-day signed link made only when an email goes out (`notify.ts`), and
+  a line saying why the person got it. The summary opens with the counts at
+  a glance; late and urgent lines are red.
 - **The Planner (Ian, Dec 5): Patrick runs it.** Recurring jobs and planning
   are the "plan" permission in `rules.ts`: techs and admins (settings and
   areas stay admin-only, "schedules"). The Planner (`/admin/fix-me/calendar`)

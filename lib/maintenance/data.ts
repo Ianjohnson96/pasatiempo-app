@@ -126,10 +126,10 @@ function toSchedule(r: Row): Schedule {
 }
 
 /** Signed links for private photos, in one round trip. Missing ones come back null. */
-export async function signPaths(paths: string[]): Promise<Map<string, string | null>> {
+export async function signPaths(paths: string[], seconds = SIGNED_SECONDS): Promise<Map<string, string | null>> {
   const out = new Map<string, string | null>();
   if (!paths.length) return out;
-  const { data } = await db().storage.from(PHOTO_BUCKET).createSignedUrls(paths, SIGNED_SECONDS);
+  const { data } = await db().storage.from(PHOTO_BUCKET).createSignedUrls(paths, seconds);
   for (const d of data ?? []) if (d.path) out.set(d.path, d.signedUrl ?? null);
   return out;
 }

@@ -81,8 +81,9 @@ function uuidOrNull(v: string | null | undefined): string | null {
 }
 
 /** Photos from a form, already shrunk in the browser (components/fix-me/PhotoPicker.tsx). */
-async function savePhotos(woId: string, files: File[], eventId: string | null, actor: string): Promise<number> {
-  let n = 0;
+/** Store photos against a job (and the update they came with); returns their storage paths. */
+async function savePhotos(woId: string, files: File[], eventId: string | null, actor: string): Promise<string[]> {
+  const saved: string[] = [];
   for (const f of files.slice(0, MAX_PHOTOS)) {
     if (!f.size) continue;
     if (!/^image\/(jpeg|png|webp)$/.test(f.type)) throw new Error("Photos must be JPEG, PNG or WebP.");
@@ -94,9 +95,9 @@ async function savePhotos(woId: string, files: File[], eventId: string | null, a
     // The picker names files "photo_<w>x<h>.jpg" so the size is known without decoding.
     const size = f.name.match(/_(\d+)x(\d+)\./);
     await db().from("photos").insert({ work_order_id: woId, event_id: eventId, path, width: size ? Number(size[1]) : null, height: size ? Number(size[2]) : null, taken_by: actor });
-    n += 1;
+    saved.push(path);
   }
-  return n;
+  return saved;
 }
 
 function filesFrom(fd: FormData): File[] {
@@ -144,13 +145,13 @@ export async function createWorkOrder(fd: FormData): Promise<ActionResult<{ numb
     if (error) throw error;
     const id = String(data.id);
     const eventId = await logEvent(id, "created", email);
-    await savePhotos(id, filesFrom(fd), eventId, email);
+    const shots = await savePhotos(id, filesFrom(fd), eventId, email);
     // Urgent goes to the front of the team's queue; Patrick can reorder.
     // Never fails the report (e.g. before the queue column exists).
     if (priority === "urgent") await applyQueueMove(id, "next").catch(() => undefined);
     const wo = await load(id);
     refresh(wo);
-    after(() => notify({ kind: "created", priority }, wo, email));
+    after(() => notify({ kind: "created", priority }, wo, email, { photoPaths: shots }));
     return { ok: true, value: { number: wo.number } };
   } catch (e) {
     return fail(e, "Couldn't send the report. Check your signal and try again.");
@@ -200,7 +201,7 @@ async function changeStatus(id: string, to: Status, reason: string | null | unde
     if (to !== "open") patch.queue_pos = null;
     await touch(id, patch);
     const eventId = await logEvent(id, "status", email, { from: wo.status, to, body: reason?.trim() || null });
-    if (files.length) await savePhotos(id, files, eventId, email);
+    const shots = files.length ? await savePhotos(id, files, eventId, email) : [];
 
     // A from-completion schedule starts counting again from today.
     if (to === "done" && wo.scheduleId) {
@@ -216,7 +217,7 @@ async function changeStatus(id: string, to: Status, reason: string | null | unde
 
     const next = await load(id);
     refresh(next);
-    after(() => notify({ kind: "status", to }, next, email, { note: reason?.trim() || undefined, photos: files.length || undefined }));
+    after(() => notify({ kind: "status", to }, next, email, { note: reason?.trim() || undefined, photoPaths: shots }));
     return { ok: true, value: undefined };
   } catch (e) {
     return fail(e, "Couldn't update the status.");

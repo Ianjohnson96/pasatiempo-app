@@ -1,6 +1,6 @@
 import webpush, { type PushSubscription } from "web-push";
 import { sendMail } from "@/lib/mail";
-import { db, listPeople } from "./data";
+import { db, listPeople, signPaths } from "./data";
 import { alertEmail } from "./email";
 import { recipients, type AlertEvent } from "./recipients";
 import { PRIORITY_LABEL, STATUS_LABEL, type WorkOrder } from "./types";
@@ -96,9 +96,14 @@ async function sendPush(emails: string[], msg: Message, url: string, tag: string
   return sent;
 }
 
-async function sendEmail(emails: string[], ev: AlertEvent, wo: WorkOrder, actorName: string, reporter: string, note?: string, photos?: number): Promise<void> {
+/** Photo links in an email last a month: long enough to open it later, not forever. */
+const EMAIL_PHOTO_SECONDS = 30 * 24 * 3600;
+
+async function sendEmail(emails: string[], ev: AlertEvent, wo: WorkOrder, actorName: string, reporter: string, note?: string, photoPaths: string[] = []): Promise<void> {
   if (!emails.length) return;
-  const mail = alertEmail(ev, wo, { site: siteUrl(), actor: actorName, reporter, note, photos });
+  // Only sign a link when an email is actually going out with it.
+  const photo = photoPaths.length ? ((await signPaths(photoPaths.slice(0, 1), EMAIL_PHOTO_SECONDS).catch(() => new Map())).get(photoPaths[0]) ?? null) : null;
+  const mail = alertEmail(ev, wo, { site: siteUrl(), actor: actorName, reporter, note, photos: photoPaths.length, photo });
   if (!mail) return;
   await Promise.all(emails.map((to) => sendMail({ to, subject: mail.subject, text: mail.text, html: mail.html })));
 }
@@ -107,7 +112,7 @@ async function sendEmail(emails: string[], ev: AlertEvent, wo: WorkOrder, actorN
  * Alert the right people about a change. Never throws: an alert failing must
  * not undo a fix someone just recorded.
  */
-export async function notify(ev: AlertEvent, wo: WorkOrder, actor: string | null, opts: { comment?: string; note?: string; watchers?: string[]; photos?: number } = {}): Promise<void> {
+export async function notify(ev: AlertEvent, wo: WorkOrder, actor: string | null, opts: { comment?: string; note?: string; watchers?: string[]; photoPaths?: string[] } = {}): Promise<void> {
   try {
     const people = await listPeople();
     let watchers = opts.watchers;
@@ -129,7 +134,7 @@ export async function notify(ev: AlertEvent, wo: WorkOrder, actor: string | null
         actorName,
         wo.reportedBy === "scheduled" ? "Recurring schedule" : people.find((p) => p.email === wo.reportedBy)?.name || wo.reportedBy.split("@")[0],
         opts.note,
-        opts.photos,
+        opts.photoPaths,
       ),
     ]);
   } catch {
