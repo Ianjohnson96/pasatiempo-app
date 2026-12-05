@@ -5,10 +5,10 @@ import CommentBox from "@/components/fix-me/CommentBox";
 import Gallery from "@/components/fix-me/Gallery";
 import Icon from "@/components/fix-me/Icon";
 import JobControls from "@/components/fix-me/JobControls";
-import { FollowToggle, JobFacts, JobManage } from "@/components/fix-me/JobExtras";
-import { getWorkOrder, markSeen } from "@/lib/maintenance/data";
+import { EditDetails, FollowToggle, JobFacts, JobManage } from "@/components/fix-me/JobExtras";
+import { getWorkOrder, listAreas, listItems, markSeen } from "@/lib/maintenance/data";
 import { pageCtx } from "@/lib/maintenance/page";
-import { isOverdue, nameOf } from "@/lib/maintenance/rules";
+import { can, isOverdue, nameOf } from "@/lib/maintenance/rules";
 import { PRIORITY_LABEL, STATUS_LABEL, type MxPerson, type Priority, type Status, type WoEvent } from "@/lib/maintenance/types";
 
 // One job, set like a work ticket: the number and what's wrong, the four-step
@@ -63,6 +63,9 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   const st = standing(wo, ctx.people);
   const where = [wo.areaName, wo.itemName].filter(Boolean).join(", ");
   const flag = active && (wo.priority === "urgent" || wo.priority === "high") ? PRIORITY_LABEL[wo.priority] : null;
+  // Reporters edit their own report until it's done; techs and admins any open job.
+  const canEdit = active && can(ctx.role, "edit", ctx.email, wo);
+  const [areas, items] = canEdit ? await Promise.all([listAreas().catch(() => []), listItems().catch(() => [])]) : [[], []];
 
   return (
     <main className="fx-page">
@@ -109,6 +112,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
 
       <JobControls wo={wo} role={ctx.role} me={ctx.email} people={ctx.people} today={ctx.today} />
       <JobFacts wo={wo} role={ctx.role} me={ctx.email} reporter={reporter} late={late} />
+      {canEdit && <EditDetails key={wo.updatedAt} wo={wo} areas={areas} items={items} />}
 
       <h2 className="fx-h2">
         Updates

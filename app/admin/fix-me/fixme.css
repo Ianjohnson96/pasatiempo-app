@@ -2459,6 +2459,37 @@
   border-radius: var(--radius);
 }
 
+/* "Edit details": a quiet text button under the facts, opening a panel. */
+.fx .fx-editlink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 650 14.5px var(--sans);
+  color: var(--olive);
+  text-decoration: underline;
+  text-decoration-color: var(--olive-tint);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.fx-editlink:hover {
+  text-decoration-color: var(--olive);
+}
+.fx-editpanel {
+  margin-top: 14px;
+}
+.fx-editpanel .fx-field + .fx-field,
+.fx-editpanel .fx-row2 + .fx-field,
+.fx-editpanel .fx-field + .fx-row2 {
+  margin-top: 14px;
+}
+.fx-editpanel .fx-btns {
+  margin-top: 16px;
+}
+
 /* Facts: a plain list, label on the left. */
 .fx-dl {
   margin: 18px 0 0;

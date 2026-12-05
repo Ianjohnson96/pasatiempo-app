@@ -302,19 +302,42 @@ export async function editWorkOrder(fd: FormData): Promise<ActionResult> {
     check(role, "edit", email, wo);
     const title = str(fd, "title", 140);
     if (!title) return { ok: false, error: "A job needs a title." };
-    await touch(wo.id, {
+    const next = {
       title,
       details: str(fd, "details"),
       spot: str(fd, "spot", 200),
       area_id: uuidOrNull(str(fd, "areaId")),
       item_id: uuidOrNull(str(fd, "itemId")),
-    });
-    await logEvent(wo.id, "edit", email, { body: "Edited the details" });
+      timing_note: str(fd, "timingNote", 200),
+    };
+    // Say what changed in the thread ("changed what's wrong and where"), so
+    // nobody has to compare versions.
+    const changed = editedParts(wo, next);
+    if (!changed.length) return { ok: true, value: undefined };
+    await touch(wo.id, next);
+    await logEvent(wo.id, "edit", email, { body: `Changed ${listWords(changed)}` });
     refresh(wo);
     return { ok: true, value: undefined };
   } catch (e) {
     return fail(e, "Couldn't save the changes.");
   }
+}
+
+function listWords(items: string[]): string {
+  return items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+function editedParts(
+  wo: WorkOrder,
+  n: { title: string; details: string | null; spot: string | null; area_id: string | null; item_id: string | null; timing_note: string | null },
+): string[] {
+  const out: string[] = [];
+  if (n.title !== wo.title) out.push("what's wrong");
+  if ((n.details ?? null) !== (wo.details ?? null)) out.push("the details");
+  if (n.area_id !== wo.areaId || (n.spot ?? null) !== (wo.spot ?? null)) out.push("where");
+  if (n.item_id !== wo.itemId) out.push("the equipment");
+  if ((n.timing_note ?? null) !== (wo.timingNote ?? null)) out.push("the best time");
+  return out;
 }
 
 /** A comment, optionally with photos. Also "Me too" from the report screen. */
