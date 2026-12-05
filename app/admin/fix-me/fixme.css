@@ -3146,3 +3146,78 @@
     padding: 0 28px;
   }
 }
+
+/* ---- The job page: one column on a phone; on a desk, the story (track,
+   actions, updates) on the left and the facts in a panel beside it. ---- */
+.fx-job {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "top" "side" "thread";
+}
+.fx-job-top {
+  grid-area: top;
+  min-width: 0;
+}
+.fx-job-side {
+  grid-area: side;
+  min-width: 0;
+}
+.fx-job-thread {
+  grid-area: thread;
+  min-width: 0;
+}
+@media (min-width: 1100px) {
+  .fx-job {
+    grid-template-columns: minmax(0, 1fr) 330px;
+    grid-template-areas: "top side" "thread side";
+    grid-template-rows: auto 1fr;
+    column-gap: 28px;
+    align-items: start;
+  }
+  .fx-job-side {
+    position: sticky;
+    top: 16px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 4px 16px 14px;
+  }
+  .fx-job-side .fx-dl {
+    margin-top: 0;
+    border-top: 0;
+  }
+  .fx-job-side .fx-dl > div {
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: 10px;
+  }
+  .fx-job-side .fx-dl > div:last-child {
+    border-bottom: 0;
+  }
+  .fx-job-side .fx-dl select,
+  .fx-job-side .fx-dl input {
+    max-width: 100%;
+  }
+  .fx-job-side .fx-editlink {
+    margin-top: 6px;
+  }
+  /* Editing makes the panel long: let it scroll with the page so Save is reachable. */
+  .fx-job-side:has(.fx-editpanel) {
+    position: static;
+  }
+  .fx-job-side .fx-editpanel {
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    padding: 14px 0 0;
+  }
+  .fx-job-side .fx-editpanel .fx-row2 {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 14px;
+  }
+  .fx-job-side .fx-editpanel .fx-row2 .fx-field {
+    margin: 0;
+  }
+  .fx-job-thread .fx-h2:first-child {
+    margin-top: 22px;
+  }
+}

@@ -43,7 +43,13 @@ function activity(e: WoEvent, people: MxPerson[]): string {
   }
 }
 
-export default async function JobPage({ params, searchParams }: { params: Promise<{ number: string }>; searchParams: Promise<{ sent?: string; metoo?: string }> }) {
+export default async function JobPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ number: string }>;
+  searchParams: Promise<{ sent?: string; metoo?: string }>;
+}) {
   const [{ number }, sp, ctx] = await Promise.all([params, searchParams, pageCtx()]);
   const d = await getWorkOrder(number).catch(() => null);
   if (!d) notFound();
@@ -68,7 +74,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   const [areas, items] = canEdit ? await Promise.all([listAreas().catch(() => []), listItems().catch(() => [])]) : [[], []];
 
   return (
-    <main className="fx-page">
+    <main className="fx-page wide">
       <Link href="/admin/fix-me/jobs" className="fx-back">
         <span style={{ width: 18, height: 18, display: "inline-flex" }}>
           <Icon name="back" />
@@ -77,7 +83,9 @@ export default async function JobPage({ params, searchParams }: { params: Promis
       </Link>
 
       {sp.sent && (
-        <div className="fx-notice ok">Sent. The maintenance team has been told. This page shows when they&apos;ve seen it, and you&apos;ll hear when it&apos;s fixed.</div>
+        <div className="fx-notice ok">
+          Sent. The maintenance team has been told. This page shows when they&apos;ve seen it, and you&apos;ll hear when it&apos;s fixed.
+        </div>
       )}
       {sp.metoo && <div className="fx-notice ok">Added your note to this job, so it isn&apos;t reported twice.</div>}
 
@@ -99,54 +107,65 @@ export default async function JobPage({ params, searchParams }: { params: Promis
         </div>
       </header>
 
-      <Track wo={wo} people={ctx.people} me={ctx.email} today={ctx.today} />
-      {wo.status === "on_hold" && (
-        <p className="fx-holdnote">
-          {wo.holdReason ?? "Waiting"}.
-          {wo.expectedOn && <strong> {wo.expectedOn < ctx.today ? `Was expected ${shortDate(wo.expectedOn)}.` : `Expected ${shortDate(wo.expectedOn)}.`}</strong>}
-        </p>
-      )}
+      {/* Phone: one column, facts before the thread. Desk: the story on the left, the facts beside it. */}
+      <div className="fx-job">
+        <div className="fx-job-top">
+          <Track wo={wo} people={ctx.people} me={ctx.email} today={ctx.today} />
+          {wo.status === "on_hold" && (
+            <p className="fx-holdnote">
+              {wo.holdReason ?? "Waiting"}.
+              {wo.expectedOn && (
+                <strong> {wo.expectedOn < ctx.today ? `Was expected ${shortDate(wo.expectedOn)}.` : `Expected ${shortDate(wo.expectedOn)}.`}</strong>
+              )}
+            </p>
+          )}
 
-      {wo.details && <p className="fx-details">{wo.details}</p>}
-      <Gallery photos={heroPhotos} hero />
+          {wo.details && <p className="fx-details">{wo.details}</p>}
+          <Gallery photos={heroPhotos} hero />
 
-      <JobControls wo={wo} role={ctx.role} me={ctx.email} people={ctx.people} today={ctx.today} />
-      <JobFacts wo={wo} role={ctx.role} me={ctx.email} reporter={reporter} late={late} />
-      {canEdit && <EditDetails key={wo.updatedAt} wo={wo} areas={areas} items={items} />}
-
-      <h2 className="fx-h2">
-        Updates
-        <FollowToggle id={wo.id} following={following} />
-      </h2>
-      <ol className="fx-thread">
-        {events.map((e) =>
-          e.kind === "comment" ? (
-            <li key={e.id} className="fx-ev">
-              <Avatar email={e.actor} people={ctx.people} />
-              <div>
-                <div className="fx-ev-head">
-                  <strong>{nameOf(e.actor, ctx.people)}</strong> <time dateTime={e.createdAt}>{stamp(e.createdAt)}</time>
-                </div>
-                {e.body && <div className="fx-ev-body">{e.body}</div>}
-                {e.photos.length > 0 && <Gallery photos={e.photos} />}
-              </div>
-            </li>
-          ) : (
-            <li key={e.id} className="fx-ev activity">
-              <span className="dot" />
-              <div>
-                <div className="fx-ev-head">
-                  <strong>{e.actor ? nameOf(e.actor, ctx.people) : "Fix Me"}</strong> {activity(e, ctx.people)} <time dateTime={e.createdAt}>{stamp(e.createdAt)}</time>
-                </div>
-                {e.kind === "status" && e.toValue !== "on_hold" && e.body && <div className="fx-ev-body">{e.body}</div>}
-                {e.photos.length > 0 && <Gallery photos={e.photos} />}
-              </div>
-            </li>
-          ),
-        )}
-      </ol>
-      <CommentBox id={wo.id} />
-      <JobManage wo={wo} role={ctx.role} me={ctx.email} team={ctx.team} />
+          <JobControls wo={wo} role={ctx.role} me={ctx.email} people={ctx.people} today={ctx.today} />
+        </div>
+        <aside className="fx-job-side" aria-label="About this job">
+          <JobFacts wo={wo} role={ctx.role} me={ctx.email} reporter={reporter} late={late} />
+          {canEdit && <EditDetails key={wo.updatedAt} wo={wo} areas={areas} items={items} />}
+        </aside>
+        <div className="fx-job-thread">
+          <h2 className="fx-h2">
+            Updates
+            <FollowToggle id={wo.id} following={following} />
+          </h2>
+          <ol className="fx-thread">
+            {events.map((e) =>
+              e.kind === "comment" ? (
+                <li key={e.id} className="fx-ev">
+                  <Avatar email={e.actor} people={ctx.people} />
+                  <div>
+                    <div className="fx-ev-head">
+                      <strong>{nameOf(e.actor, ctx.people)}</strong> <time dateTime={e.createdAt}>{stamp(e.createdAt)}</time>
+                    </div>
+                    {e.body && <div className="fx-ev-body">{e.body}</div>}
+                    {e.photos.length > 0 && <Gallery photos={e.photos} />}
+                  </div>
+                </li>
+              ) : (
+                <li key={e.id} className="fx-ev activity">
+                  <span className="dot" />
+                  <div>
+                    <div className="fx-ev-head">
+                      <strong>{e.actor ? nameOf(e.actor, ctx.people) : "Fix Me"}</strong> {activity(e, ctx.people)}{" "}
+                      <time dateTime={e.createdAt}>{stamp(e.createdAt)}</time>
+                    </div>
+                    {e.kind === "status" && e.toValue !== "on_hold" && e.body && <div className="fx-ev-body">{e.body}</div>}
+                    {e.photos.length > 0 && <Gallery photos={e.photos} />}
+                  </div>
+                </li>
+              ),
+            )}
+          </ol>
+          <CommentBox id={wo.id} />
+          <JobManage wo={wo} role={ctx.role} me={ctx.email} team={ctx.team} />
+        </div>
+      </div>
     </main>
   );
 }
