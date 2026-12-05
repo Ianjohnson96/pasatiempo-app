@@ -202,6 +202,11 @@ tech | reporter), screens at `/admin/fix-me`, installable as its own phone app
   sand bar at the top of every screen (`ViewBanner` in `TabBar.tsx`) says so
   and goes back. New jobs have **no due date** unless the reporter picks one
   (the per-urgency targets in Settings are blank by default).
+- **Settings is in the top bar** on every screen ("Settings" for admins, "My
+  alerts" for everyone else), not only behind the Planner's bell.
+  `warrantyBadge` and `daysTo` live in `components/fix-me/bits.tsx`: the
+  equipment item page is a server component and can't call a function from a
+  "use client" file (that crashed every equipment page).
 
 ## Email
 
