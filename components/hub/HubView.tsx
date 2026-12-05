@@ -403,7 +403,11 @@ export default function HubView({ email, isSuper, managesPeople, denied, apps, r
 
         {isSuper && (
           <div className="hub-footnote" style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-            <span>Caddie Program (tabled): switched off, its pages and tile are hidden from everyone but you.</span>
+            <span>
+              {caddieOn
+                ? "Caddie Program: switched on, staff with access see its tile and pages."
+                : "Caddie Program (tabled): switched off, its pages and tile are hidden from everyone but you."}
+            </span>
             <CaddieSwitch enabled={caddieOn} />
           </div>
         )}
