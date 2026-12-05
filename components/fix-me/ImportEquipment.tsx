@@ -59,7 +59,7 @@ export default function ImportEquipment({ areas }: { areas: Area[] }) {
             value={text}
             onChange={(e) => load(e.target.value)}
             placeholder={"Name\tArea\tCart #\tMake\nCart\tCart barn\t1\tClub Car"}
-            style={{ fontFamily: "ui-monospace, monospace", fontSize: 14 }}
+            style={{ fontFamily: "ui-monospace, monospace", fontSize: 16 }}
           />
         </label>
         <label className="fx-toggle" style={{ borderTop: 0 }}>

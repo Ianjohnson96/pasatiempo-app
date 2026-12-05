@@ -3981,7 +3981,9 @@
   background: var(--pine);
   color: #fff;
   box-shadow: 0 0 0 100vmax var(--pine);
-  clip-path: inset(0 -100vmax);
+  /* A pixel over top and bottom, so two pieces of the band never show a
+     white seam between them where their heights round differently. */
+  clip-path: inset(-1px -100vmax);
   margin-top: 0;
   margin-bottom: 0;
 }
@@ -4332,4 +4334,81 @@
   .fx:has(.fx-viewbar) .fx-tabs {
     top: 112px;
   }
+}
+
+/* Type floor (review, Dec 5): nothing a person reads under 12px, and every
+   field on a phone at 16px so iPhones don't zoom in when it's tapped. */
+.fx-tab {
+  font-size: 12.5px;
+}
+@media (min-width: 960px) {
+  .fx-tab {
+    font-size: 16px;
+  }
+}
+.fx-avatar {
+  font-size: 12px;
+}
+@media (min-width: 641px) {
+  .fx-cal-ev,
+  .fx-cal-more {
+    font-size: 12px;
+  }
+}
+.fx-leaf .m {
+  font-size: 12.5px;
+}
+.fx .fx-dl input,
+.fx .fx-dl select {
+  font-size: 16px !important;
+}
+
+/* Review fixes (Dec 5). */
+/* The job page: the track sits right under the band, so it doesn't need a
+   rule of its own above it as well. */
+.fx-job-top > .fx-track:first-child {
+  border-top: 0;
+  padding-top: 4px;
+}
+/* The month: a job's name on two lines rather than cut to a few letters. */
+.fx-cal-ev {
+  white-space: normal;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 599px) {
+  .fx-cal-ev {
+    display: block;
+  }
+}
+/* Planner and Recurring headings count in a ring, like every other ruled
+   heading. */
+.fx-day-h {
+  align-items: center;
+}
+.fx-day-h .count {
+  flex: none;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 12.5px;
+  color: var(--olive-deep);
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1.5px solid var(--rule);
+  display: inline-grid;
+  place-items: center;
+  line-height: 1;
+}
+.fx-day.late .fx-day-h .count {
+  color: var(--red);
+  border-color: var(--red);
+}
+.fx-day-h::after {
+  transform: none;
 }
