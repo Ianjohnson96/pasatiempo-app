@@ -229,3 +229,14 @@ SMTP settings in the Supabase dashboard: see `supabase/auth-email-setup.md`.
 `supabase/auth-email-setup.md`). Adding a person defaults to a sign-in link.
 App admins and the super admin only, for people whose apps they run; logged
 to hub.activity (`login.link`, `login.email`).
+
+## Club Hub sign-in (Dec 5)
+
+`/login`, `/forgot` and `/account/password` share one cream title page,
+`components/hub/SignInShell.tsx` (styles in `app/signin.css`, scoped to
+`.signin`): the 1929 logo, an eyebrow, a serif title (`/login` is
+"Club Hub"), a paper card with the form, and the footer line. It is the
+Lesson Book cover's palette on purpose; the Lesson Book keeps its own cover
+and "own password" note so the two sign-ins aren't confused. Supabase errors
+never reach the screen raw: `lib/hub/auth-messages.ts` (tested) turns them
+into plain English. Design: `docs/superpowers/specs/2026-12-05-club-hub-sign-in-design.md`.
