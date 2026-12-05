@@ -7,6 +7,8 @@ import type { Result, ResultKind, RoundSpec, Season, Shootout, Team } from "./ty
 // email addresses — the public page gets them through publicTeams(), which
 // drops the addresses before anything is rendered.
 
+import { notifyFrom, type ShootoutNotify } from "./email";
+
 export const db = () => createAdminClient("shootout");
 
 interface ShootoutRow {
@@ -48,8 +50,7 @@ interface ResultRow {
   decided_at: string | null;
 }
 
-const SHOOTOUT_COLS =
-  "id, slug, name, season, season_label, format, flight_names, flight_size, rounds, rules, contact, published, featured, updated_at";
+const SHOOTOUT_COLS = "id, slug, name, season, season_label, format, flight_names, flight_size, rounds, rules, contact, published, featured, updated_at";
 
 function toShootout(r: ShootoutRow): Shootout {
   return {
@@ -108,6 +109,17 @@ export async function getShootout(id: string): Promise<Shootout | null> {
   return data ? toShootout(data as ShootoutRow) : null;
 }
 
+/**
+ * A Shootout's email settings (Shootout → Emails). Read on its own so the
+ * rest of the app keeps working before migration-shootout-2.sql is run: the
+ * defaults apply until then.
+ */
+export async function getNotify(id: string): Promise<ShootoutNotify> {
+  const { data, error } = await db().from("shootouts").select("notify").eq("id", id).maybeSingle();
+  if (error || !data) return notifyFrom(null);
+  return notifyFrom((data as { notify: unknown }).notify);
+}
+
 /** A published Shootout by its public address. */
 export async function getPublishedBySlug(slug: string): Promise<Shootout | null> {
   const { data, error } = await db().from("shootouts").select(SHOOTOUT_COLS).eq("slug", slug).eq("published", true).maybeSingle();
@@ -140,10 +152,7 @@ export async function getTeams(shootoutId: string): Promise<Team[]> {
 }
 
 export async function getResults(shootoutId: string): Promise<Result[]> {
-  const { data, error } = await db()
-    .from("results")
-    .select("match_key, winner_id, kind, score, played_on, note, decided_at")
-    .eq("shootout_id", shootoutId);
+  const { data, error } = await db().from("results").select("match_key, winner_id, kind, score, played_on, note, decided_at").eq("shootout_id", shootoutId);
   if (error) throw error;
   return (data as ResultRow[]).map(toResult);
 }

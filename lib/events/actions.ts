@@ -31,7 +31,10 @@ import {
   unusedLogoPaths,
   withEmailWording,
   type EmailWords,
+  type OrganiserNotify,
+  DEFAULT_CONTACT,
 } from "./theme";
+import { alertOn, alertRecipients, organiserAlert, type AlertKind } from "./organiser-email";
 import { TYPE_SWITCH_BLOCKED, crossesTournamentBoundary } from "./editor";
 import {
   cleanTeam,
@@ -601,6 +604,37 @@ async function eventPageUrl(slug: string): Promise<string | null> {
   }
 }
 
+// Best-effort: tell the organisers someone signed up, changed or cancelled,
+// when the event is set to (Email settings → "Tell the organisers"). Reads the
+// event and registration fresh; never throws and never fails the member's action.
+async function alertOrganisers(regId: string, kind: AlertKind): Promise<void> {
+  try {
+    const supa = createAdminClient("events");
+    const { data: regRow } = await supa.from("registrations").select("*").eq("id", regId).maybeSingle();
+    if (!regRow) return;
+    const reg = rowToReg(regRow);
+    const { data: evRow } = await supa.from("events").select("*").eq("id", reg.eventId).maybeSingle();
+    if (!evRow) return;
+    const ev = rowToEvent(evRow);
+    if (!alertOn(ev.theme?.notify, kind)) return;
+    const to = alertRecipients(ev, DEFAULT_CONTACT.email);
+    if (!to.length) return;
+    const page = await eventPageUrl(ev.slug);
+    const roster = page ? page.replace(/\/events\/e\/[^/]+$/, `/admin/events/${ev.id}/roster`) : `/admin/events/${ev.id}/roster`;
+    const { data: rows } = await supa.from("registrations").select("status, party_size, players").eq("event_id", ev.id);
+    const confirmed = (rows ?? [])
+      .filter((r) => r.status === "confirmed")
+      .reduce((n, r) => n + (ev.type === "tournament" ? 1 : Number(r.party_size) || 1), 0);
+    const msg = organiserAlert(ev, reg, kind, roster, { confirmed, capacity: ev.scheduleMode === "single" ? ev.capacity : null });
+    for (const addr of to) {
+      const err = await sendMail({ to: addr, ...msg });
+      if (err) console.error(`Organiser alert (${kind}) for ${ev.title} to ${addr}: ${err}`);
+    }
+  } catch (e) {
+    console.error("alertOrganisers", e);
+  }
+}
+
 // Best-effort: send a sign-up's confirmation emails. Never throws and never
 // fails the registration; any failure is logged and flagged on the row.
 async function sendConfirmations(regId: string, mails: Mail[]): Promise<void> {
@@ -841,6 +875,7 @@ export async function register(input: RegisterInput): Promise<RegisterResult> {
       url,
     ),
   ]);
+  await alertOrganisers(inserted.id as string, "signup");
 
   revalidatePath(`/events/e/${input.slug}`);
   return { ok: true, status };
@@ -898,6 +933,7 @@ async function registerTeam(
   }
 
   await sendTeamConfirmation(data.id as string, ev, team, status);
+  await alertOrganisers(data.id as string, "signup");
 
   revalidatePath(`/events/e/${input.slug}`);
   return { ok: true, status };
@@ -1035,6 +1071,7 @@ export async function updateMyRegistration(
       .update({ ...teamColumns(team), phone: String(input.phone ?? "").trim() })
       .eq("id", regId);
     if (error) return { ok: false, error: "Could not save your changes." };
+    await alertOrganisers(regId, "change");
 
     revalidatePath(`/events/e/${slug}`);
     await promoteWaitlist(supa, ev.id);
@@ -1100,6 +1137,7 @@ export async function updateMyRegistration(
     })
     .eq("id", regId);
   if (error) return { ok: false, error: "Could not save your changes." };
+  await alertOrganisers(regId, "change");
 
   revalidatePath(`/events/e/${slug}`);
   await promoteWaitlist(supa, ev.id);
@@ -1144,6 +1182,7 @@ export async function cancelMyRegistration(
     .update({ status: "cancelled" })
     .eq("id", regId);
   if (error) return { ok: false, error: "Could not cancel. Please try again." };
+  await alertOrganisers(regId, "cancel");
   await promoteWaitlist(supa, reg.event_id as string);
   revalidatePath(`/events/e/${slug}`);
   return { ok: true };
@@ -1181,6 +1220,7 @@ export async function dropMySlot(
     .update(patch)
     .eq("id", regId);
   if (error) return { ok: false, error: "Could not update. Please try again." };
+  await alertOrganisers(regId, remaining.length === 0 ? "cancel" : "change");
   revalidatePath(`/events/e/${slug}`);
   return { ok: true };
 }
@@ -1443,6 +1483,7 @@ export async function deleteRegistration(regId: string): Promise<void> {
 export async function saveEmailWording(
   eventId: string,
   words: EmailWords,
+  notify?: OrganiserNotify,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
     await assertCanManageEvent(eventId);
@@ -1453,7 +1494,7 @@ export async function saveEmailWording(
       .eq("id", eventId)
       .single();
     if (readErr || !row) return { ok: false, error: "That event no longer exists." };
-    const theme = withEmailWording(parseTheme(row.theme), words);
+    const theme = withEmailWording(parseTheme(row.theme), words, notify);
     const { error } = await supa.from("events").update({ theme }).eq("id", eventId);
     if (error) return { ok: false, error: "Could not save the email. Please try again." };
     revalidatePath(`/admin/events/${eventId}`);

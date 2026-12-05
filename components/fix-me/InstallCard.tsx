@@ -130,7 +130,7 @@ export default function InstallCard({ vapidKey }: { vapidKey: string | null }) {
           <>
             <strong>Get alerts on this phone</strong>
             <p className="fx-hint" style={{ margin: "4px 0 10px" }}>
-              Hear about new jobs, jobs assigned to you, and when your reports are fixed.
+              Hear about new jobs, and when your reports are seen to and fixed.
             </p>
             <button className="fx-btn small" onClick={turnOn} disabled={busy}>
               {busy ? "Turning on…" : "Turn on alerts"}
@@ -145,7 +145,7 @@ export default function InstallCard({ vapidKey }: { vapidKey: string | null }) {
             </p>
           </>
         )}
-        {error && <p className="fx-hint" style={{ color: "#b3262c" }}>{error}</p>}
+        {error && <p className="fx-hint" style={{ color: "var(--red)" }}>{error}</p>}
         <button className="fx-linkbtn" onClick={dismiss}>
           Not now
         </button>

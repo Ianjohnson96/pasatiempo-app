@@ -69,8 +69,12 @@ export default function ResultDialog({
       const res = await recordResult({ shootoutId: s.id, matchKey: m.key, winnerId: winner, kind, score, playedOn, note });
       if (!res.ok) return setErr(res.error);
       const w = teams.find((t) => t.id === winner)!;
-      const cleared = res.value.cleared ? ` ${res.value.cleared} later result${res.value.cleared === 1 ? " was" : "s were"} cleared.` : "";
-      onDone(nextName ? `Saved. ${teamShort(w)} go through to the ${nextName.toLowerCase()}.${cleared}` : `Saved. ${teamShort(w)} are the champions.${cleared}`);
+      const cleared =
+        (res.value.cleared ? ` ${res.value.cleared} later result${res.value.cleared === 1 ? " was" : "s were"} cleared.` : "") +
+        (res.value.emailed ? ` Emailed the players (${res.value.emailed}).` : "");
+      onDone(
+        nextName ? `Saved. ${teamShort(w)} go through to the ${nextName.toLowerCase()}.${cleared}` : `Saved. ${teamShort(w)} are the champions.${cleared}`,
+      );
     });
   }
 

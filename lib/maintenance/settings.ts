@@ -1,3 +1,4 @@
+import { cleanOverrides, type EmailCopyOverrides } from "./email-copy";
 import type { Priority } from "./types";
 
 // Fix Me's settings (one row in maintenance.settings). Defaults live here so
@@ -30,6 +31,8 @@ export interface MxSettings {
   summary: SummarySettings;
   /** Days after reporting a job is due, by priority, when the reporter sets no date. Null = no due date. */
   dueDays: Record<Priority, number | null>;
+  /** The admins' wording for the emails (Settings → Emails): only the parts they changed. */
+  emails?: EmailCopyOverrides;
 }
 
 export const DEFAULT_SETTINGS: MxSettings = {
@@ -48,8 +51,9 @@ export const INCLUDE_LABEL: Record<keyof SummarySettings["include"], string> = {
   overdue: "Overdue jobs",
   dueSoon: "Due in the next 7 days",
   urgent: "Open urgent jobs",
-  onHold: "Jobs on hold too long",
-  unassigned: "Jobs nobody has taken",
+  onHold: "Waiting too long, or past the expected date",
+  // Stored key kept from v1 (saved settings use it); it now means "not started".
+  unassigned: "New jobs not started yet",
   newWork: "New this period",
   finished: "Finished this period",
 };
@@ -71,6 +75,10 @@ export function withDefaults(raw: unknown): MxSettings {
       include: { ...DEFAULT_SETTINGS.summary.include, ...(sum.include ?? {}) },
     },
     dueDays: { ...DEFAULT_SETTINGS.dueDays, ...(r.dueDays ?? {}) },
+    emails: (() => {
+      const c = cleanOverrides(r.emails);
+      return c.ok ? c.value : {};
+    })(),
   };
 }
 

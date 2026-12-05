@@ -25,7 +25,7 @@ function siteUrl(): string {
   const configured = process.env.NEXT_PUBLIC_SITE_URL;
   if (configured && !/localhost|127\.0\.0\.1/.test(configured)) return configured.replace(/\/$/, "");
   const prod = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  return prod ? `https://${prod}` : "https://pasatiempo-app.vercel.app";
+  return prod ? `https://${prod}` : "https://app.pasatiempo.com";
 }
 
 export async function GET(request: NextRequest) {
