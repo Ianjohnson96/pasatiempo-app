@@ -47,8 +47,10 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
               {item.name}
             </h1>
             <div className="fx-hint" style={{ marginTop: 0 }}>
-              {CATEGORY_LABEL[item.category]}
-              {item.areaName ? ` · ${item.areaName}` : ""}
+              {/* "Kitchen" equipment in the "Kitchen" says it once. */}
+              {[CATEGORY_LABEL[item.category], item.areaName]
+                .filter((v, i, a): v is string => !!v && a.findIndex((x) => x?.toLowerCase() === v.toLowerCase()) === i)
+                .join(" · ")}
             </div>
           </div>
         </div>

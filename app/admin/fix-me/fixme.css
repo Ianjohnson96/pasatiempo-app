@@ -5494,3 +5494,38 @@
 .fx-home-cols .line .fx-team + * {
   margin-top: 0;
 }
+
+/* The heading's hairline runs the full width; the line of text keeps its measure by wrapping early. */
+.fx-page > .fx-h1 + .fx-sub {
+  max-width: none;
+  text-wrap: pretty;
+}
+/* The loading screen matches: the heading on white, not a pine band. */
+.fx-loading-band {
+  background: none;
+  box-shadow: none;
+  clip-path: none;
+  padding: 0 0 18px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.fx-loading-band .fx-skel {
+  background: #eceee7;
+}
+.fx-loading {
+  padding-top: 18px;
+}
+/* Phones: the search box gets the room; the area or grouping menu stays compact. */
+@media (max-width: 599px) {
+  .fx-search select {
+    max-width: 36vw;
+    text-overflow: ellipsis;
+  }
+}
+/* A ruled section right under the heading's hairline: one line, not two. */
+.fx-page > :is(.fx-sub, .fx-h1, .fx-headrow, .fx-hint) + .fx-card,
+.fx-page > :is(.fx-sub, .fx-h1, .fx-headrow, .fx-hint) + form > .fx-card:first-child,
+.fx-page > :is(.fx-sub, .fx-h1, .fx-headrow, .fx-hint) + div > .fx-card:first-child {
+  border-top: 0;
+  padding-top: 0;
+}

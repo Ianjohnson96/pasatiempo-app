@@ -28,8 +28,8 @@ export default async function SettingsPage() {
   }
   return (
     <main className="fx-page">
-      <Link href="/admin/fix-me/calendar" className="fx-back">
-        ‹ Planner
+      <Link href="/admin/fix-me" className="fx-back">
+        ‹ Home
       </Link>
       <h1 className="fx-h1">Settings</h1>
       <p className="fx-sub">{ctx.admin ? "Your alerts, and how Fix Me runs for everyone." : "How Fix Me reaches you."}</p>

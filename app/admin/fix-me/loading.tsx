@@ -1,7 +1,7 @@
 // Shown the instant a tab or a job is tapped, while the server gathers the
 // page. Without it the old screen sat frozen until the new one was ready,
-// which read as the app lagging. Same shape as a page: the pine band, then
-// a few ticket rows.
+// which read as the app lagging. Same shape as a page: the heading with its
+// hairline, then a few ticket rows.
 export default function FixMeLoading() {
   return (
     <main className="fx-page wide fx-loading" aria-busy="true" aria-label="Loading">
