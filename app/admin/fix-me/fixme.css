@@ -4248,3 +4248,55 @@
     padding-top: 36px;
   }
 }
+
+/* The loading screen (loading.tsx): the pine band and grey ticket rows,
+   shown the instant something is tapped. */
+.fx-loading-band {
+  background: var(--pine);
+  box-shadow: 0 0 0 100vmax var(--pine);
+  clip-path: inset(0 -100vmax);
+  padding: 16px 0 24px;
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+}
+.fx-loading-band .fx-skel {
+  background: var(--pine-2);
+}
+.fx-loading {
+  padding-top: 0;
+}
+.fx-loading-row {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.fx-loading-lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.fx-skel {
+  display: block;
+  border-radius: 6px;
+  background: #eceee7;
+  animation: fx-skel 1.4s ease-in-out infinite;
+}
+.fx-skel.plate {
+  width: 56px;
+  height: 30px;
+  border-radius: 7px;
+  flex: none;
+}
+@keyframes fx-skel {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-skel {
+    animation: none;
+  }
+}
