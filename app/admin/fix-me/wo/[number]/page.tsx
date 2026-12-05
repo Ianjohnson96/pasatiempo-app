@@ -82,13 +82,6 @@ export default async function JobPage({
         Jobs
       </Link>
 
-      {sp.sent && (
-        <div className="fx-notice ok">
-          Sent. The maintenance team has been told. This page shows when they&apos;ve seen it, and you&apos;ll hear when it&apos;s fixed.
-        </div>
-      )}
-      {sp.metoo && <div className="fx-notice ok">Added your note to this job, so it isn&apos;t reported twice.</div>}
-
       <header className={`fx-jobhead tone-${st.tone}`}>
         <span className="no">
           <span className="sr">Job </span>
@@ -106,6 +99,13 @@ export default async function JobPage({
           )}
         </div>
       </header>
+
+      {sp.sent && (
+        <div className="fx-notice ok">
+          Sent. The maintenance team has been told. This page shows when they&apos;ve seen it, and you&apos;ll hear when it&apos;s fixed.
+        </div>
+      )}
+      {sp.metoo && <div className="fx-notice ok">Added your note to this job, so it isn&apos;t reported twice.</div>}
 
       {/* Phone: one column, facts before the thread. Desk: the story on the left, the facts beside it. */}
       <div className="fx-job">

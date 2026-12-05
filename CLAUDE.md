@@ -181,6 +181,18 @@ tech | reporter), screens at `/admin/fix-me`, installable as its own phone app
   only for Urgent). The Up next arrows show only after **Reorder**. The rules
   are the "Tee sign" block at the end of `fixme.css`, which overrides older
   rules for the same selectors.
+- **Tee sign, round 2 (Ian, Dec 5: "make the change unmistakable"):** the app
+  sits in a pine frame. The top bar, the tab bar (phone) and the rail (desk)
+  are pine, with sand for the chosen tab's marker and the Report button; every
+  page's back link, title and line (or the job's plaque and title) sit on a
+  full-width pine band, done in CSS from the page's own `.fx-back`, `.fx-h1`,
+  `.fx-sub`, `.fx-headrow` and `.fx-jobhead` (direct children of `.fx-page`),
+  so a new page gets it by using those. Home's day band carries **the sign**
+  (`.fx-sign` in `page.tsx`): for the team, the job you're on or else the one
+  next up, big, with its Start or Done; for a reporter, their latest open
+  report with its track. It hangs off the band onto the page, and that job
+  isn't repeated in the list under it. The rules are the "Tee sign, round 2"
+  block at the very end of `fixme.css`.
 
 ## Email
 

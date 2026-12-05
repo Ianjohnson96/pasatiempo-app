@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Empty, JobRow } from "@/components/fix-me/bits";
+import { Empty, JobRow, Track } from "@/components/fix-me/bits";
 import Icon from "@/components/fix-me/Icon";
 import InstallCard from "@/components/fix-me/InstallCard";
 import QueueBoard, { QuickStep } from "@/components/fix-me/QueueBoard";
@@ -46,6 +46,11 @@ export default async function FixMeHome() {
   const planned = canPlan ? comingUp(all, schedules, today, 7).filter((e) => e.kind === "planned") : [];
 
   const canWork = can(ctx.role, "status", email);
+  // The sign in the day band: for the team, the job you're on or else the one
+  // next up; for a reporter, their latest open report and where it stands.
+  const myJob = canWork ? working.find((w) => w.assignee === email) : undefined;
+  const sign = team ? (myJob ?? line[0] ?? null) : null;
+  const workingRest = myJob ? working.filter((w) => w.id !== myJob.id) : working;
   const section = (title: string, list: WorkOrder[], more?: string, max = 6, quick = false, markMine?: string) =>
     list.length > 0 && (
       <>
@@ -94,6 +99,7 @@ export default async function FixMeHome() {
     ));
   const dateLine = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
   const mineOpen = myReports.filter((w) => isActive(w.status));
+  const mySign = team ? null : (mineOpen[0] ?? null);
   const name = first.charAt(0).toUpperCase() + first.slice(1);
   const mineParts = (
     [
@@ -105,35 +111,49 @@ export default async function FixMeHome() {
 
   return (
     <>
-      <section className="fx-dayband" aria-label="Today">
+      <section className={`fx-dayband${sign || mySign ? " has-sign" : ""}`} aria-label="Today">
         <div className="fx-dayband-inner">
-          <h1 className="date">{dateLine}</h1>
-          {team ? (
-            <p className="sum">{parts.length ? <>Open jobs: {sentence(parts)}.</> : "Nothing open. Every job on the property is done."}</p>
-          ) : (
-            <>
-              <p className="sum">
-                Hi {name}.{" "}
-                {mineOpen.length ? (
-                  <>
-                    {mineOpen.length === 1 ? (
-                      <>
-                        Your report is <Link href={`/admin/fix-me/wo/${mineOpen[0].number}`}>{mineParts[0]?.text ?? "open"}</Link>.
-                      </>
-                    ) : (
-                      <>
-                        Your {mineOpen.length} open reports: {sentence(mineParts)}.
-                      </>
-                    )}
-                  </>
-                ) : (
-                  "Spot something broken? Send it to maintenance."
-                )}
-              </p>
-              <Link href="/admin/fix-me/report" className="fx-cta">
-                <Icon name="plus" /> Report a problem
-              </Link>
-            </>
+          <div className="fx-dayband-text">
+            <h1 className="date">{dateLine}</h1>
+            {team ? (
+              <p className="sum">{parts.length ? <>Open jobs: {sentence(parts)}.</> : "Nothing open. Every job on the property is done."}</p>
+            ) : (
+              <>
+                <p className="sum">
+                  Hi {name}.{" "}
+                  {mineOpen.length ? (
+                    <>
+                      {mineOpen.length === 1 ? (
+                        <>
+                          Your report is <Link href={`/admin/fix-me/wo/${mineOpen[0].number}`}>{mineParts[0]?.text ?? "open"}</Link>.
+                        </>
+                      ) : (
+                        <>
+                          Your {mineOpen.length} open reports: {sentence(mineParts)}.
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    "Spot something broken? Send it to maintenance."
+                  )}
+                </p>
+                <Link href="/admin/fix-me/report" className="fx-cta">
+                  <Icon name="plus" /> Report a problem
+                </Link>
+              </>
+            )}
+          </div>
+          {sign && (
+            <div className="fx-sign">
+              <JobRow wo={sign} people={people} today={today} />
+              {canWork && <QuickStep wo={sign} />}
+            </div>
+          )}
+          {mySign && (
+            <div className="fx-sign">
+              <JobRow wo={mySign} people={people} today={today} />
+              <Track wo={mySign} people={people} me={email} today={today} />
+            </div>
           )}
         </div>
       </section>
@@ -150,8 +170,16 @@ export default async function FixMeHome() {
             {/* On a desk: today's work on the left; what's waiting, planned and done on the right. */}
             <div className="fx-home-cols team">
               <div className="mine">
-                {section("Working on now", working, "/admin/fix-me/jobs?f=in_progress", 6, canWork)}
-                <QueueBoard line={line} inbox={inbox} people={people} today={today} canQueue={can(ctx.role, "queue", email)} canWork={canWork} />
+                {section(myJob ? "Also being worked on" : "Working on now", workingRest, "/admin/fix-me/jobs?f=in_progress", 6, canWork)}
+                <QueueBoard
+                  line={line}
+                  hideFirst={!myJob && !!sign}
+                  inbox={inbox}
+                  people={people}
+                  today={today}
+                  canQueue={can(ctx.role, "queue", email)}
+                  canWork={canWork}
+                />
               </div>
               <div className="line">
                 {section("Waiting", waiting, "/admin/fix-me/jobs?f=on_hold")}
@@ -197,7 +225,9 @@ export default async function FixMeHome() {
             <InstallCard vapidKey={vapidPublicKey()} />
             {/* On a desk: your reports and what's been fixed on the left, the team's line on the right. */}
             <div className="fx-home-cols">
-              <div className="mine">{section("Your reports", myReports, "/admin/fix-me/jobs?f=reported", 8)}</div>
+              <div className="mine">
+                {section("Your reports", mySign ? myReports.filter((w) => w.id !== mySign.id) : myReports, "/admin/fix-me/jobs?f=reported", 8)}
+              </div>
               {line.length > 0 && <div className="line">{section("The team's queue", line, "/admin/fix-me/jobs?f=upnext", 6, false, email)}</div>}
               <div className="fixed">{section("Recently fixed", recentlyDone, "/admin/fix-me/jobs?f=done", 4)}</div>
             </div>

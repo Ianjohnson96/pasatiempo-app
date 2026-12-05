@@ -3866,3 +3866,385 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* ==========================================================================
+   Tee sign, round 2: the pine frame (Ian, Dec 5: "make the change
+   unmistakable"). The app sits in a pine board like a tee sign: the top bar,
+   every page's heading band and, on a desk, the rail are one piece of pine;
+   the work is on the white sheet inside it. The memorable thing is the sign
+   on the home band: the job you're on, or next up, set big with its button.
+   ========================================================================== */
+
+.fx {
+  --pine: #1e2916;
+  --pine-2: #2b3a20; /* a raised pine: the chosen tab, hover */
+  --on-pine: #cfd6c3; /* body text on pine */
+  --on-pine-muted: #a9b39b;
+  --sand-bright: #d9b586; /* the logo's sand, lifted to read on pine */
+}
+
+/* The top bar loses its edge into the bands below it. */
+.fx-top {
+  background: var(--pine);
+}
+.fx-brand {
+  font-size: 23px;
+}
+.fx-top-link {
+  color: var(--sand-bright) !important;
+  font-weight: 600;
+}
+
+/* Phone tab bar: pine, the chosen tab white with a sand bar, Report in sand. */
+.fx-tabs {
+  background: var(--pine);
+  border-top: 0;
+}
+.fx-tab {
+  color: var(--on-pine-muted) !important;
+}
+.fx-tab:hover {
+  color: #fff !important;
+}
+.fx-tab[aria-current="page"] {
+  color: #fff !important;
+}
+.fx-tab[aria-current="page"]::before {
+  background: var(--sand-bright);
+  width: 36px;
+  height: 4px;
+}
+.fx-tab-report .fx-tab-plus {
+  background: var(--sand-bright);
+  color: var(--pine);
+  border-color: var(--pine);
+  box-shadow: none;
+}
+.fx-tab-report {
+  color: #fff !important;
+}
+
+@media (min-width: 960px) {
+  /* Desk: the rail is pine too, so the frame reads as one board. */
+  .fx-tabs {
+    background: var(--pine);
+    border-right: 0;
+  }
+  .fx-tabs-inner {
+    padding: 18px 0 18px 14px;
+    gap: 2px;
+  }
+  .fx-tab {
+    color: var(--on-pine) !important;
+    font-size: 16px;
+    height: 48px;
+    border-radius: 999px 0 0 999px;
+  }
+  .fx-tab:hover {
+    background: var(--pine-2);
+  }
+  .fx-tab[aria-current="page"] {
+    background: #fff;
+    color: var(--pine) !important;
+    box-shadow: none;
+    border-radius: 999px 0 0 999px;
+    font-weight: 700;
+  }
+  .fx-tab-report,
+  .fx-tab-report[aria-current="page"] {
+    margin: 0 14px 14px 0;
+    height: 52px;
+    border-radius: 999px;
+    background: var(--sand-bright);
+    color: var(--pine) !important;
+    font-weight: 700;
+  }
+  .fx-tab-report:hover {
+    background: #e6c79f;
+  }
+  .fx-tab-report .fx-tab-plus {
+    background: none;
+    color: var(--pine);
+  }
+}
+
+/* Every page's heading on a pine band, full width, joined to the top bar:
+   the back link, the title and its line, or the job's plaque and title. */
+.fx-page:has(> .fx-h1, > .fx-headrow, > .fx-jobhead) {
+  padding-top: 0;
+}
+.fx-page > .fx-back:has(+ .fx-h1, + .fx-headrow, + .fx-jobhead),
+.fx-page > .fx-h1,
+.fx-page > .fx-h1 + .fx-sub,
+.fx-page > .fx-headrow,
+.fx-page > .fx-jobhead {
+  background: var(--pine);
+  color: #fff;
+  box-shadow: 0 0 0 100vmax var(--pine);
+  clip-path: inset(0 -100vmax);
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.fx-page > :first-child:is(.fx-back, .fx-h1, .fx-headrow, .fx-jobhead) {
+  padding-top: 14px;
+}
+.fx-page > .fx-back:has(+ .fx-h1, + .fx-headrow, + .fx-jobhead) {
+  display: flex;
+  width: auto;
+  color: var(--sand-bright) !important;
+  font-weight: 600;
+  padding-bottom: 2px;
+}
+.fx-page > .fx-h1,
+.fx-page > .fx-headrow .fx-h1 {
+  font-size: 34px;
+  line-height: 1.05;
+  color: #fff;
+}
+.fx-page > .fx-h1:not(:has(+ .fx-sub)),
+.fx-page > .fx-h1 + .fx-sub,
+.fx-page > .fx-headrow,
+.fx-page > .fx-jobhead {
+  padding-bottom: 22px;
+  margin-bottom: 20px;
+}
+.fx-page > .fx-h1:has(+ .fx-sub) {
+  padding-bottom: 6px;
+}
+.fx-page > .fx-h1 + .fx-sub,
+.fx-page > .fx-headrow .fx-sub {
+  color: var(--on-pine);
+  font-size: 16px;
+  line-height: 1.45;
+  max-width: 62ch;
+}
+.fx-page > .fx-headrow .fx-sub {
+  margin-bottom: 0;
+}
+.fx-page > .fx-headrow {
+  align-items: flex-end;
+}
+.fx-page > .fx-headrow .fx-btns {
+  margin-bottom: 0;
+}
+.fx-page > .fx-headrow .fx-btn {
+  background: #fff;
+  color: var(--pine) !important;
+  border-color: #fff;
+}
+.fx-page > .fx-headrow .fx-btn:hover {
+  background: var(--sand-tint);
+}
+.fx-page > .fx-headrow .fx-btn.ghost {
+  background: transparent;
+  color: #fff !important;
+  border-color: rgba(255, 255, 255, 0.55);
+  box-shadow: none;
+}
+.fx-page > .fx-headrow .fx-btn.ghost:hover {
+  background: var(--pine-2);
+}
+.fx-page > .fx-back:has(+ .fx-h1, + .fx-headrow, + .fx-jobhead):focus-visible,
+.fx-page > .fx-headrow :focus-visible,
+.fx-page > .fx-jobhead :focus-visible,
+.fx-dayband :focus-visible {
+  outline-color: var(--sand-bright);
+}
+
+/* The job's header on the band: the plaque big, with a white edge so every
+   colour stands off the pine. */
+.fx-page > .fx-jobhead h1 {
+  color: #fff;
+  font-size: 30px;
+  line-height: 1.1;
+}
+.fx-page > .fx-jobhead .where {
+  color: var(--on-pine);
+  font-size: 16px;
+}
+.fx-page > .fx-jobhead .no {
+  font-size: 30px;
+  min-width: 92px;
+  padding: 11px 12px 9px;
+  box-shadow:
+    inset 0 0 0 2px var(--plate),
+    inset 0 0 0 3.5px var(--key),
+    0 0 0 2px #fff;
+}
+.fx-page > .fx-jobhead.tone-new .no {
+  --plate: #fff;
+  --key: var(--pine);
+  color: var(--pine);
+}
+.fx-page > .fx-jobhead.tone-done .no,
+.fx-page > .fx-jobhead.tone-cancelled .no {
+  color: var(--pine);
+  box-shadow: 0 0 0 2px #fff;
+}
+.fx-page > .fx-jobhead .fx-ticket-meta .flag.high {
+  color: #ffb1a8;
+}
+.fx-page > .fx-jobhead .fx-ticket-meta .state,
+.fx-page > .fx-jobhead .fx-ticket-meta .due {
+  color: var(--on-pine);
+}
+@media (max-width: 599px) {
+  .fx-page > .fx-jobhead .no {
+    font-size: 24px;
+    min-width: 76px;
+  }
+  .fx-page > .fx-jobhead h1 {
+    font-size: 25px;
+  }
+}
+
+/* Section headings: bigger, so a screen reads as a few signs, not a list. */
+.fx-h2 {
+  font-size: 24px;
+  margin-top: 34px;
+}
+
+/* ---- The home band and its sign ----------------------------------------- */
+
+.fx-dayband {
+  background: var(--pine);
+}
+.fx-dayband .date {
+  font-size: 40px;
+}
+.fx-dayband .sum {
+  color: var(--on-pine);
+  font-size: 17px;
+  max-width: 46ch;
+}
+.fx-dayband .fx-cta {
+  background: var(--sand-bright);
+  color: var(--pine) !important;
+}
+.fx-dayband .fx-cta:hover {
+  background: #e6c79f;
+}
+
+/* The sign hangs off the bottom of the band onto the page, like a tee sign
+   on its post. */
+.fx-dayband.has-sign .fx-dayband-inner {
+  padding-bottom: 0;
+}
+.fx-sign {
+  position: relative;
+  margin: 18px 0 -44px;
+  background: #fff;
+  border-radius: 16px;
+  padding: 18px 18px 16px;
+  color: var(--ink);
+  box-shadow:
+    0 0 0 1px rgba(30, 41, 22, 0.08),
+    0 14px 34px rgba(16, 24, 10, 0.28);
+}
+.fx-dayband.has-sign + .fx-page {
+  padding-top: 52px;
+}
+.fx-sign .fx-ticket {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "no main" "photo photo";
+  gap: 0 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.fx-sign .fx-ticket:hover {
+  background: none;
+}
+.fx-sign .fx-ticket:hover .fx-ticket-title {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.fx-sign .fx-ticket-no {
+  grid-area: no;
+  font-size: 30px;
+  min-width: 88px;
+  padding: 12px 12px 10px;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 0 0 3px var(--plate),
+    inset 0 0 0 5px var(--key);
+}
+.fx-sign .fx-ticket-main {
+  grid-area: main;
+}
+.fx-sign .fx-ticket-title {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 25px;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.fx-sign .fx-ticket-where {
+  font-size: 16px;
+  margin-top: 3px;
+}
+.fx-sign .fx-ticket-meta {
+  font-size: 15px;
+  margin-top: 6px;
+}
+.fx-sign .fx-ticket-photo {
+  grid-area: photo;
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
+  border-radius: 10px;
+  margin-top: 14px;
+}
+.fx-sign .fx-quick {
+  display: block;
+  margin-top: 16px;
+}
+.fx-sign .fx-quick button {
+  width: 100%;
+  height: 56px;
+  font-size: 19px;
+  border-radius: 999px;
+}
+.fx-sign .fx-track {
+  margin: 16px 0 0;
+  border-radius: 10px;
+}
+@media (max-width: 599px) {
+  .fx-dayband .date {
+    font-size: 34px;
+  }
+  .fx-sign {
+    padding: 16px 14px 14px;
+  }
+  .fx-sign .fx-ticket-no {
+    font-size: 24px;
+    min-width: 72px;
+    padding: 10px 10px 8px;
+  }
+  .fx-sign .fx-ticket-title {
+    font-size: 22px;
+  }
+}
+/* Desk: the day on the left, the sign on the right, still hanging over the
+   right-hand column; the left column starts right under the band. */
+@media (min-width: 960px) {
+  .fx-dayband.has-sign .fx-dayband-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 470px);
+    gap: 40px;
+    align-items: end;
+    padding-top: 22px;
+  }
+  .fx-dayband.has-sign .fx-dayband-text {
+    padding-bottom: 60px;
+  }
+  .fx-sign {
+    margin: 0 0 -36px;
+  }
+  .fx-dayband.has-sign + .fx-page {
+    padding-top: 0;
+  }
+  .fx-dayband.has-sign + .fx-page .fx-home-cols .line {
+    padding-top: 36px;
+  }
+}

@@ -67,8 +67,11 @@ export default function QueueBoard({
   today,
   canQueue,
   canWork = false,
+  hideFirst = false,
 }: {
   line: WorkOrder[];
+  /** The first in line is already on the day band's sign; shown again only while reordering. */
+  hideFirst?: boolean;
   inbox: WorkOrder[];
   people: MxPerson[];
   today: string;
@@ -103,7 +106,7 @@ export default function QueueBoard({
       {line.length ? (
         <ol className={`fx-list fx-queue${ordering ? " ordering" : ""}`} aria-busy={pending}>
           {line.map((w, i) => (
-            <li key={w.id} className="fx-qitem">
+            <li key={w.id} className="fx-qitem" hidden={hideFirst && i === 0 && !ordering}>
               <JobRow wo={w} people={people} today={today} />
               {canWork && i === 0 && !ordering && <QuickStep wo={w} />}
               {canReorder && ordering && (
