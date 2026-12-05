@@ -3,12 +3,13 @@ import { Empty, JobRow } from "@/components/fix-me/bits";
 import Icon from "@/components/fix-me/Icon";
 import InstallCard from "@/components/fix-me/InstallCard";
 import QueueBoard, { QuickStep } from "@/components/fix-me/QueueBoard";
-import { listWorkOrders } from "@/lib/maintenance/data";
+import { listSchedules, listWorkOrders } from "@/lib/maintenance/data";
 import { vapidPublicKey } from "@/lib/maintenance/notify";
 import { pageCtx } from "@/lib/maintenance/page";
+import { comingUp, dayLabel } from "@/lib/maintenance/planner";
 import { inLine } from "@/lib/maintenance/queue";
 import { can, isActive, isOverdue } from "@/lib/maintenance/rules";
-import type { WorkOrder } from "@/lib/maintenance/types";
+import type { Schedule, WorkOrder } from "@/lib/maintenance/types";
 
 // Home: your day at a glance. For the maintenance team (Patrick and his
 // assistant) and the admins: what they're working on now, the queue in the
@@ -19,9 +20,12 @@ export const dynamic = "force-dynamic";
 export default async function FixMeHome() {
   const ctx = await pageCtx();
   let all: WorkOrder[] = [];
+  let schedules: Schedule[] = [];
   let failed = false;
+  // Patrick runs the Planner, so the team's home shows what's planned this week.
+  const canPlan = can(ctx.role, "plan", ctx.email);
   try {
-    all = await listWorkOrders();
+    [all, schedules] = await Promise.all([listWorkOrders(), canPlan ? listSchedules().catch(() => []) : Promise.resolve([])]);
   } catch {
     failed = true;
   }
@@ -38,6 +42,8 @@ export default async function FixMeHome() {
   const myReports = all.filter((w) => w.reportedBy === email).slice(0, 8);
   const recentlyDone = all.filter((w) => w.status === "done").slice(0, 5);
   const first = (ctx.name || email).split(/[\s@]/)[0];
+  // Recurring jobs due in the next 7 days that haven't made their job yet (jobs already made are in the queue).
+  const planned = canPlan ? comingUp(all, schedules, today, 7).filter((e) => e.kind === "planned") : [];
 
   const canWork = can(ctx.role, "status", email);
   const section = (title: string, list: WorkOrder[], more?: string, max = 6, quick = false, markMine?: string) =>
@@ -76,7 +82,7 @@ export default async function FixMeHome() {
   const mineOpen = myReports.filter((w) => isActive(w.status));
 
   return (
-    <main className={team ? "fx-page" : "fx-page wide"}>
+    <main className="fx-page wide">
       {failed && (
         <div className="fx-notice err">
           Fix Me can&apos;t reach its database right now, so this list may be out of date. Try again in a minute; if it keeps happening, tell Ian.
@@ -102,9 +108,43 @@ export default async function FixMeHome() {
             </p>
           )}
           <InstallCard vapidKey={vapidPublicKey()} />
-          {section("Working on now", working, "/admin/fix-me/jobs?f=in_progress", 6, canWork)}
-          <QueueBoard line={line} inbox={inbox} people={people} today={today} canQueue={can(ctx.role, "queue", email)} canWork={canWork} />
-          {section("Waiting", waiting, "/admin/fix-me/jobs?f=on_hold")}
+          {/* On a desk: today's work on the left; what's waiting, planned and done on the right. */}
+          <div className="fx-home-cols team">
+            <div className="mine">
+              {section("Working on now", working, "/admin/fix-me/jobs?f=in_progress", 6, canWork)}
+              <QueueBoard line={line} inbox={inbox} people={people} today={today} canQueue={can(ctx.role, "queue", email)} canWork={canWork} />
+            </div>
+            <div className="line">
+              {section("Waiting", waiting, "/admin/fix-me/jobs?f=on_hold")}
+              {planned.length > 0 && (
+                <>
+                  <h2 className="fx-h2">
+                    Planned this week <span className="count">{planned.length}</span>
+                    <Link className="more" href="/admin/fix-me/calendar">
+                      Planner
+                    </Link>
+                  </h2>
+                  <ul className="fx-list fx-planned">
+                    {planned.slice(0, 6).map((e) => (
+                      <li key={e.key}>
+                        <Link href={e.href} className="fx-row">
+                          <span className="day">{dayLabel(e.date, today)}</span>
+                          <span className="fx-row-main">
+                            <span className="fx-row-title">{e.title}</span>
+                            <span className="fx-row-meta">
+                              {e.area && <span>{e.area}</span>}
+                              <span>{e.who ? `For ${(people.find((p) => p.email === e.who)?.name ?? e.who).split(" ")[0]}` : "Whoever's free"}</span>
+                            </span>
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+            <div className="fixed">{section("Recently fixed", recentlyDone, "/admin/fix-me/jobs?f=done", 4)}</div>
+          </div>
           {!failed && open.length === 0 && (
             <div style={{ marginTop: 20 }}>
               <Empty title="Nothing open" action={{ href: "/admin/fix-me/report", label: "Report a problem" }}>
@@ -133,7 +173,6 @@ export default async function FixMeHome() {
           </div>
         </>
       )}
-      {team && section("Recently fixed", recentlyDone, "/admin/fix-me/jobs?f=done", 4)}
     </main>
   );
 }

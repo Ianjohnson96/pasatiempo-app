@@ -142,6 +142,11 @@ tech | reporter), screens at `/admin/fix-me`, installable as its own phone app
   (`markDone` in `actions.ts`), shown on the done update and mentioned in the
   "Fixed" email. The team's home has one-tap **Start** (next up) and **Done**
   (working on now, second tap confirms): `QuickStep` in `QueueBoard.tsx`.
+- Desk screens get two columns: the job page (story left, facts panel right,
+  `.fx-job`), both homes (`.fx-home-cols`; the team's shows "Planned this
+  week" from the Planner). Jobs has an **Up next** filter (the queue in
+  order); Jobs and Equipment share `SearchBox.tsx`; Equipment filters
+  "Needs work" and "Warranty ending" (60 days).
 
 ## Email
 
