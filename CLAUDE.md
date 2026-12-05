@@ -148,6 +148,17 @@ tech | reporter), screens at `/admin/fix-me`, installable as its own phone app
   order); Jobs and Equipment share `SearchBox.tsx`; Equipment filters
   "Needs work" and "Warranty ending" (60 days).
 
+- **The look: "Tee sign" (Ian, Dec 5).** White page, rows with hairlines
+  instead of cards. A job's number is a plaque like a tee marker (`.fx-ticket-no`,
+  `.fx-jobhead .no`), coloured by where it stands: red urgent, palm working,
+  slate waiting, pine new, outlined when done. Section headings are ruled
+  (title, count in a ring, pine rule). Both homes open with a pine day band
+  (the date and a sentence of where things stand, each part a link) instead of
+  number tiles. Buttons and chips are pills; anything chosen is pine (red
+  only for Urgent). The Up next arrows show only after **Reorder**. The rules
+  are the "Tee sign" block at the end of `fixme.css`, which overrides older
+  rules for the same selectors.
+
 ## Email
 
 `lib/mail.ts` sends through **Resend's API** when `RESEND_API_KEY` is set

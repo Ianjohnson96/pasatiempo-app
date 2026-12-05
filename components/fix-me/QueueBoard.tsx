@@ -38,7 +38,12 @@ export function QuickStep({ wo }: { wo: Pick<WorkOrder, "id" | "number" | "statu
   const label = pending ? "…" : to === "in_progress" ? "Start" : armed ? "Sure?" : "Done";
   return (
     <span className={`fx-qbtns wide fx-quick${armed ? " armed" : ""}`}>
-      <button type="button" disabled={pending} onClick={go} aria-label={`${to === "in_progress" ? "Start" : armed ? "Confirm done:" : "Mark done:"} job ${wo.number}, ${wo.title}`}>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={go}
+        aria-label={`${to === "in_progress" ? "Start" : armed ? "Confirm done:" : "Mark done:"} job ${wo.number}, ${wo.title}`}
+      >
         {label}
       </button>
       {error && (
@@ -50,9 +55,10 @@ export function QuickStep({ wo }: { wo: Pick<WorkOrder, "id" | "number" | "statu
   );
 }
 
-// The team's home: "Up next" in the order Patrick has set, with buttons to
-// move a job up or down, and "New, not in the queue" with one tap to queue
-// it. The techs reorder; admins and reporters see the same order read-only.
+// The team's home: "Up next" in the order Patrick has set, and "New, not in
+// the queue" with one tap to queue it. The techs tap Reorder to get the up
+// and down buttons (kept out of the way the rest of the time); admins and
+// reporters see the same order read-only.
 
 export default function QueueBoard({
   line,
@@ -73,6 +79,8 @@ export default function QueueBoard({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [ordering, setOrdering] = useState(false);
+  const canReorder = canQueue && line.length > 1;
   const move = (id: string, m: QueueMove) => {
     setError(null);
     start(async () => {
@@ -86,14 +94,19 @@ export default function QueueBoard({
     <>
       <h2 className="fx-h2">
         Up next <span className="count">{line.length}</span>
+        {canReorder && (
+          <button type="button" className="fx-linkbtn more" aria-pressed={ordering} onClick={() => setOrdering((o) => !o)}>
+            {ordering ? "Done reordering" : "Reorder"}
+          </button>
+        )}
       </h2>
       {line.length ? (
-        <ol className="fx-list fx-queue" aria-busy={pending}>
+        <ol className={`fx-list fx-queue${ordering ? " ordering" : ""}`} aria-busy={pending}>
           {line.map((w, i) => (
             <li key={w.id} className="fx-qitem">
               <JobRow wo={w} people={people} today={today} />
-              {canWork && i === 0 && <QuickStep wo={w} />}
-              {canQueue && (
+              {canWork && i === 0 && !ordering && <QuickStep wo={w} />}
+              {canReorder && ordering && (
                 <span className="fx-qbtns">
                   <button type="button" disabled={pending || i === 0} onClick={() => move(w.id, "up")} aria-label={`Move job ${w.number} up`}>
                     <span className="up">
@@ -111,7 +124,9 @@ export default function QueueBoard({
           ))}
         </ol>
       ) : (
-        <p className="fx-qempty">{canQueue ? "Nothing queued. Tap Queue it on a new job below to set the order you'll take them in." : "The team hasn't queued anything yet."}</p>
+        <p className="fx-qempty">
+          {canQueue ? "Nothing queued. Tap Queue it on a new job below to set the order you'll take them in." : "The team hasn't queued anything yet."}
+        </p>
       )}
 
       {inbox.length > 0 && (

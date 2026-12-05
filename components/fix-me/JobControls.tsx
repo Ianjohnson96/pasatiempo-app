@@ -23,19 +23,7 @@ import PhotoPicker, { type Shot } from "./PhotoPicker";
 
 type Panel = null | "hold" | "done";
 
-export default function JobControls({
-  wo,
-  role,
-  me,
-  people,
-  today,
-}: {
-  wo: WorkOrder;
-  role: MxRole;
-  me: string;
-  people: MxPerson[];
-  today: string;
-}) {
+export default function JobControls({ wo, role, me, people, today }: { wo: WorkOrder; role: MxRole; me: string; people: MxPerson[]; today: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -134,11 +122,16 @@ export default function JobControls({
               {wo.queuePlace ? (
                 <>
                   <span className="fx-qplace">{placeText(wo.queuePlace)}</span>
-                  <button className="fx-btn ghost small" disabled={pending || wo.queuePlace === 1} onClick={() => queue("up", "Moved up")} aria-label="Move up the queue">
-                    Up
+                  <button
+                    className="fx-btn ghost small"
+                    disabled={pending || wo.queuePlace === 1}
+                    onClick={() => queue("up", "Moved up")}
+                    aria-label="Move up the queue"
+                  >
+                    Move up
                   </button>
                   <button className="fx-btn ghost small" disabled={pending} onClick={() => queue("down", "Moved down")} aria-label="Move down the queue">
-                    Down
+                    Move down
                   </button>
                   {wo.queuePlace > 1 && (
                     <button className="fx-btn ghost small" disabled={pending} onClick={() => queue("next", "Next up")}>
@@ -146,7 +139,7 @@ export default function JobControls({
                     </button>
                   )}
                   <button className="fx-linkbtn" disabled={pending} onClick={() => queue("remove", "Out of the queue")}>
-                    Take out
+                    Take out of the queue
                   </button>
                 </>
               ) : (
@@ -221,7 +214,13 @@ export default function JobControls({
                   value={holdDetail}
                   onChange={(e) => setHoldDetail(e.target.value)}
                   maxLength={160}
-                  placeholder={holdReason === "Getting parts" ? "Float valve, ordered from Grainger" : holdReason === "Scheduled" ? "Tuesday morning, before the shop opens" : "Anything the reporter should know"}
+                  placeholder={
+                    holdReason === "Getting parts"
+                      ? "Float valve, ordered from Grainger"
+                      : holdReason === "Scheduled"
+                        ? "Tuesday morning, before the shop opens"
+                        : "Anything the reporter should know"
+                  }
                 />
               </label>
               <label className="fx-field">
@@ -233,7 +232,9 @@ export default function JobControls({
               <button
                 className="fx-btn block"
                 disabled={pending || (holdReason === "Other" && !holdDetail.trim())}
-                onClick={() => move("on_hold", holdReason === "Other" ? holdDetail : [holdReason, holdDetail.trim()].filter(Boolean).join(": "), expected || undefined)}
+                onClick={() =>
+                  move("on_hold", holdReason === "Other" ? holdDetail : [holdReason, holdDetail.trim()].filter(Boolean).join(": "), expected || undefined)
+                }
               >
                 {wo.status === "on_hold" ? "Save" : "Mark as waiting"}
               </button>
@@ -252,7 +253,9 @@ export default function JobControls({
               className="fx-chip"
               aria-pressed={wo.assignee === t.email}
               disabled={pending}
-              onClick={() => run(() => assign(wo.id, wo.assignee === t.email ? null : t.email), wo.assignee === t.email ? "Nobody on it now" : `Given to ${first(t.email)}`)}
+              onClick={() =>
+                run(() => assign(wo.id, wo.assignee === t.email ? null : t.email), wo.assignee === t.email ? "Nobody on it now" : `Given to ${first(t.email)}`)
+              }
             >
               {first(t.email)}
             </button>

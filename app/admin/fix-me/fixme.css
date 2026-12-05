@@ -3248,3 +3248,566 @@
   font-size: 15px;
   color: var(--olive-deep);
 }
+
+/* ==========================================================================
+   Tee sign (Dec 5): the look Ian picked. The page is white and lists are
+   rows, not cards. A job's number is a plaque like a tee marker, coloured by
+   where the job stands (red urgent, palm working, slate waiting, pine new,
+   outlined when done). Section headings are ruled like a course sign. The
+   homes open with a pine band: the date and where things stand, in words.
+   Buttons are pills, inputs are 10px, plaques 7px: different shapes for
+   different jobs. These rules come last on purpose and override the older
+   ones above for the same selectors.
+   ========================================================================== */
+
+.fx {
+  --cream: #ffffff;
+  --line: #e2e5dc;
+  --rule: var(--olive-deep);
+  --panel: #f4f5f0;
+  background: #fff;
+}
+
+/* Section headings: title, a count in a ring, then a rule across. */
+.fx-h2 {
+  font-size: 21px;
+  font-weight: 700;
+  align-items: center;
+  gap: 10px;
+  margin: 28px 0 6px;
+}
+.fx-h2::after {
+  content: "";
+  order: 2;
+  flex: 1;
+  border-top: 1.5px solid var(--rule);
+  min-width: 12px;
+}
+.fx-h2 .count {
+  order: 1;
+  flex: none;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--olive-deep);
+  min-width: 23px;
+  height: 23px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1.5px solid var(--rule);
+  display: inline-grid;
+  place-items: center;
+  line-height: 1;
+}
+.fx-h2 > :not(.count):not(.more) {
+  order: 3;
+}
+.fx-h2 .more,
+.fx-h2 .fx-linkbtn {
+  order: 4;
+  margin-left: 0;
+  flex: none;
+}
+
+/* Lists are rows on the page: no box, a hairline between. */
+.fx-list {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  border-bottom: 1px solid var(--line);
+}
+.fx-ticket {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 2px 14px;
+  padding: 14px 4px 14px 0;
+  align-items: start;
+}
+.fx-ticket::before {
+  display: none;
+}
+@media (hover: hover) {
+  .fx-ticket:hover {
+    background: none;
+  }
+  .fx-ticket:hover .fx-ticket-title {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+}
+.fx-ticket:active {
+  background: var(--panel);
+}
+
+/* The plaque. Tee-marker colours for where the job stands. */
+.fx-ticket-no,
+.fx-jobhead .no {
+  --plate: var(--olive-deep);
+  --key: #8a9a6b;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: var(--plate);
+  border-radius: 7px;
+  padding: 7px 8px 6px;
+  min-width: 56px;
+  text-align: center;
+  box-shadow:
+    inset 0 0 0 2px var(--plate),
+    inset 0 0 0 3.5px var(--key);
+  margin-top: 1px;
+}
+.tone-urgent .fx-ticket-no,
+.fx-jobhead.tone-urgent .no {
+  --plate: var(--red);
+  --key: #f1a49d;
+  color: #fff;
+}
+.tone-working .fx-ticket-no,
+.fx-jobhead.tone-working .no {
+  --plate: var(--olive);
+  --key: #b7c49a;
+}
+.tone-waiting .fx-ticket-no,
+.fx-jobhead.tone-waiting .no {
+  --plate: var(--slate);
+  --key: #aab6c6;
+}
+.tone-done .fx-ticket-no,
+.tone-cancelled .fx-ticket-no,
+.fx-jobhead.tone-done .no,
+.fx-jobhead.tone-cancelled .no {
+  --plate: #fff;
+  --key: #fff;
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1.5px #c3c9b8;
+}
+.fx-ticket.tone-urgent .fx-ticket-no {
+  color: #fff;
+}
+.fx-ticket-title {
+  font-size: 17px;
+  line-height: 1.28;
+}
+.fx-ticket-where {
+  font-size: 14.5px;
+}
+.fx-ticket-meta {
+  font-size: 14.5px;
+  margin-top: 3px;
+  gap: 2px 10px;
+}
+/* "2nd in line" was gold on white, too faint in sun: pine now. */
+.fx-ticket.tone-new .state,
+.fx-state.tone-new {
+  color: var(--olive-deep);
+}
+.fx-ticket-meta .flag.urgent {
+  border-radius: 999px;
+  padding: 0 8px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* Buttons are pills. */
+.fx-btn {
+  border-radius: 999px;
+  font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.fx-btn.ghost {
+  box-shadow: inset 0 0 0 1.5px var(--olive-deep);
+  border-color: transparent;
+  color: var(--olive-deep);
+}
+/* Filter chips: pills, outlined; the chosen one filled pine. */
+.fx-chip {
+  border-radius: 999px;
+  border-color: #cfd4c5;
+  font-weight: 600;
+}
+.fx-chip[aria-pressed="true"] {
+  background: var(--olive-deep);
+  border-color: var(--olive-deep);
+  color: #fff;
+}
+.fx-chip.red[aria-pressed="true"] {
+  background: var(--red);
+  border-color: var(--red);
+}
+
+/* Cards become ruled sections: a pine rule over a titled block. */
+.fx-card {
+  background: none;
+  border: 0;
+  border-top: 1.5px solid var(--rule);
+  border-radius: 0;
+  padding: 14px 0 6px;
+}
+.fx-card + .fx-card {
+  margin-top: 22px;
+}
+.fx-card-title {
+  font-size: 20px;
+  font-weight: 700;
+}
+.fx-setlink {
+  padding: 16px 0;
+}
+.fx-setlink:hover {
+  background: none;
+}
+.fx-setlink:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* One-tap Start / Done / Queue it: a pill beside the row, not a block. */
+.fx-qitem {
+  align-items: center;
+}
+.fx-qbtns.wide,
+.fx-qbtns.fx-quick {
+  border-left: 0;
+  flex-direction: row;
+  padding-left: 4px;
+}
+.fx-qbtns.wide button,
+.fx-qbtns.fx-quick button {
+  flex: none;
+  width: auto;
+  min-width: 76px;
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 15.5px;
+  background: #fff;
+  color: var(--olive-deep);
+  box-shadow: inset 0 0 0 1.5px var(--olive-deep);
+}
+.fx-quick button {
+  background: var(--olive) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+.fx-quick.armed button {
+  background: var(--olive-deep) !important;
+}
+/* Reorder arrows: only while reordering. */
+.fx-qbtns:not(.wide):not(.fx-quick) {
+  border-left: 0;
+  flex-direction: row;
+  gap: 6px;
+}
+.fx-qbtns:not(.wide):not(.fx-quick) button {
+  flex: none;
+  width: 42px;
+  min-height: 42px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1.5px #cfd4c5;
+}
+.fx-qbtns:not(.wide):not(.fx-quick) button + button {
+  border-top: 0;
+}
+.fx-qbtns:not(.wide):not(.fx-quick) button:disabled {
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
+/* The day band at the top of both homes. */
+.fx-dayband {
+  background: var(--olive-deep);
+  color: #fff;
+  margin-top: -1px;
+}
+.fx-dayband-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 10px 16px 22px;
+}
+.fx-dayband .date {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 34px;
+  line-height: 1.05;
+  letter-spacing: -0.005em;
+  margin: 0;
+}
+.fx-dayband .sum {
+  margin: 6px 0 0;
+  font-size: 16.5px;
+  color: #cdd5c0;
+  line-height: 1.45;
+}
+.fx-dayband .sum a {
+  color: #fff !important;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.35);
+  text-underline-offset: 4px;
+}
+.fx-dayband .sum a:hover {
+  text-decoration-color: #fff;
+}
+.fx-dayband .sum a.u {
+  color: #ffb1a8 !important;
+  text-decoration-color: rgba(255, 177, 168, 0.5);
+}
+.fx-dayband .fx-cta {
+  display: inline-flex;
+  margin: 16px 0 0;
+  height: 52px;
+  padding: 0 26px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--olive-deep) !important;
+}
+.fx-dayband .fx-cta:hover {
+  background: var(--sand-tint);
+}
+.fx-dayband + .fx-page {
+  padding-top: 4px;
+}
+@media (max-width: 599px) {
+  .fx-dayband .fx-cta {
+    display: flex;
+  }
+}
+
+/* Top bar and the rail: quieter, so the band and the plaques carry it. */
+.fx-top {
+  box-shadow: none;
+}
+.fx-tabs {
+  box-shadow: none;
+}
+.fx-tab[aria-current="page"]::before {
+  background: var(--olive-deep);
+  width: 32px;
+}
+.fx-tab-report .fx-tab-plus {
+  box-shadow: 0 3px 10px rgba(30, 41, 22, 0.25);
+}
+@media (min-width: 960px) {
+  .fx-tabs {
+    background: #fff;
+  }
+  .fx-tab {
+    border-radius: 999px;
+  }
+  .fx-tab[aria-current="page"] {
+    background: var(--panel);
+    color: var(--olive-deep) !important;
+    box-shadow: inset 3px 0 0 var(--olive-deep);
+    border-radius: 0 999px 999px 0;
+  }
+  .fx-tab-report {
+    border-radius: 999px;
+  }
+}
+
+/* The job page: plaque header, the track on the page, facts on a panel. */
+.fx-jobhead .no {
+  font-size: 26px;
+  padding: 9px 12px 8px;
+  min-width: 84px;
+  border-bottom: 0;
+}
+.fx-jobhead h1 {
+  font-size: 27px;
+}
+.fx-track {
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 16px 0 14px;
+}
+@media (min-width: 1100px) {
+  .fx-job-side {
+    background: var(--panel);
+    border: 0;
+    border-radius: 12px;
+  }
+  .fx-job-side .fx-dl > div {
+    border-bottom-color: #e2e5dc;
+  }
+}
+
+/* Planner rows: on the page like the job rows; the icon says what kind
+   (a job, a recurring job not made yet, done) without a tinted tile. */
+.fx-plans {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+}
+.fx-plan,
+.fx-plan.k-planned,
+.fx-plan.k-late,
+.fx-plan.k-done {
+  border-left: 0;
+}
+.fx .fx-plan-link {
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  padding: 12px 4px 12px 0;
+}
+.fx-plan-link:hover {
+  background: none;
+}
+.fx-plan-link:hover .fx-row-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.fx-plan-ico,
+.k-planned .fx-plan-ico,
+.k-late .fx-plan-ico,
+.k-done .fx-plan-ico {
+  width: 24px;
+  height: 24px;
+  background: none;
+  border-radius: 0;
+  align-self: start;
+  margin-top: 1px;
+}
+.fx-plan-ico svg {
+  width: 20px;
+  height: 20px;
+}
+.k-planned .fx-plan-ico {
+  color: #8a6a3e;
+}
+.fx-plan-acts {
+  padding: 0 0 12px 36px;
+}
+.fx-plan-acts button {
+  background: #fff;
+  border: 1.5px solid var(--olive-deep);
+  color: var(--olive-deep);
+  font-family: var(--display);
+  font-weight: 700;
+}
+.fx-day-h {
+  font-size: 19px;
+}
+.fx-day-h::after {
+  border-bottom: 1.5px solid var(--rule);
+}
+.fx .fx-plan-add {
+  border-radius: 999px;
+}
+.fx-follow {
+  border-radius: 999px;
+  padding: 0 14px;
+}
+
+/* One rule for every "pick one" control: outlined until chosen, pine once
+   chosen (red only for Urgent). */
+.fx-pick button,
+.fx-presets button,
+.fx-days button,
+.fx-seg button {
+  border-color: #cfd4c5;
+}
+.fx-pick button[aria-pressed="true"],
+.fx-days button[aria-pressed="true"],
+.fx-presets button[aria-pressed="true"] {
+  background: var(--olive-deep);
+  border-color: var(--olive-deep);
+  color: #fff;
+}
+.fx-seg button {
+  border-radius: 12px;
+}
+.fx-pick-group {
+  font-size: 13.5px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.fx-sendbar {
+  background: #fff;
+  box-shadow: 0 -10px 18px -12px rgba(30, 41, 22, 0.22);
+  border-top: 0;
+}
+.fx-actionbar {
+  background: linear-gradient(to top, #fff 70%, rgba(255, 255, 255, 0));
+}
+
+/* Jobs table on a desk: ruled, not boxed. */
+.fx-table {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  border-bottom: 1px solid var(--line);
+}
+.fx-table th {
+  background: none;
+  color: var(--olive-deep);
+  font-family: var(--display);
+  font-size: 14px;
+  border-bottom: 1.5px solid var(--rule);
+}
+.fx-table tbody tr:first-child td {
+  border-top: 0;
+}
+.fx-table tbody tr:hover td {
+  background: var(--panel);
+}
+.fx-table td:first-child {
+  font-family: var(--display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The month grid: no box round it, a pine rule under the weekdays. */
+.fx-cal {
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+}
+.fx-cal-dow {
+  background: none;
+  color: var(--olive-deep);
+  font-family: var(--display);
+  font-size: 13.5px;
+  border-bottom: 1.5px solid var(--rule);
+}
+.fx-cal-dow + .fx-cal-day,
+.fx-cal-day:nth-child(-n + 14) {
+  border-top: 0;
+}
+
+/* Rows that sat inside a box now sit on the page: line them up with the
+   page edge. Equipment marks are outlined, not tinted tiles; a cart shows
+   its number like a plaque. */
+.fx-list > .fx-row,
+.fx-list > li > .fx-row,
+.fx .fx-rec-link {
+  padding-left: 0;
+  padding-right: 4px;
+}
+.fx-row:hover,
+.fx-rec-link:hover {
+  background: none;
+}
+.fx-item-ico {
+  background: #fff;
+  color: var(--olive-deep);
+  box-shadow: inset 0 0 0 1.5px #cfd4c5;
+  border-radius: 7px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 16px;
+}
+.fx-badge {
+  border-radius: 999px;
+}
