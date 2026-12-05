@@ -1,15 +1,16 @@
 "use client";
 
-import "@/app/globals.css";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { safeNext } from "@/lib/hub/next";
+import { signInErrorText } from "@/lib/hub/auth-messages";
 
-// Staff sign-in for every Pasatiempo app. Signs in via Supabase Auth; each app
-// then checks what this person may do there (lib/hub/access.ts).
-export default function StaffLogin({ notice }: { notice?: string }) {
+// Staff sign-in for every Pasatiempo app, shown inside SignInShell. Signs in
+// via Supabase Auth; each app then checks what this person may do there
+// (lib/hub/access.ts).
+export default function StaffLogin() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -20,14 +21,16 @@ export default function StaffLogin({ notice }: { notice?: string }) {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-    setBusy(false);
-    if (error) {
-      setError(error.message);
+    let failure: string | null = null;
+    try {
+      const { error } = await createClient().auth.signInWithPassword({ email: email.trim(), password });
+      if (error) failure = signInErrorText(error);
+    } catch {
+      failure = signInErrorText({ message: "network" });
+    }
+    if (failure) {
+      setBusy(false);
+      setError(failure);
       return;
     }
     router.push(safeNext(new URLSearchParams(window.location.search).get("next")) ?? "/admin");
@@ -35,63 +38,42 @@ export default function StaffLogin({ notice }: { notice?: string }) {
   }
 
   return (
-    <main className="wrap" style={{ maxWidth: 420 }}>
-      <p className="eyebrow">Pasatiempo</p>
-      <h1>Staff sign in</h1>
-      {notice && <p style={{ color: "#e8887b", marginTop: 16 }}>{notice}</p>}
-      <form onSubmit={onSubmit} style={{ marginTop: 24 }}>
-        <label style={{ display: "block", marginBottom: 12 }}>
-          <div style={{ color: "var(--muted)", marginBottom: 6 }}>Email</div>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            style={inputStyle}
-          />
-        </label>
-        <label style={{ display: "block", marginBottom: 20 }}>
-          <div style={{ color: "var(--muted)", marginBottom: 6 }}>Password</div>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            style={inputStyle}
-          />
-        </label>
+    <>
+      <form onSubmit={onSubmit} className="signin-card">
+        <label htmlFor="signin-email">Email</label>
+        <input
+          id="signin-email"
+          type="email"
+          autoComplete="username"
+          inputMode="email"
+          placeholder="you@pasatiempo.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+          maxLength={320}
+        />
+        <label htmlFor="signin-password">Password</label>
+        <input
+          id="signin-password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+          maxLength={200}
+        />
         {error && (
-          <p style={{ color: "#e8887b", marginTop: 0 }}>{error}</p>
+          <p className="signin-error" role="alert">
+            {error}
+          </p>
         )}
-        <button type="submit" disabled={busy} style={buttonStyle}>
+        <button type="submit" className="signin-btn" disabled={busy}>
           {busy ? "Signing in…" : "Sign in"}
         </button>
-        <p style={{ marginTop: 16 }}>
-          <Link href="/forgot" style={{ color: "var(--muted)" }}>Forgot your password?</Link>
-        </p>
       </form>
-    </main>
+      <p className="signin-links">
+        <Link href="/forgot">Forgot your password?</Link>
+      </p>
+    </>
   );
 }
-
-const inputStyle: React.CSSProperties = {
-  width: "100%",
-  padding: "10px 12px",
-  borderRadius: 10,
-  border: "1px solid var(--line)",
-  background: "var(--panel)",
-  color: "var(--ink)",
-  fontSize: 16,
-};
-
-const buttonStyle: React.CSSProperties = {
-  width: "100%",
-  padding: "11px 12px",
-  borderRadius: 10,
-  border: "none",
-  background: "var(--accent)",
-  color: "#1a1205",
-  fontWeight: 600,
-  fontSize: 16,
-  cursor: "pointer",
-};
