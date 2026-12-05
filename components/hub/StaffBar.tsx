@@ -1,4 +1,5 @@
 import Link from "next/link";
+import "./staff-bar.css";
 
 // The one top bar every staff app shares: the app's own name on the left, the
 // same "← Club Hub" link in the same place, then who is signed in. Public pages
@@ -13,7 +14,7 @@ export default function StaffBar({
   email: string | null;
 }) {
   return (
-    <header className="appbar">
+    <header className="appbar staffbar">
       <div className="appbar-inner">
         <Link href={home} className="brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -22,7 +23,7 @@ export default function StaffBar({
           <span className="brand-sub">{app}</span>
         </Link>
         <span className="spacer" />
-        <nav aria-label="Staff">
+        <nav className="staffbar-nav" aria-label="Staff">
           <Link href="/admin" className="navlink">
             ← Club Hub
           </Link>

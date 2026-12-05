@@ -1588,46 +1588,6 @@ button.sho-match:hover .sho-match-head .st {
 .sho-admin .container {
   max-width: 1280px;
 }
-.sho-admin-bar {
-  background: var(--night);
-  color: var(--cream);
-}
-.sho-admin-bar-inner {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 12px 20px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-.sho-admin-bar a {
-  color: rgba(245, 240, 226, 0.8);
-  text-decoration: none;
-  font-size: 14px;
-}
-.sho-admin-bar a:hover {
-  color: #fff;
-}
-.sho-admin-bar .home {
-  font-family: var(--text);
-  font-weight: 600;
-  font-size: 15px;
-  color: var(--cream);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.sho-admin-bar .sep {
-  opacity: 0.35;
-}
-.sho-admin-bar .spacer {
-  flex: 1;
-}
-.sho-admin-bar .who {
-  font-size: 13px;
-  opacity: 0.7;
-}
 .sho-admin-head {
   background:
     linear-gradient(180deg, rgba(12, 31, 21, 0.82), rgba(18, 48, 31, 0.96)),

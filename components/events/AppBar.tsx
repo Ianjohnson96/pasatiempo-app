@@ -12,10 +12,8 @@ export default function AppBar({
     return (
       <>
         <StaffBar app="Event Planner" home="/admin/events" email={email ?? null} />
-        <nav className="appbar-nav" aria-label="Event Planner" style={{ maxWidth: 1100, margin: "0 auto", padding: "10px 20px 0" }}>
-          <Link href="/admin/events" className="navlink">
-            All events
-          </Link>
+        <nav className="staffbar-sub" aria-label="Event Planner">
+          <Link href="/admin/events">All events</Link>
         </nav>
       </>
     );
