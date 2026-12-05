@@ -5325,7 +5325,7 @@
 }
 .fx-tech .st.free {
   background: var(--sand-tint);
-  color: var(--sand);
+  color: #6e5126; /* sand, deepened to read at 12.5px (6.5:1 on the tint) */
 }
 .fx-tech .job {
   font-size: 15.5px;
@@ -5528,4 +5528,8 @@
 .fx-page > :is(.fx-sub, .fx-h1, .fx-headrow, .fx-hint) + div > .fx-card:first-child {
   border-top: 0;
   padding-top: 0;
+}
+/* The scorecard clips its corners, so its focus ring sits inside each cell. */
+.fx-glance .c:focus-visible {
+  outline-offset: -4px;
 }

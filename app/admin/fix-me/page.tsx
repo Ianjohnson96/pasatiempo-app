@@ -299,8 +299,7 @@ function AdminHome({ ctx, all, notice, now }: { ctx: PageCtx; all: WorkOrder[]; 
 
   const cell = (k: string, n: number, href: string, tone?: string) => (
     <Link href={href} className={`c${tone && n ? ` ${tone}` : ""}`}>
-      <span className="v">{n}</span>
-      <span className="k">{k}</span>
+      <span className="v">{n}</span> <span className="k">{k}</span>
     </Link>
   );
 

@@ -34,7 +34,7 @@ export default function ReportChart({ buckets }: { buckets: Bucket[] }) {
         </div>
         <div className="fx-chart-cols">
           {buckets.map((b, i) => (
-            <div key={b.start} className="fx-chart-col" tabIndex={0} aria-label={`${b.long}: ${b.reported} reported, ${b.fixed} fixed`}>
+            <div key={b.start} className="fx-chart-col" tabIndex={0} role="img" aria-label={`${b.long}: ${b.reported} reported, ${b.fixed} fixed`}>
               <div className="bars" aria-hidden>
                 <span className="bar rep" style={{ height: pct(b.reported) }} />
                 <span className="bar fix" style={{ height: pct(b.fixed) }} />
