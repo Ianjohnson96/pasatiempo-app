@@ -162,3 +162,19 @@ describe("teamEmails: a foursome", () => {
     expect(mails[1].text).not.toContain("4444444");
   });
 });
+
+describe("teamEmails: the private manage link", () => {
+  const p2: Player = { role: "member", name: "Pat Two", email: "pat@member.test", ghin: "3333333", answers: {} };
+  it("only the entering member's email carries the manage link", () => {
+    const players = [member, p2, guest];
+    const mails = teamEmails(event, players, {}, "confirmed", "https://u/manage?t=abc");
+    expect(mails[0].html).toContain("https://u/manage?t=abc");
+    expect(mails[0].text).toContain("https://u/manage?t=abc");
+    for (const m of mails.slice(1)) {
+      expect(m.html).not.toContain("manage?t=");
+      expect(m.text).not.toContain("manage?t=");
+      expect(m.html).toContain(`ask ${players[0].name} or the golf shop`);
+      expect(m.text).toContain(`To change or withdraw, ask ${players[0].name} or the golf shop.`);
+    }
+  });
+});

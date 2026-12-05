@@ -4,7 +4,7 @@
 // email-layout.ts.
 
 import type { Mail } from "../mail";
-import { renderEmail, type EmailDoc } from "./email-layout";
+import { esc, renderEmail, type EmailDoc } from "./email-layout";
 import { formatSlot, formatWhen, shownAnswer } from "./format";
 import { pageSettings } from "./page-settings";
 import { eventContact } from "./theme";
@@ -13,7 +13,11 @@ import type { Answers, CustomField, EventRec } from "./types";
 
 export { esc, labelled } from "./email-layout";
 
-/** The end every sign-up email shares: the organisers' words, the change link, the contact. */
+/**
+ * The end every sign-up email shares: the organisers' words, the change link,
+ * the contact. `pageUrl` is the recipient's private manage link, or null when
+ * they have none.
+ */
 export function closingParts(
   event: EventRec,
   status: "confirmed" | "waitlist",
@@ -58,7 +62,7 @@ export function signupEmail(
   event: EventRec,
   reg: SignupDetails,
   status: "confirmed" | "waitlist",
-  pageUrl: string | null,
+  manageUrl: string | null,
 ): Mail {
   const own = pageSettings(event).email;
   const waitlist = status === "waitlist";
@@ -94,8 +98,43 @@ export function signupEmail(
       : (own.intro ?? `You're registered for ${event.title}.`),
     details,
     sections: [{ title: "Your answers", rows: answerRows(event.customFields, reg.answers) }],
-    ...closingParts(event, status, pageUrl, "change or cancel"),
+    ...closingParts(event, status, manageUrl, "change or cancel"),
   });
+}
+
+/** "Here is your private link" email: one button per entry the address has. */
+export function manageLinksEmail(event: EventRec, to: string, links: { label: string; url: string }[]): Mail {
+  const first = renderEmail({
+    to,
+    subject: `Your link to manage your entry \u2013 ${event.title}`,
+    preheader: "Your private link to change or cancel your entry.",
+    status: "confirmed",
+    greeting: "Hello,",
+    heading: event.title,
+    intro:
+      "Here's the private link to change or cancel your entry. Don't forward this email: anyone with the link can change your entry.",
+    details: [],
+    sections: [],
+    manage: null,
+    contact: eventContact(event),
+  });
+  const buttons = links
+    .map(
+      (l) => `
+<tr><td style="padding:0 32px 18px;">
+  <p style="margin:0 0 8px;font:600 14px/1.4 sans-serif;color:#1b201d;">${esc(l.label)}</p>
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#173a2a" style="background:#173a2a;border-radius:2px;">
+    <a href="${esc(l.url)}" target="_blank" style="display:inline-block;padding:13px 26px;font:600 13px/1 sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:#f5f1e6;text-decoration:none;">Manage this entry</a>
+  </td></tr></table>
+</td></tr>`,
+    )
+    .join("");
+  const [head, tail] = first.text.split("\n\nQuestions?");
+  const text = [head, "", ...links.map((l) => `${l.label}: ${l.url}`), "", `Questions?${tail ?? ""}`].join("\n");
+  // slot the buttons in before the contact block
+  const marker = '<tr><td style="padding:32px 32px 28px;">';
+  const html = first.html.replace(marker, `${buttons}\n${marker}`);
+  return { ...first, text, html };
 }
 
 /**

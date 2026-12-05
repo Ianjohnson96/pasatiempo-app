@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sampleEmail, signupEmail } from "./registration-email";
+import { manageLinksEmail, sampleEmail, signupEmail } from "./registration-email";
 import type { EventRec } from "./types";
 
 const base = {
@@ -148,5 +148,21 @@ describe("signupEmail: answers", () => {
     expect(signupEmail(ev, { ...reg, answers: { fire: "Yes" } }, "confirmed", url).text).toContain(
       "Seat near the fire? Yes",
     );
+  });
+});
+
+describe("manageLinksEmail", () => {
+  it("lists every entry", () => {
+    const m = manageLinksEmail(base, "pat@x.test", [
+      { label: "Saturday", url: "https://u/1" },
+      { label: "Sunday", url: "https://u/2" },
+    ]);
+    expect(m.to).toBe("pat@x.test");
+    expect(m.subject).toBe("Your link to manage your entry – Holiday Dinner");
+    expect(m.html).toContain("https://u/1");
+    expect(m.html).toContain("https://u/2");
+    expect(m.html).toContain("Saturday");
+    expect(m.text).toContain("https://u/2");
+    expect(m.text).toContain("anyone with the link can change your entry");
   });
 });
