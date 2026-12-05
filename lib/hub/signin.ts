@@ -1,7 +1,7 @@
 // Sign-in links for People & access. Pure helpers, kept out of the "use server"
 // actions file so they can be tested.
 //
-// A link lands on app/auth/confirm/route.ts, which verifies the token hash,
+// A link lands on app/auth/confirm/page.tsx, whose Continue button verifies the token hash,
 // signs the person in and sends them to /account/password to choose a
 // password. "invite" is for someone with no sign-in yet (Supabase creates the
 // user when the link is generated); "recovery" is for someone who already has
