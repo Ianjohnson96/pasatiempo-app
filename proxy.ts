@@ -141,6 +141,14 @@ export async function proxy(request: NextRequest) {
             cookiesToSet.forEach(({ name, value }) =>
               request.cookies.set(name, value),
             );
+            // Rebuild the response so the forwarded request headers carry the
+            // renewed lesson cookie (the Server Component must see it), and
+            // keep anything the hub refresh already put on the old response.
+            const previous = response;
+            response = NextResponse.next({ request });
+            previous.cookies
+              .getAll()
+              .forEach((c) => response.cookies.set(c));
             cookiesToSet.forEach(({ name, value, options }) =>
               response.cookies.set(name, value, options),
             );

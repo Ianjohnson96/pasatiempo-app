@@ -25,11 +25,20 @@ export const getLessonViewer = cache(async (): Promise<LessonViewer | null> => {
       data: { user },
     } = await supa.auth.getUser();
     if (!user) return null;
-    const { data } = await supa.from("lesson_owners").select("user_id").limit(1);
+    const { data, error } = await supa.from("lesson_owners").select("user_id").limit(1);
+    if (error) {
+      console.error("lesson viewer: lesson_owners query failed:", error.message);
+      return null;
+    }
     if (!data || data.length === 0) return null;
     const email = process.env.LESSON_OWNER_EMAIL?.trim().toLowerCase();
-    return email ? { email } : null;
-  } catch {
+    if (!email) {
+      console.error("lesson viewer: LESSON_OWNER_EMAIL is not set");
+      return null;
+    }
+    return { email };
+  } catch (e) {
+    console.error("lesson viewer: lookup threw:", e instanceof Error ? e.message : "unknown error");
     return null;
   }
 });
