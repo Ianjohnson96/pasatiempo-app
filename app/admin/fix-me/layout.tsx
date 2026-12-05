@@ -52,7 +52,7 @@ export default async function FixMeLayout({ children }: { children: React.ReactN
         </div>
       </header>
       {children}
-      <TabBar reports={can(ctx.role, "plan", ctx.email)} />
+      <TabBar team={can(ctx.role, "plan", ctx.email)} />
     </div>
   );
 }
