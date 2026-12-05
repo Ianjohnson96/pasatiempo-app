@@ -3111,3 +3111,38 @@
     margin-bottom: 0;
   }
 }
+.fx-ticket-meta .flag.mine {
+  color: var(--olive);
+  font-weight: 600;
+}
+/* Reporter's home: one column on a phone; on a desk, theirs on the left and
+   the team's line on the right. */
+.fx-home-cols {
+  display: grid;
+  grid-template-areas: "mine" "line" "fixed";
+}
+.fx-home-cols .mine {
+  grid-area: mine;
+}
+.fx-home-cols .line {
+  grid-area: line;
+}
+.fx-home-cols .fixed {
+  grid-area: fixed;
+}
+.fx-home-cols > div:empty {
+  display: none;
+}
+@media (min-width: 960px) {
+  .fx-home-cols {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "mine line" "fixed line";
+    grid-template-rows: auto 1fr;
+    column-gap: 24px;
+    align-items: start;
+  }
+  .fx-page.wide .fx-cta {
+    display: inline-flex;
+    padding: 0 28px;
+  }
+}

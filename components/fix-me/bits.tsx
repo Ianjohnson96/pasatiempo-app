@@ -87,7 +87,7 @@ export function whereItStands(wo: WorkOrder, people: MxPerson[]): string | null 
  * in the colour of where it stands, the title, where it is, and one line on
  * where it's at. A photo shows only when there is one.
  */
-export function JobRow({ wo, people, today }: { wo: WorkOrder; people: MxPerson[]; today: string }) {
+export function JobRow({ wo, people, today, mine = false }: { wo: WorkOrder; people: MxPerson[]; today: string; mine?: boolean }) {
   const due = dueText(wo, today);
   const st = standing(wo, people);
   const active = wo.status === "open" || wo.status === "in_progress" || wo.status === "on_hold";
@@ -107,6 +107,7 @@ export function JobRow({ wo, people, today }: { wo: WorkOrder; people: MxPerson[
           {active && due && <span className={due.late ? "due late" : "due"}>{due.text}</span>}
           {!active && !due && <span className="due">{age(wo.createdAt)} ago</span>}
           {wo.scheduleId && <span className="due">Recurring</span>}
+          {mine && <span className="flag mine">Your report</span>}
         </span>
       </span>
       {wo.thumb && (

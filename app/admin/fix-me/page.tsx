@@ -40,7 +40,7 @@ export default async function FixMeHome() {
   const first = (ctx.name || email).split(/[\s@]/)[0];
 
   const canWork = can(ctx.role, "status", email);
-  const section = (title: string, list: WorkOrder[], more?: string, max = 6, quick = false) =>
+  const section = (title: string, list: WorkOrder[], more?: string, max = 6, quick = false, markMine?: string) =>
     list.length > 0 && (
       <>
         <h2 className="fx-h2">
@@ -59,7 +59,7 @@ export default async function FixMeHome() {
                 <QuickStep wo={w} />
               </div>
             ) : (
-              <JobRow key={w.id} wo={w} people={people} today={today} />
+              <JobRow key={w.id} wo={w} people={people} today={today} mine={!!markMine && w.reportedBy === markMine} />
             ),
           )}
         </div>
@@ -76,7 +76,7 @@ export default async function FixMeHome() {
   const mineOpen = myReports.filter((w) => isActive(w.status));
 
   return (
-    <main className="fx-page">
+    <main className={team ? "fx-page" : "fx-page wide"}>
       {failed && (
         <div className="fx-notice err">
           Fix Me can&apos;t reach its database right now, so this list may be out of date. Try again in a minute; if it keeps happening, tell Ian.
@@ -125,11 +125,15 @@ export default async function FixMeHome() {
             <Icon name="plus" /> Report a problem
           </Link>
           <InstallCard vapidKey={vapidPublicKey()} />
-          {section("Your reports", myReports, "/admin/fix-me/jobs?f=reported", 8)}
-          {line.length > 0 && section("The team's queue", line, "/admin/fix-me/jobs?f=new", 5)}
+          {/* On a desk: your reports and what's been fixed on the left, the team's line on the right. */}
+          <div className="fx-home-cols">
+            <div className="mine">{section("Your reports", myReports, "/admin/fix-me/jobs?f=reported", 8)}</div>
+            {line.length > 0 && <div className="line">{section("The team's queue", line, "/admin/fix-me/jobs?f=upnext", 6, false, email)}</div>}
+            <div className="fixed">{section("Recently fixed", recentlyDone, "/admin/fix-me/jobs?f=done", 4)}</div>
+          </div>
         </>
       )}
-      {section("Recently fixed", recentlyDone, "/admin/fix-me/jobs?f=done", 4)}
+      {team && section("Recently fixed", recentlyDone, "/admin/fix-me/jobs?f=done", 4)}
     </main>
   );
 }
