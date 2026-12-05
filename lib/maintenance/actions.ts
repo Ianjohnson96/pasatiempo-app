@@ -163,6 +163,15 @@ export async function createWorkOrder(fd: FormData): Promise<ActionResult<{ numb
  * `expectedOn` goes with Waiting: when the team expects to get back to it.
  */
 export async function setStatus(id: string, to: Status, reason?: string | null, expectedOn?: string | null): Promise<ActionResult> {
+  return changeStatus(id, to, reason, expectedOn, []);
+}
+
+/** Mark done with what was done and an after photo or two, which go on the done update in the thread. */
+export async function markDone(fd: FormData): Promise<ActionResult> {
+  return changeStatus(str(fd, "id") ?? "", "done", str(fd, "note", 2000), null, filesFrom(fd));
+}
+
+async function changeStatus(id: string, to: Status, reason: string | null | undefined, expectedOn: string | null | undefined, files: File[]): Promise<ActionResult> {
   try {
     const { email, role } = await me();
     const wo = await load(id);
@@ -190,7 +199,8 @@ export async function setStatus(id: string, to: Status, reason?: string | null, 
     // done or cancelled.
     if (to !== "open") patch.queue_pos = null;
     await touch(id, patch);
-    await logEvent(id, "status", email, { from: wo.status, to, body: reason?.trim() || null });
+    const eventId = await logEvent(id, "status", email, { from: wo.status, to, body: reason?.trim() || null });
+    if (files.length) await savePhotos(id, files, eventId, email);
 
     // A from-completion schedule starts counting again from today.
     if (to === "done" && wo.scheduleId) {
@@ -206,7 +216,7 @@ export async function setStatus(id: string, to: Status, reason?: string | null, 
 
     const next = await load(id);
     refresh(next);
-    after(() => notify({ kind: "status", to }, next, email, { note: reason?.trim() || undefined }));
+    after(() => notify({ kind: "status", to }, next, email, { note: reason?.trim() || undefined, photos: files.length || undefined }));
     return { ok: true, value: undefined };
   } catch (e) {
     return fail(e, "Couldn't update the status.");

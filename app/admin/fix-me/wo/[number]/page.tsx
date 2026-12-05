@@ -139,6 +139,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                   <strong>{e.actor ? nameOf(e.actor, ctx.people) : "Fix Me"}</strong> {activity(e, ctx.people)} <time dateTime={e.createdAt}>{stamp(e.createdAt)}</time>
                 </div>
                 {e.kind === "status" && e.toValue !== "on_hold" && e.body && <div className="fx-ev-body">{e.body}</div>}
+                {e.photos.length > 0 && <Gallery photos={e.photos} />}
               </div>
             </li>
           ),

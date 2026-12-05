@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Empty, JobRow } from "@/components/fix-me/bits";
 import Icon from "@/components/fix-me/Icon";
 import InstallCard from "@/components/fix-me/InstallCard";
-import QueueBoard from "@/components/fix-me/QueueBoard";
+import QueueBoard, { QuickStep } from "@/components/fix-me/QueueBoard";
 import { listWorkOrders } from "@/lib/maintenance/data";
 import { vapidPublicKey } from "@/lib/maintenance/notify";
 import { pageCtx } from "@/lib/maintenance/page";
@@ -39,7 +39,8 @@ export default async function FixMeHome() {
   const recentlyDone = all.filter((w) => w.status === "done").slice(0, 5);
   const first = (ctx.name || email).split(/[\s@]/)[0];
 
-  const section = (title: string, list: WorkOrder[], more?: string, max = 6) =>
+  const canWork = can(ctx.role, "status", email);
+  const section = (title: string, list: WorkOrder[], more?: string, max = 6, quick = false) =>
     list.length > 0 && (
       <>
         <h2 className="fx-h2">
@@ -51,9 +52,16 @@ export default async function FixMeHome() {
           )}
         </h2>
         <div className="fx-list">
-          {list.slice(0, max).map((w) => (
-            <JobRow key={w.id} wo={w} people={people} today={today} />
-          ))}
+          {list.slice(0, max).map((w) =>
+            quick ? (
+              <div key={w.id} className="fx-qitem">
+                <JobRow wo={w} people={people} today={today} />
+                <QuickStep wo={w} />
+              </div>
+            ) : (
+              <JobRow key={w.id} wo={w} people={people} today={today} />
+            ),
+          )}
         </div>
       </>
     );
@@ -94,8 +102,8 @@ export default async function FixMeHome() {
             </p>
           )}
           <InstallCard vapidKey={vapidPublicKey()} />
-          {section("Working on now", working, "/admin/fix-me/jobs?f=in_progress")}
-          <QueueBoard line={line} inbox={inbox} people={people} today={today} canQueue={can(ctx.role, "queue", email)} />
+          {section("Working on now", working, "/admin/fix-me/jobs?f=in_progress", 6, canWork)}
+          <QueueBoard line={line} inbox={inbox} people={people} today={today} canQueue={can(ctx.role, "queue", email)} canWork={canWork} />
           {section("Waiting", waiting, "/admin/fix-me/jobs?f=on_hold")}
           {!failed && open.length === 0 && (
             <div style={{ marginTop: 20 }}>

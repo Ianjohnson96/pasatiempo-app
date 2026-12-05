@@ -109,6 +109,8 @@ export interface AlertCtx {
   reporter: string;
   /** What they wrote with it: the done note, the reason, "what's still wrong". */
   note?: string | null;
+  /** Photos that came with the change (the after photo on Mark done). */
+  photos?: number;
 }
 
 /**
@@ -141,12 +143,13 @@ export function alertEmail(ev: AlertEvent, wo: WorkOrder, c: AlertCtx): Email | 
           p(`${esc(c.actor)} marked your report fixed.`) +
           ticket(wo, `Fixed ${stamp(wo.doneAt ?? new Date().toISOString())}`, "done", url) +
           (c.note ? note("What was done", c.note) : "") +
-          button("See the job", url) +
-          p(`Still not right? Open the job and tap <strong>Still broken</strong>. It goes straight back to the maintenance team.`, `font-size:14px;line-height:21px;color:${C.muted};margin-top:12px`);
+          (c.photos ? p(`${c.photos === 1 ? "There's a photo" : `There are ${c.photos} photos`} of the finished repair on the job.`) : "") +
+          button(c.photos ? "See the photo" : "See the job", url) +
+          p(`Still not right? Open the job and add an update saying what's wrong. The maintenance team sees it.`, `font-size:14px;line-height:21px;color:${C.muted};margin-top:12px`);
         return {
           subject: `Fixed: ${t(wo.title)}`,
           html: layout({ site: c.site, preheader: c.note ? `What was done: ${c.note}` : `${c.actor} marked it fixed.`, heading: "It's fixed", body, footer: prefs }),
-          text: `${c.actor} marked #${wo.number} fixed: ${wo.title}\n${c.note ? `What was done: ${c.note}\n` : ""}\nStill broken? Open it and tap Still broken: ${url}`,
+          text: `${c.actor} marked #${wo.number} fixed: ${wo.title}\n${c.note ? `What was done: ${c.note}\n` : ""}${c.photos ? "There's a photo of the finished repair on the job.\n" : ""}\nStill not right? Open the job and add an update: ${url}`,
         };
       }
       if (ev.to === "on_hold") {

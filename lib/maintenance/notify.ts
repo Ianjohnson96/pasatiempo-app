@@ -96,9 +96,9 @@ async function sendPush(emails: string[], msg: Message, url: string, tag: string
   return sent;
 }
 
-async function sendEmail(emails: string[], ev: AlertEvent, wo: WorkOrder, actorName: string, reporter: string, note?: string): Promise<void> {
+async function sendEmail(emails: string[], ev: AlertEvent, wo: WorkOrder, actorName: string, reporter: string, note?: string, photos?: number): Promise<void> {
   if (!emails.length) return;
-  const mail = alertEmail(ev, wo, { site: siteUrl(), actor: actorName, reporter, note });
+  const mail = alertEmail(ev, wo, { site: siteUrl(), actor: actorName, reporter, note, photos });
   if (!mail) return;
   await Promise.all(emails.map((to) => sendMail({ to, subject: mail.subject, text: mail.text, html: mail.html })));
 }
@@ -107,7 +107,7 @@ async function sendEmail(emails: string[], ev: AlertEvent, wo: WorkOrder, actorN
  * Alert the right people about a change. Never throws: an alert failing must
  * not undo a fix someone just recorded.
  */
-export async function notify(ev: AlertEvent, wo: WorkOrder, actor: string | null, opts: { comment?: string; note?: string; watchers?: string[] } = {}): Promise<void> {
+export async function notify(ev: AlertEvent, wo: WorkOrder, actor: string | null, opts: { comment?: string; note?: string; watchers?: string[]; photos?: number } = {}): Promise<void> {
   try {
     const people = await listPeople();
     let watchers = opts.watchers;
@@ -129,6 +129,7 @@ export async function notify(ev: AlertEvent, wo: WorkOrder, actor: string | null
         actorName,
         wo.reportedBy === "scheduled" ? "Recurring schedule" : people.find((p) => p.email === wo.reportedBy)?.name || wo.reportedBy.split("@")[0],
         opts.note,
+        opts.photos,
       ),
     ]);
   } catch {

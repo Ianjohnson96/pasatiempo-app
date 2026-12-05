@@ -46,11 +46,18 @@ describe("alert emails", () => {
     expect(m.text).toContain("URGENT");
   });
 
-  it("fixed tells the reporter what was done and how to say it's still broken", () => {
+  it("fixed tells the reporter what was done and how to say it's still not right", () => {
     const m = alertEmail({ kind: "status", to: "done" }, wo({ status: "done", doneAt: "2026-12-05T18:00:00Z" }), { ...ctx, note: "Replaced the drain line" })!;
     expect(m.subject).toBe("Fixed: Ice machine leaking (#1042)");
     expect(m.html).toContain("Replaced the drain line");
-    expect(m.html).toContain("Still broken");
+    expect(m.html).toContain("add an update");
+    expect(m.html).not.toContain("photo");
+  });
+
+  it("fixed mentions the after photo when there is one", () => {
+    const m = alertEmail({ kind: "status", to: "done" }, wo({ status: "done", doneAt: "2026-12-05T18:00:00Z" }), { ...ctx, photos: 1 })!;
+    expect(m.html).toContain("There's a photo of the finished repair");
+    expect(m.html).toContain("See the photo");
   });
 
   it("waiting names the reason and the expected date", () => {

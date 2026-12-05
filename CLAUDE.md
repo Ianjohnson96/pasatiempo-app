@@ -121,6 +121,12 @@ tech | reporter), screens at `/admin/fix-me`, installable as its own phone app
   (`skipOne` in `schedule.ts`, `skipNextDate` in `actions.ts`); a recurring
   job can go to one tech or "whoever's free"; "Plan a job" is the report form
   in plan mode (`/admin/fix-me/report?plan=1&due=YYYY-MM-DD`).
+- On the job page, **Edit details** (`EditDetails` in `JobExtras.tsx`) lets a
+  reporter fix their own open report and the team any open job; the thread
+  says what changed. **Mark done** takes a note and up to three after photos
+  (`markDone` in `actions.ts`), shown on the done update and mentioned in the
+  "Fixed" email. The team's home has one-tap **Start** (next up) and **Done**
+  (working on now, second tap confirms): `QuickStep` in `QueueBoard.tsx`.
 
 ## Email
 

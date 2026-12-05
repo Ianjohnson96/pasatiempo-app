@@ -1,12 +1,54 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { moveInQueue } from "@/lib/maintenance/actions";
+import { useEffect, useState, useTransition } from "react";
+import { moveInQueue, setStatus } from "@/lib/maintenance/actions";
 import type { QueueMove } from "@/lib/maintenance/queue";
 import type { MxPerson, WorkOrder } from "@/lib/maintenance/types";
 import { JobRow } from "./bits";
 import Icon from "./Icon";
+
+/**
+ * One tap from the team's home: Start the job that's next up, or Done on one
+ * being worked on. Done asks for a second tap (a pocket tap shouldn't close a
+ * job and email the reporter); the job page has the full Mark done with a
+ * note and an after photo.
+ */
+export function QuickStep({ wo }: { wo: Pick<WorkOrder, "id" | "number" | "status" | "title"> }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [armed, setArmed] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const to = wo.status === "in_progress" ? "done" : "in_progress";
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 4000);
+    return () => clearTimeout(t);
+  }, [armed]);
+  const go = () => {
+    if (to === "done" && !armed) return setArmed(true);
+    setError(null);
+    start(async () => {
+      const r = await setStatus(wo.id, to);
+      setArmed(false);
+      if (!r.ok) return setError(r.error);
+      router.refresh();
+    });
+  };
+  const label = pending ? "…" : to === "in_progress" ? "Start" : armed ? "Sure?" : "Done";
+  return (
+    <span className={`fx-qbtns wide fx-quick${armed ? " armed" : ""}`}>
+      <button type="button" disabled={pending} onClick={go} aria-label={`${to === "in_progress" ? "Start" : armed ? "Confirm done:" : "Mark done:"} job ${wo.number}, ${wo.title}`}>
+        {label}
+      </button>
+      {error && (
+        <span className="sr" role="alert">
+          {error}
+        </span>
+      )}
+    </span>
+  );
+}
 
 // The team's home: "Up next" in the order Patrick has set, with buttons to
 // move a job up or down, and "New, not in the queue" with one tap to queue
@@ -18,12 +60,15 @@ export default function QueueBoard({
   people,
   today,
   canQueue,
+  canWork = false,
 }: {
   line: WorkOrder[];
   inbox: WorkOrder[];
   people: MxPerson[];
   today: string;
   canQueue: boolean;
+  /** Patrick and his assistant: Start on the job that's next up. */
+  canWork?: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -47,6 +92,7 @@ export default function QueueBoard({
           {line.map((w, i) => (
             <li key={w.id} className="fx-qitem">
               <JobRow wo={w} people={people} today={today} />
+              {canWork && i === 0 && <QuickStep wo={w} />}
               {canQueue && (
                 <span className="fx-qbtns">
                   <button type="button" disabled={pending || i === 0} onClick={() => move(w.id, "up")} aria-label={`Move job ${w.number} up`}>

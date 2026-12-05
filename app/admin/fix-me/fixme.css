@@ -2764,6 +2764,28 @@
 .fx-qbtns.wide button {
   width: 84px;
 }
+.fx-afterphoto {
+  margin: 12px 0 14px;
+}
+
+/* One-tap Start / Done on the team's home. */
+.fx-qbtns.fx-quick button {
+  width: 70px;
+}
+.fx-quick button {
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--olive);
+  background: var(--olive-tint);
+}
+.fx-quick button:hover:not(:disabled) {
+  background: #d8dfc9;
+}
+.fx-quick.armed button {
+  background: var(--olive-deep);
+  color: #fff;
+}
 @media (hover: hover) {
   .fx-qbtns button:not(:disabled):hover {
     background: var(--hover);

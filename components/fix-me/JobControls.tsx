@@ -2,11 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { assign, moveInQueue, setStatus } from "@/lib/maintenance/actions";
+import { assign, markDone, moveInQueue, setStatus } from "@/lib/maintenance/actions";
 import { placeText, type QueueMove } from "@/lib/maintenance/queue";
 import { can, nameOf } from "@/lib/maintenance/rules";
 import { HOLD_REASONS, STATUS_LABEL, type MxPerson, type MxRole, type Status, type WorkOrder } from "@/lib/maintenance/types";
 import Icon from "./Icon";
+import PhotoPicker, { type Shot } from "./PhotoPicker";
 
 // Everything you can do to a job, sized for a thumb.
 //
@@ -46,6 +47,7 @@ export default function JobControls({
   const [holdDetail, setHoldDetail] = useState(known ? (wo.holdReason ?? "").slice(known.length).replace(/^:\s*/, "") : (wo.holdReason ?? ""));
   const [expected, setExpected] = useState(wo.expectedOn ?? "");
   const [note, setNote] = useState("");
+  const [after, setAfter] = useState<Shot[]>([]);
 
   const team = can(role, "status", me, wo);
   const active = wo.status === "open" || wo.status === "in_progress" || wo.status === "on_hold";
@@ -60,6 +62,7 @@ export default function JobControls({
       setTimeout(() => setToast(null), 2200);
       setPanel(null);
       setNote("");
+      setAfter([]);
       router.refresh();
     });
   }
@@ -168,8 +171,24 @@ export default function JobControls({
                 </span>
                 <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Replaced the drain line, tested for 10 minutes." />
               </label>
-              <button className="fx-btn block" disabled={pending} onClick={() => move("done", note)}>
-                Mark done
+              <div className="fx-field fx-afterphoto">
+                <span className="fx-label">
+                  After photo <span className="opt">optional: shows the reporter it&apos;s fixed</span>
+                </span>
+                <PhotoPicker shots={after} onChange={setAfter} max={3} />
+              </div>
+              <button
+                className="fx-btn block"
+                disabled={pending}
+                onClick={() => {
+                  const fd = new FormData();
+                  fd.set("id", wo.id);
+                  fd.set("note", note);
+                  for (const a of after) fd.append("photos", a.file);
+                  run(() => markDone(fd), after.length ? "Marked done, with the photo" : "Marked done");
+                }}
+              >
+                {pending ? "Saving…" : "Mark done"}
               </button>
               <p className="fx-hint" style={{ margin: "8px 0 0" }}>
                 {wo.reportedBy === "scheduled" ? "The next one is scheduled automatically." : `${nameOf(wo.reportedBy, people)} is told it's fixed.`}
