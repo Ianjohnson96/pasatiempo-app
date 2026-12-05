@@ -199,7 +199,7 @@ export async function setStatus(id: string, to: Status, reason?: string | null, 
 
     const next = await load(id);
     refresh(next);
-    after(() => notify({ kind: "status", to }, next, email));
+    after(() => notify({ kind: "status", to }, next, email, { note: reason?.trim() || undefined }));
     return { ok: true, value: undefined };
   } catch (e) {
     return fail(e, "Couldn't update the status.");

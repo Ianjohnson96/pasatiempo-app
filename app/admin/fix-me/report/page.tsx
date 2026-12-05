@@ -25,7 +25,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   return (
     <main className="fx-page">
       <h1 className="fx-h1">Report a problem</h1>
-      <p className="fx-sub">What&apos;s wrong, where, how urgent, and when you need it. Only the first one is required.</p>
+      <p className="fx-sub">Only the first line is needed. The more you add, the faster it gets fixed.</p>
       {failed && <div className="fx-notice err">Couldn&apos;t load the areas and equipment. You can still send a report.</div>}
       <ReportForm areas={areas} items={items} open={open} today={ctx.today} presetItem={sp.item} presetArea={sp.area} />
     </main>

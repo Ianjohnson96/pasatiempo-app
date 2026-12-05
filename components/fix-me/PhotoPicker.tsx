@@ -69,8 +69,10 @@ export default function PhotoPicker({ shots, onChange, max = 6, big }: { shots: 
         {picker}
         <button type="button" className="fx-shoot" onClick={() => input.current?.click()}>
           <Icon name="camera" />
-          Take or add a photo
-          <small>Optional, but it helps the team find and fix it faster</small>
+          <span>
+            Add a photo
+            <small>Helps the team find it and bring the right parts</small>
+          </span>
         </button>
       </>
     );

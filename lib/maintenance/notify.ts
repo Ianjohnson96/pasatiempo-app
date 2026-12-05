@@ -1,12 +1,14 @@
 import webpush, { type PushSubscription } from "web-push";
 import { sendMail } from "@/lib/mail";
 import { db, listPeople } from "./data";
+import { alertEmail } from "./email";
 import { recipients, type AlertEvent } from "./recipients";
 import { PRIORITY_LABEL, STATUS_LABEL, type WorkOrder } from "./types";
 
 // Sends Fix Me alerts: web push to installed phones, email for the few
-// things worth an inbox (urgent reports, assignments, "it's fixed"). Who gets
-// what is decided in ./recipients.ts.
+// things worth an inbox (urgent reports, "it's fixed", waiting with a date,
+// still broken). Who gets what is decided in ./recipients.ts; what the
+// emails look like in ./email.ts.
 //
 // Uses the same VAPID keys as the caddie portal (.env: NEXT_PUBLIC_VAPID_PUBLIC_KEY,
 // VAPID_PRIVATE_KEY) but its own subscriptions table, so the two apps never
@@ -42,7 +44,7 @@ interface Message {
 }
 
 function message(ev: AlertEvent, wo: WorkOrder, actorName: string, comment?: string): Message {
-  const where = wo.areaName ? ` · ${wo.areaName}` : "";
+  const where = wo.areaName ? `, ${wo.areaName}` : "";
   switch (ev.kind) {
     case "created":
       return {
@@ -94,33 +96,18 @@ async function sendPush(emails: string[], msg: Message, url: string, tag: string
   return sent;
 }
 
-function esc(t: string): string {
-  return t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-}
-
-async function sendEmail(emails: string[], msg: Message, url: string): Promise<void> {
-  const link = siteUrl() + url;
-  await Promise.all(
-    emails.map((to) =>
-      sendMail({
-        to,
-        subject: msg.title,
-        text: `${msg.body}\n\nOpen it: ${link}\n\nPasatiempo Fix Me`,
-        html: `<div style="font-family:Georgia,serif;color:#1f2419;max-width:520px">
-<p style="font-size:18px;margin:0 0 8px"><strong>${esc(msg.title)}</strong></p>
-<p style="margin:0 0 18px;line-height:1.5">${esc(msg.body)}</p>
-<p><a href="${link}" style="background:#4b5a33;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-family:system-ui,sans-serif;font-size:14px">Open work order</a></p>
-<p style="color:#6b6a5c;font-size:12px;margin-top:24px">Pasatiempo Fix Me · change your alerts in the app under Settings.</p></div>`,
-      }),
-    ),
-  );
+async function sendEmail(emails: string[], ev: AlertEvent, wo: WorkOrder, actorName: string, reporter: string, note?: string): Promise<void> {
+  if (!emails.length) return;
+  const mail = alertEmail(ev, wo, { site: siteUrl(), actor: actorName, reporter, note });
+  if (!mail) return;
+  await Promise.all(emails.map((to) => sendMail({ to, subject: mail.subject, text: mail.text, html: mail.html })));
 }
 
 /**
  * Alert the right people about a change. Never throws: an alert failing must
  * not undo a fix someone just recorded.
  */
-export async function notify(ev: AlertEvent, wo: WorkOrder, actor: string | null, opts: { comment?: string; watchers?: string[] } = {}): Promise<void> {
+export async function notify(ev: AlertEvent, wo: WorkOrder, actor: string | null, opts: { comment?: string; note?: string; watchers?: string[] } = {}): Promise<void> {
   try {
     const people = await listPeople();
     let watchers = opts.watchers;
@@ -135,7 +122,14 @@ export async function notify(ev: AlertEvent, wo: WorkOrder, actor: string | null
     const url = woPath(wo);
     await Promise.all([
       sendPush(t.push.filter((e) => prefs.get(e)?.push !== false), msg, url, `wo-${wo.id}`),
-      sendEmail(t.email.filter((e) => prefs.get(e)?.email !== false), msg, url),
+      sendEmail(
+        t.email.filter((e) => prefs.get(e)?.email !== false),
+        ev,
+        wo,
+        actorName,
+        wo.reportedBy === "scheduled" ? "Recurring schedule" : people.find((p) => p.email === wo.reportedBy)?.name || wo.reportedBy.split("@")[0],
+        opts.note,
+      ),
     ]);
   } catch {
     // see above

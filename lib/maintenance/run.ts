@@ -1,10 +1,11 @@
 import { sendMail } from "@/lib/mail";
+import { summaryEmail } from "./email";
 import { clubToday, db, listPeople, listWorkOrders, toSchedule, toWorkOrder } from "./data";
 import { notify } from "./notify";
 import { isActive, isOverdue } from "./rules";
 import { addDays, advance, isDue, nextOccurrence, weekdayOf } from "./schedule";
 import { INCLUDE_LABEL, summaryDue, withDefaults, type MxSettings } from "./settings";
-import { PRIORITY_LABEL, STATUS_LABEL, type WorkOrder } from "./types";
+import type { WorkOrder } from "./types";
 
 // The daily run (app/api/cron/maintenance, early morning Pacific): turn due
 // schedules into work orders, then send the summary email when it's due.
@@ -97,9 +98,6 @@ function siteUrl(): string {
   return (process.env.NEXT_PUBLIC_SITE_URL || "https://app.pasatiempo.com").replace(/\/$/, "");
 }
 
-function esc(t: string): string {
-  return t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-}
 
 export interface SummarySection {
   key: keyof MxSettings["summary"]["include"];
@@ -128,29 +126,6 @@ export function buildSummary(all: WorkOrder[], settings: MxSettings, today: stri
   return sections.filter((x) => s.include[x.key]);
 }
 
-function summaryHtml(sections: SummarySection[], today: string, names: (e: string | null) => string): string {
-  const base = siteUrl();
-  const body = sections
-    .map((sec) => {
-      const rows = sec.jobs.length
-        ? sec.jobs
-            .slice(0, 25)
-            .map(
-              (w) => `<tr><td style="padding:6px 8px 6px 0;vertical-align:top"><a href="${base}/admin/fix-me/wo/${w.number}" style="color:#2f3a20">#${w.number}</a></td>
-<td style="padding:6px 8px 6px 0">${esc(w.title)}<br><span style="color:#6b6a5c;font-size:12px">${esc(w.areaName ?? "")} · ${PRIORITY_LABEL[w.priority]} · ${STATUS_LABEL[w.status]}${w.assignee && w.status === "in_progress" ? ` · ${esc(names(w.assignee))}` : ""}${w.status === "on_hold" && w.holdReason ? ` · ${esc(w.holdReason)}` : ""}${w.status === "on_hold" && w.expectedOn ? ` · expected ${w.expectedOn}` : w.dueOn ? ` · needed by ${w.dueOn}` : ""}</span></td></tr>`,
-            )
-            .join("")
-        : `<tr><td style="color:#6b6a5c;padding:4px 0">None.</td></tr>`;
-      return `<h3 style="font-size:15px;margin:22px 0 6px;color:#2f3a20">${esc(sec.title)} (${sec.jobs.length})</h3><table style="border-collapse:collapse;font-size:14px">${rows}</table>`;
-    })
-    .join("");
-  return `<div style="font-family:Georgia,serif;color:#1f2419;max-width:600px">
-<p style="font-size:20px;margin:0 0 4px"><strong>Fix Me summary</strong></p>
-<p style="color:#6b6a5c;margin:0 0 8px">${today}</p>${body}
-<p style="margin-top:26px"><a href="${base}/admin/fix-me" style="background:#4b5a33;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-family:system-ui,sans-serif;font-size:14px">Open Fix Me</a></p>
-<p style="color:#6b6a5c;font-size:12px">Change what this includes, or when it comes, in Fix Me → Settings.</p></div>`;
-}
-
 export async function sendSummaryIfDue(today = clubToday(), opts: { force?: boolean } = {}): Promise<{ sent: number; skipped?: string }> {
   const settings = await getSettings();
   if (!opts.force && !summaryDue(settings.summary, today, weekdayOf(today))) return { sent: 0, skipped: "not due" };
@@ -163,11 +138,10 @@ export async function sendSummaryIfDue(today = clubToday(), opts: { force?: bool
   const optedOut = new Set((prefs ?? []).filter((p) => p.digest === false).map((p) => String(p.email)));
   const sections = buildSummary(all, settings, today);
   const names = (e: string | null) => (e ? people.find((p) => p.email === e)?.name || e.split("@")[0] : "Unassigned");
-  const html = summaryHtml(sections, today, names);
-  const text = sections.map((s) => `${s.title} (${s.jobs.length})\n` + s.jobs.slice(0, 25).map((w) => `  #${w.number} ${w.title}`).join("\n")).join("\n\n");
+  const mail = summaryEmail(sections, today, names, siteUrl(), settings.summary.frequency === "daily" ? "daily" : "weekly");
   let sent = 0;
   for (const email of to.filter((e) => !optedOut.has(e))) {
-    const err = await sendMail({ to: email, subject: `Fix Me summary · ${sections.reduce((n, s) => n + s.jobs.length, 0)} items`, html, text });
+    const err = await sendMail({ to: email, subject: mail.subject, html: mail.html, text: mail.text });
     if (!err) sent += 1;
   }
   if (!opts.force) {

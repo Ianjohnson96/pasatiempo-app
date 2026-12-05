@@ -2215,3 +2215,88 @@
 .fx-linkbtn.danger {
   color: var(--red) !important;
 }
+
+/* ---- Report a problem: sections, not a stack of cards ---------------------- */
+
+.fx-rsec {
+  padding: 18px 0 20px;
+  border-top: 1px solid var(--line);
+}
+.fx-rsec:first-of-type {
+  border-top: 0;
+  padding-top: 4px;
+}
+.fx-rsec h2 {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 20px;
+  margin: 0 0 10px;
+}
+.fx-rsec h2 .opt {
+  font-family: var(--sans);
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--muted);
+}
+.fx .fx-big-input {
+  font-size: 18px !important;
+  min-height: 56px !important;
+  font-weight: 500;
+}
+/* The photo button: a solid tile beside the line, not a dashed drop zone. */
+.fx-report .fx-shoot {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 14px;
+  min-height: 64px;
+  margin-top: 10px;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  text-align: left;
+  font-size: 16px;
+}
+.fx-report .fx-shoot svg {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+.fx-report .fx-shoot span {
+  display: grid;
+  gap: 1px;
+}
+.fx-report .fx-shoot small {
+  font-size: 13.5px;
+}
+.fx-report .fx-photos {
+  margin-top: 10px;
+}
+.fx-pick.sub button {
+  min-height: 40px;
+  border-radius: 8px;
+}
+.fx-restored {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.fx-restored .fx-linkbtn {
+  padding: 0;
+}
+/* The send bar sits on a solid band so the form never shows through it. */
+.fx-sendbar {
+  background: var(--cream);
+  border-top: 1px solid var(--line);
+  margin: 4px -16px 0;
+  padding: 12px 16px 10px;
+}
+.fx-btn.urgent {
+  background: var(--red);
+}
+.fx-sendbar-note {
+  margin: 6px 0 0;
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--muted);
+}
