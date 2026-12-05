@@ -9,6 +9,7 @@ import {
   occurrencesBetween,
   occursOn,
   projected,
+  skipOne,
   validateRule,
   type RepeatRule,
 } from "./schedule";
@@ -146,5 +147,24 @@ describe("describing and checking rules", () => {
     expect(validateRule(cal({ freq: "week", every: 0 }))).not.toBeNull();
     expect(validateRule(cal({ freq: "month", every: 1, monthDay: 40 }))).not.toBeNull();
     expect(validateRule(cal({ freq: "week", every: 2, weekdays: [1, 4] }))).toBeNull();
+  });
+});
+
+describe("skipping one", () => {
+  const weekly: RepeatRule = { freq: "week", every: 1, weekdays: [1], basis: "calendar" };
+
+  it("a calendar job moves to the following date and stays in step", () => {
+    const s = { rule: weekly, startOn: "2026-11-02", nextDueOn: "2026-12-07", leadDays: 3, active: true };
+    expect(skipOne(s)).toEqual({ startOn: "2026-11-02", nextDueOn: "2026-12-14" });
+  });
+
+  it("a from-completion job counts one round on from the skipped date", () => {
+    const rule: RepeatRule = { freq: "week", every: 2, basis: "completion" };
+    const s = { rule, startOn: "2026-11-20", nextDueOn: "2026-12-04", leadDays: 0, active: true };
+    expect(skipOne(s)).toEqual({ startOn: "2026-12-04", nextDueOn: "2026-12-18" });
+  });
+
+  it("has nothing to skip while it waits on the last one", () => {
+    expect(skipOne({ rule: weekly, startOn: "2026-11-02", nextDueOn: null, leadDays: 0, active: true })).toBeNull();
   });
 });

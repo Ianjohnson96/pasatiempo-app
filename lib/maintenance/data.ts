@@ -1,5 +1,6 @@
 import { createAdminClient, createHubClient } from "@/lib/supabase/admin";
 import { pacificToday } from "@/lib/merch/schedule";
+import { places } from "./queue";
 import { compareWorkOrders, isOverdue } from "./rules";
 import type { RepeatRule } from "./schedule";
 export { toSchedule };
@@ -62,15 +63,20 @@ export function toWorkOrder(r: Row): WorkOrder {
     priority: r.priority as Priority,
     status: r.status as Status,
     holdReason: s(r.hold_reason),
+    expectedOn: s(r.expected_on),
     assignee: s(r.assignee_email),
     reportedBy: String(r.reported_by),
     dueOn: s(r.due_on),
+    timingNote: s(r.timing_note),
+    seenAt: s(r.seen_at),
+    seenBy: s(r.seen_by),
     scheduleId: s(r.schedule_id),
     scheduledFor: s(r.scheduled_for),
     createdAt: String(r.created_at),
     updatedAt: String(r.updated_at),
     startedAt: s(r.started_at),
     doneAt: s(r.done_at),
+    queuePos: r.queue_pos == null ? null : Number(r.queue_pos),
   };
 }
 
@@ -120,10 +126,10 @@ function toSchedule(r: Row): Schedule {
 }
 
 /** Signed links for private photos, in one round trip. Missing ones come back null. */
-export async function signPaths(paths: string[]): Promise<Map<string, string | null>> {
+export async function signPaths(paths: string[], seconds = SIGNED_SECONDS): Promise<Map<string, string | null>> {
   const out = new Map<string, string | null>();
   if (!paths.length) return out;
-  const { data } = await db().storage.from(PHOTO_BUCKET).createSignedUrls(paths, SIGNED_SECONDS);
+  const { data } = await db().storage.from(PHOTO_BUCKET).createSignedUrls(paths, seconds);
   for (const d of data ?? []) if (d.path) out.set(d.path, d.signedUrl ?? null);
   return out;
 }
@@ -216,7 +222,21 @@ export async function listWorkOrders(opts: { closedDays?: number } = {}): Promis
     .limit(500);
   if (error) throw error;
   const list = (data ?? []).map(toWorkOrder).sort(compareWorkOrders(clubToday()));
+  const place = places(list);
+  for (const w of list) w.queuePlace = place.get(w.id) ?? null;
   return attachThumbs(list);
+}
+
+/** One job's place in the team's queue: how many active queued jobs are ahead of it, plus one. */
+async function placeOf(wo: WorkOrder): Promise<number | null> {
+  if (wo.queuePos == null || wo.status !== "open") return null;
+  const { count } = await db()
+    .from("work_orders")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "open")
+    .not("queue_pos", "is", null)
+    .lt("queue_pos", wo.queuePos);
+  return (count ?? 0) + 1;
 }
 
 export interface WorkOrderDetail {
@@ -238,6 +258,7 @@ export async function getWorkOrder(idOrNumber: string): Promise<WorkOrderDetail 
   if (error) throw error;
   if (!r) return null;
   const wo = toWorkOrder(r);
+  wo.queuePlace = await placeOf(wo);
   const [{ data: ev }, { data: ph }, { data: wa }] = await Promise.all([
     db().from("events").select("*").eq("work_order_id", wo.id).order("created_at"),
     db().from("photos").select("*").eq("work_order_id", wo.id).order("created_at"),
@@ -312,6 +333,37 @@ export async function listSchedules(): Promise<Schedule[]> {
     .order("next_due_on", { nullsFirst: false });
   if (error) throw error;
   return (data ?? []).map(toSchedule);
+}
+
+/** The latest jobs a recurring job has made, newest first. */
+export async function listScheduleJobs(scheduleId: string, limit = 12): Promise<WorkOrder[]> {
+  const { data, error } = await db()
+    .from("work_orders")
+    .select("*, area:areas(name, department), item:items(name)")
+    .eq("schedule_id", scheduleId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return (data ?? []).map(toWorkOrder);
+}
+
+/**
+ * The first time someone on the maintenance team opens a job, note it, so the
+ * reporter sees "Seen by Patrick" instead of wondering. Never blocks the page:
+ * a failed write (say, before migration-maintenance-2.sql has run) is ignored.
+ */
+export async function markSeen(woId: string, email: string): Promise<boolean> {
+  try {
+    const { data, error } = await db()
+      .from("work_orders")
+      .update({ seen_at: new Date().toISOString(), seen_by: email })
+      .eq("id", woId)
+      .is("seen_at", null)
+      .select("id");
+    return !error && !!data?.length;
+  } catch {
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------------------

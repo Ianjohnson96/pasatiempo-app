@@ -14,38 +14,67 @@ export type Action =
   | "priority"
   | "edit"
   | "cancel"
+  | "queue"
   | "delete"
   | "items"
+  | "plan"
   | "schedules";
 
 /**
  * Can this person do this to this work order?
  *
- * Reporters see everything (the cheapest duplicate check is seeing the ice
- * machine is already on the list) but only change their own report, and only
- * while nobody has started on it.
+ * Only the two techs (Patrick and his assistant) work jobs: open them (seen),
+ * start them, mark them waiting or done, hand one to each other and order
+ * the queue. Everyone else with a sign-in reports. Reporters see the whole
+ * board (the cheapest duplicate check is seeing the ice machine is already on
+ * it) and can edit their own report, including its urgency, until it's done.
+ * Admins (Ian, Steve) run the app (settings, equipment, the planner,
+ * deleting), edit any job and hand jobs to Patrick or his assistant, but
+ * don't work jobs themselves, so are never on one (actions.ts checks the
+ * person handed a job is a tech).
+ *
+ * "plan" is the planner: recurring jobs (add, change, skip one, make one
+ * now, pause, delete). Patrick sets most of those up, so the techs plan as
+ * well as admins. "schedules" covers the app's settings and areas: admins.
  */
 export function can(role: MxRole | null, action: Action, me: string, wo?: Pick<WorkOrder, "reportedBy" | "status"> | null): boolean {
   if (!role) return false;
-  if (role === "admin") return true;
+  const own = !!wo && wo.reportedBy === me;
+  if (role === "admin") return action !== "status" && action !== "queue";
   switch (action) {
     case "create":
     case "comment":
     case "follow":
       return true;
-    case "assign":
     case "status":
-    case "priority":
+    case "assign":
+    case "queue":
     case "items":
+    case "plan":
       return role === "tech";
     case "edit":
+    case "priority":
+      if (role === "tech") return true;
+      return own && isActive(wo!.status);
     case "cancel":
       if (role === "tech") return true;
-      return !!wo && wo.reportedBy === me && wo.status === "open";
+      return own && wo!.status === "open";
     case "delete":
     case "schedules":
       return false;
   }
+}
+
+/** The cookie an admin's "See Fix Me as" choice is kept in. */
+export const VIEW_COOKIE = "fx-view";
+
+/**
+ * The role Fix Me treats this person as. An admin can choose to see (and
+ * use) Fix Me as a tech or a reporter, to check how it works for them
+ * (Ian, Dec 5); anyone else's choice is ignored, so it can only step down.
+ */
+export function viewRole(real: MxRole, chosen: string | undefined): MxRole {
+  return real === "admin" && (chosen === "tech" || chosen === "reporter") ? chosen : real;
 }
 
 const NEXT: Record<Status, readonly Status[]> = {
@@ -68,11 +97,11 @@ export function nextStatuses(from: Status): readonly Status[] {
 export function primaryStep(status: Status): { to: Status; label: string } {
   switch (status) {
     case "open":
-      return { to: "in_progress", label: "Start work" };
+      return { to: "in_progress", label: "Start" };
     case "in_progress":
       return { to: "done", label: "Mark done" };
     case "on_hold":
-      return { to: "in_progress", label: "Resume work" };
+      return { to: "in_progress", label: "Back to work" };
     case "done":
     case "cancelled":
       return { to: "open", label: "Reopen" };
@@ -114,14 +143,15 @@ export function compareWorkOrders(today: string) {
   };
 }
 
-export type ListFilter = "open" | "mine" | "unassigned" | "urgent" | "on_hold" | "done" | "all";
+export type ListFilter = "open" | "new" | "in_progress" | "mine" | "urgent" | "on_hold" | "done" | "all";
 
 export const FILTER_LABEL: Record<ListFilter, string> = {
   open: "Open",
+  new: "New",
+  in_progress: "Working on it",
   mine: "Mine",
-  unassigned: "Unassigned",
   urgent: "Urgent",
-  on_hold: "On hold",
+  on_hold: "Waiting",
   done: "Done",
   all: "All",
 };
@@ -130,10 +160,12 @@ export function matchesFilter(wo: WorkOrder, filter: ListFilter, me: string): bo
   switch (filter) {
     case "open":
       return isActive(wo.status);
+    case "new":
+      return wo.status === "open";
+    case "in_progress":
+      return wo.status === "in_progress";
     case "mine":
       return isActive(wo.status) && (wo.assignee === me || (!wo.assignee && wo.reportedBy === me));
-    case "unassigned":
-      return isActive(wo.status) && !wo.assignee;
     case "urgent":
       return isActive(wo.status) && wo.priority === "urgent";
     case "on_hold":
@@ -148,8 +180,7 @@ export function matchesFilter(wo: WorkOrder, filter: ListFilter, me: string): bo
 export function matchesSearch(wo: WorkOrder, q: string): boolean {
   const s = q.trim().toLowerCase().replace(/^#/, "");
   if (!s) return true;
-  return [String(wo.number), wo.title, wo.details, wo.areaName, wo.itemName, wo.spot]
-    .some((v) => !!v && v.toLowerCase().includes(s));
+  return [String(wo.number), wo.title, wo.details, wo.areaName, wo.itemName, wo.spot].some((v) => !!v && v.toLowerCase().includes(s));
 }
 
 /** "just now", "12m", "3h", "2d", "5w". */
@@ -166,7 +197,7 @@ export function age(iso: string, now: Date = new Date()): string {
 
 /** A person's display name: their hub name, else the part of the email before @. */
 export function nameOf(email: string | null | undefined, people: readonly MxPerson[]): string {
-  if (!email) return "Unassigned";
+  if (!email) return "Nobody yet";
   const p = people.find((x) => x.email === email);
   if (p?.name) return p.name;
   const local = email.split("@")[0];

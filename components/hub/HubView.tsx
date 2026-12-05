@@ -225,7 +225,7 @@ export default function HubView({ email, isSuper, managesPeople, denied, apps, r
               ]}
               meta={
                 <>
-                  {mx.mine > 0 && <span>{mx.mine} assigned to you</span>}
+                  {mx.mine > 0 && <span>{mx.mine} you&apos;re working on</span>}
                   {!mx.ok && <span className="warn">⚠︎ Couldn&apos;t reach the database</span>}
                 </>
               }

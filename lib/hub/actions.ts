@@ -1,11 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { createHubClient } from "@/lib/supabase/admin";
 import { APPS, isRole, SITES, type AppKey, type SiteKey } from "./apps";
 import { getPerson, isAppAdmin, type Person } from "./access";
 import { forgetSites } from "./sites";
 import { logActivity } from "./log";
+import { confirmLink, confirmRedirect, linkTypeFor, type LinkType } from "./signin";
+import { resolveOrigin } from "@/lib/caddie/origin";
 
 // People, per-app access and public-site switches. Every action re-checks the
 // caller: a super admin can do anything here; an app's admin/owner can add
@@ -153,6 +156,65 @@ export async function resetPassword(email: string, password: string): Promise<Re
   if (err) return deny("The password couldn't be saved: " + err);
   await logActivity({ actor: actor.email, app: "hub", action: "password.set", target: email });
   return done();
+}
+
+async function siteOrigin(): Promise<string> {
+  const h = await headers();
+  return resolveOrigin({ configured: process.env.NEXT_PUBLIC_SITE_URL, host: h.get("x-forwarded-host") ?? h.get("host"), proto: h.get("x-forwarded-proto") });
+}
+
+/** The checks for sending someone a sign-in: an app admin or the super admin, for an active person whose login they may manage. */
+async function loginAllowed(email: string): Promise<{ actor: Person } | { error: string }> {
+  const actor = await getPerson();
+  if (!actor || (!actor.isSuper && !adminApps(actor).length)) return { error: "You don't have access to do that." };
+  const t = await target(email);
+  if (!t.person) return { error: "Add this person first." };
+  if (!t.person.active) return { error: "This person was removed. Restore them first." };
+  if (!(await mayManageLogin(actor, email))) return { error: "Only the super admin can send this person a sign-in." };
+  return { actor };
+}
+
+export type LinkResult = { ok: true; link: string; type: LinkType } | { ok: false; error: string };
+
+/**
+ * Make a one-time sign-in link to copy and send (text, Teams, email). An
+ * invite for someone with no sign-in yet, a password reset for someone who
+ * has one. Nothing is emailed: the caller passes the link on.
+ */
+export async function signInLink(rawEmail: string): Promise<LinkResult> {
+  const email = rawEmail.trim().toLowerCase();
+  const ok = await loginAllowed(email);
+  if ("error" in ok) return { ok: false, error: ok.error };
+  const origin = await siteOrigin();
+  const type = linkTypeFor(!!(await authUserId(email)));
+  const { data, error } = await createHubClient().auth.admin.generateLink({ type, email, options: { redirectTo: confirmRedirect(origin) } });
+  const hash = data?.properties?.hashed_token;
+  if (error || !hash) return { ok: false, error: "The link couldn't be made: " + (error?.message ?? "no token came back") };
+  await logActivity({ actor: ok.actor.email, app: "hub", action: "login.link", target: email, detail: { type } });
+  return { ok: true, link: confirmLink(origin, hash, type), type };
+}
+
+export type InviteResult = { ok: true; type: LinkType } | { ok: false; error: string };
+
+const SMTP_HINT =
+  " Supabase only emails people outside its own team once custom SMTP is set up (Authentication → Emails → SMTP Settings; see supabase/auth-email-setup.md). Use “Copy sign-in link” in the meantime.";
+
+/**
+ * Have Supabase email the person: an invite if they have no sign-in yet, a
+ * password-reset email if they do. Needs custom SMTP on the hub project.
+ */
+export async function emailInvite(rawEmail: string): Promise<InviteResult> {
+  const email = rawEmail.trim().toLowerCase();
+  const ok = await loginAllowed(email);
+  if ("error" in ok) return { ok: false, error: ok.error };
+  const redirectTo = confirmRedirect(await siteOrigin());
+  const auth = createHubClient().auth;
+  const type = linkTypeFor(!!(await authUserId(email)));
+  const { error } =
+    type === "invite" ? await auth.admin.inviteUserByEmail(email, { redirectTo }) : await auth.resetPasswordForEmail(email, { redirectTo });
+  if (error) return { ok: false, error: "The email didn't go: " + error.message + "." + SMTP_HINT };
+  await logActivity({ actor: ok.actor.email, app: "hub", action: "login.email", target: email, detail: { type } });
+  return { ok: true, type };
 }
 
 /** Super admin only: make someone a super admin, or remove / restore them everywhere. */

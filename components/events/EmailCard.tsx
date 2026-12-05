@@ -18,16 +18,17 @@ export default function EmailCard({ event }: { event: EventRec }) {
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const saved = JSON.stringify(wordsOf(event.theme));
-  const dirty = JSON.stringify(wordsOf(theme)) !== saved;
+  // The email's words and the organisers' alerts, which this card also saves.
+  const snap = (t: EventTheme | null) => JSON.stringify([wordsOf(t), t?.notify ?? {}]);
+  const dirty = snap(theme) !== snap(event.theme);
 
   async function save() {
     setSaving(true);
     setNote(null);
     try {
-      const res = await saveEmailWording(event.id, wordsOf(theme));
+      const res = await saveEmailWording(event.id, wordsOf(theme), theme?.notify ?? {});
       if (res.ok) {
-        setNote({ ok: true, text: "Saved. New sign-ups get this email." });
+        setNote({ ok: true, text: "Saved. New sign-ups get this email, and the organisers\u2019 alerts follow these settings." });
         router.refresh();
       } else setNote({ ok: false, text: res.error });
     } catch {
@@ -42,10 +43,10 @@ export default function EmailCard({ event }: { event: EventRec }) {
       <div className="email-card-head">
         <div>
           <h3 id="email-card-title" className="reg-title">
-            Confirmation email
+            Emails
           </h3>
           <p className="hint" style={{ margin: "4px 0 0" }}>
-            What members receive when they sign up. Edit it here before anyone does.
+            What members receive when they sign up, and when the organisers hear about sign-ups, changes and cancellations.
           </p>
         </div>
       </div>
@@ -61,7 +62,7 @@ export default function EmailCard({ event }: { event: EventRec }) {
 
       <div className="email-card-actions">
         <button type="button" className="btn" onClick={save} disabled={!dirty || saving}>
-          {saving ? "Saving…" : "Save email"}
+          {saving ? "Saving…" : "Save emails"}
         </button>
         {dirty && !saving && (
           <button

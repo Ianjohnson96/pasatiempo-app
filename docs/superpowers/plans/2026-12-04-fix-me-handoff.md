@@ -1,48 +1,62 @@
-# Fix Me — handoff (2026-12-04, 2:20 pm)
+# Fix Me — handoff (updated 2026-12-04, evening)
 
-Branch: `maintenance-app` (not merged). Spec and Ian's decisions:
-`docs/superpowers/specs/2026-12-04-fix-me-design.md`. Overview in CLAUDE.md
-under "Fix Me".
+Spec: `docs/superpowers/specs/2026-12-04-fix-me-design.md`, overridden where
+they differ by **round 2**: `docs/superpowers/specs/2026-12-04-fix-me-round-2.md`.
+Overview in CLAUDE.md under "Fix Me" and "People & access: sign-ins".
 
-## Done
+## Where things stand
 
-- App built: hub tile, Home, Jobs, Report, job page, Equipment (+ CSV import),
-  Planner calendar, Recurring jobs (repeat builder), Settings, push + email
-  alerts, daily cron (`/api/cron/maintenance`, in vercel.json).
-- Checks: `tsc` clean, `vitest` 857 passing (47 Fix Me), eslint adds no new
-  problems (2 existing errors are in events/CopyLink and mhi/EventSite).
-  A local `next build` only fails on Google Fonts for other apps (no network
-  in that sandbox); Fix Me uses no web fonts.
-- **Migration has been run on the live hub database** (project
-  `whzelknnxvooguvbajap`, migration `fix_me_maintenance`): schema
-  `maintenance`, 16 areas seeded, private bucket `maintenance-photos`, and the
-  `hub.access` `access_check` constraint now allows
-  maintenance admin | reporter | tech.
-- **Patrick Furtado** (`pfurtado@pasatiempo.com`) added to `hub.people` with
-  Fix Me role **tech** (he receives and fixes jobs). He has **no sign-in yet**
-  (no auth user).
-- Ian (`ijohnson@pasatiempo.com`) is super admin, so he's admin in Fix Me.
-- Fix Me roles ordered admin, reporter, tech so People & access starts a new
-  person on **reporter**.
+- **v1 is live:** PR #82 merged to `main`, deployed on Vercel.
+- **Migration 1 has been run** on the hub database (`whzelknnxvooguvbajap`):
+  schema `maintenance`, areas, private bucket `maintenance-photos`,
+  `hub.access` allows maintenance admin | reporter | tech.
+- **`maintenance` is an exposed schema** (Ian did it; checked: the Data API
+  lists it among the exposed schemas).
+- **Patrick Furtado** (`pfurtado@pasatiempo.com`) is Fix Me **tech** and has a
+  sign-in.
+- Branch `claude/happy-dijkstra-gmsst9` (not merged yet) adds:
+  1. **People & access sign-ins:** "Copy sign-in link" and "Email invite" on
+     every person. Adding someone now defaults to a sign-in link, and a
+     password is optional. App admins and the super admin only; logged on
+     Activity.
+  2. **Fix Me round 2** (Ian's feedback): no assigning; reporters give what /
+     where / how urgent / when; "Seen by Patrick"; the team marks Working on
+     it / Waiting (getting parts, vendor, delayed, scheduled + expected
+     date) / Done; reporters can mark their own report completed or "still
+     broken". New home page sections: Urgent / New / Working on it / Waiting.
+- Checks on the branch: `tsc` clean; `vitest` 867 passing; eslint shows no new
+  problems (the 2 existing errors are in events/CopyLink and mhi/EventSite).
+  Not clicked through in a browser: the sandbox has no Supabase credentials.
 
-## Still to do
+## To do, in order
 
-1. **Expose the schema:** Supabase dashboard → Project Settings → API →
-   Exposed schemas → add `maintenance`. Until then Fix Me pages show
-   "Couldn't reach the Fix Me database".
-2. **Deploy:** merge `maintenance-app` into `main` (Vercel builds it). Check
-   the Vercel build passes and that `CRON_SECRET`, the VAPID keys and SMTP
-   vars are set in production (the caddie and merch apps already use them).
-3. **Patrick's sign-in:** after deploy, Ian sets his password in
-   /admin/people (Set password), or Patrick uses "forgot password".
-4. **Reporters:** Ian adds them in /admin/people; Fix Me starts on reporter.
-5. Smoke test on a phone: install to home screen, turn on alerts, report a
-   job with a photo, have Patrick take it and mark it done.
+1. **SMTP in Vercel** (Ian, Vercel → pasatiempo-app → Settings → Environment
+   Variables, Production): the SMTP variables `lib/mail.ts` reads. Use the
+   same values as the caddie and merch emails if they're set up; otherwise
+   the M365 mailbox `noreply@pasatiempo.com` with SMTP AUTH on. Redeploy after
+   saving. This sends Fix Me alerts and the weekly summary.
+2. **Supabase custom SMTP** (only for "Email invite" and the forgot-password
+   email): `supabase/auth-email-setup.md` steps 1–4, including the new Invite
+   template (step 4). "Copy sign-in link" works without it.
+3. **Run `supabase/migration-maintenance-2.sql`** (additive: `seen_at`,
+   `seen_by`, `timing_note`, `expected_on`) **before merging round 2.** Old
+   code ignores the columns, so running it early is safe.
+4. Review and merge the branch; check the Vercel build.
+5. Send Patrick's assistant a sign-in: People & access → Add → Fix Me: Tech →
+   "Make a sign-in link to send them".
+6. Phone smoke test: install to home screen, turn on alerts, report a job with
+   a photo and a "when", check that "Not seen" turns to "Seen" when Patrick
+   opens it, mark it Waiting (getting parts, expected date), then Done; as the
+   reporter, try "Still broken".
 
 ## Open questions for Ian
 
+- Is the summary email's "Waiting too long" threshold (7 days, or past the
+  expected date) right?
+- Should admins (not just techs) count as "seen", if the maintenance lead is
+  ever made an admin?
 - Cart fleet / kitchen equipment spreadsheet to import?
-- First recurring jobs to set up (e.g. septic every 2 weeks, ice machine
-  filter every 6 months, battery water weekly on Mondays)?
+- First recurring jobs (septic every 2 weeks, ice machine filter every 6
+  months, battery water weekly on Mondays)?
 - Spanish option on the Report screen for cart staff?
 - Later: QR stickers, vendor directory.

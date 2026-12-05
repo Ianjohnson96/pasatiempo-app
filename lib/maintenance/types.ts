@@ -26,10 +26,12 @@ export const PRIORITY_HINT: Record<Priority, string> = {
 export const STATUSES = ["open", "in_progress", "on_hold", "done", "cancelled"] as const;
 export type Status = (typeof STATUSES)[number];
 
+// Stored values stay as they were; the labels are what Patrick's team and the
+// reporters see (round 2: docs/superpowers/specs/2026-12-04-fix-me-round-2.md).
 export const STATUS_LABEL: Record<Status, string> = {
-  open: "Open",
-  in_progress: "In progress",
-  on_hold: "On hold",
+  open: "New",
+  in_progress: "Working on it",
+  on_hold: "Waiting",
   done: "Done",
   cancelled: "Cancelled",
 };
@@ -37,7 +39,8 @@ export const STATUS_LABEL: Record<Status, string> = {
 /** Still somebody's problem. */
 export const ACTIVE_STATUSES: readonly Status[] = ["open", "in_progress", "on_hold"];
 
-export const HOLD_REASONS = ["Waiting on parts", "Waiting on a vendor", "Can't get access", "Other"] as const;
+/** Why a job is waiting. The reporter sees the reason, the detail and the expected date. */
+export const HOLD_REASONS = ["Getting parts", "Waiting on a vendor", "Delayed", "Scheduled", "Other"] as const;
 
 export const DEPARTMENTS = ["outside", "shop", "clubhouse"] as const;
 export type Department = (typeof DEPARTMENTS)[number];
@@ -106,15 +109,28 @@ export interface WorkOrder {
   priority: Priority;
   status: Status;
   holdReason: string | null;
+  /** While waiting: when the team expects to get back to it. */
+  expectedOn: string | null;
+  /** Who is on it: set automatically by whoever taps Start (no assigning). */
   assignee: string | null;
   reportedBy: string;
+  /** Needed by: the reporter's date, else the urgency's usual target. */
   dueOn: string | null;
+  /** The reporter's "best time to get in". */
+  timingNote: string | null;
+  /** When the maintenance team first opened it. */
+  seenAt: string | null;
+  seenBy: string | null;
   scheduleId: string | null;
   scheduledFor: string | null;
   createdAt: string;
   updatedAt: string;
   startedAt: string | null;
   doneAt: string | null;
+  /** Stored position in the team's queue; null when not in line. */
+  queuePos: number | null;
+  /** Place in line from 1 (worked out from queuePos), for everyone to see. */
+  queuePlace?: number | null;
   /** First photo's signed URL, for the list thumbnail. */
   thumb?: string | null;
   photoCount?: number;

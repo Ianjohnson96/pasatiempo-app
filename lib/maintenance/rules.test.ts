@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { age, can, canMove, compareWorkOrders, initials, isOverdue, matchesFilter, matchesSearch, nameOf, primaryStep } from "./rules";
+import { age, can, canMove, compareWorkOrders, initials, isOverdue, matchesFilter, matchesSearch, nameOf, primaryStep, viewRole } from "./rules";
 import type { WorkOrder } from "./types";
 
 function wo(over: Partial<WorkOrder> = {}): WorkOrder {
@@ -17,15 +17,20 @@ function wo(over: Partial<WorkOrder> = {}): WorkOrder {
     priority: "normal",
     status: "open",
     holdReason: null,
+    expectedOn: null,
     assignee: null,
     reportedBy: "pat@pasatiempo.com",
     dueOn: null,
+    timingNote: null,
+    seenAt: null,
+    seenBy: null,
     scheduleId: null,
     scheduledFor: null,
     createdAt: "2026-12-01T10:00:00Z",
     updatedAt: "2026-12-01T10:00:00Z",
     startedAt: null,
     doneAt: null,
+    queuePos: null,
     ...over,
   };
 }
@@ -34,28 +39,43 @@ describe("permissions", () => {
   const mine = wo({ reportedBy: "pat@pasatiempo.com" });
   const theirs = wo({ reportedBy: "sam@pasatiempo.com" });
 
-  it("lets admins do everything", () => {
+  it("lets admins run the app and hand jobs out, but not work them", () => {
     expect(can("admin", "delete", "a@x", theirs)).toBe(true);
     expect(can("admin", "schedules", "a@x")).toBe(true);
+    expect(can("admin", "edit", "a@x", theirs)).toBe(true);
+    expect(can("admin", "status", "a@x", theirs)).toBe(false);
+    expect(can("admin", "assign", "a@x", theirs)).toBe(true);
+    expect(can("admin", "queue", "a@x", theirs)).toBe(false);
   });
 
-  it("lets techs work jobs but not delete or schedule", () => {
-    expect(can("tech", "status", "t@x", theirs)).toBe(true);
-    expect(can("tech", "assign", "t@x", theirs)).toBe(true);
+  it("lets techs work, edit, hand off and order any job, and run the planner, but not delete or change settings", () => {
+    for (const a of ["status", "assign", "queue", "edit", "priority", "cancel"] as const) expect(can("tech", a, "t@x", theirs)).toBe(true);
+    expect(can("tech", "plan", "t@x")).toBe(true);
     expect(can("tech", "delete", "t@x", theirs)).toBe(false);
     expect(can("tech", "schedules", "t@x")).toBe(false);
   });
 
-  it("lets reporters change only their own report, and only while it is open", () => {
-    expect(can("reporter", "edit", "pat@pasatiempo.com", mine)).toBe(true);
-    expect(can("reporter", "cancel", "pat@pasatiempo.com", mine)).toBe(true);
-    expect(can("reporter", "edit", "pat@pasatiempo.com", theirs)).toBe(false);
-    expect(can("reporter", "cancel", "pat@pasatiempo.com", { ...mine, status: "in_progress" })).toBe(false);
+  it("keeps the planner to the techs and admins", () => {
+    expect(can("admin", "plan", "a@x")).toBe(true);
+    expect(can("reporter", "plan", "r@x")).toBe(false);
   });
 
-  it("never lets a reporter assign, change status or close", () => {
-    expect(can("reporter", "assign", "pat@pasatiempo.com", mine)).toBe(false);
-    expect(can("reporter", "status", "pat@pasatiempo.com", mine)).toBe(false);
+  it("lets reporters edit their own report (urgency too) until it's done, and cancel it while it's new", () => {
+    const me = "pat@pasatiempo.com";
+    expect(can("reporter", "edit", me, mine)).toBe(true);
+    expect(can("reporter", "priority", me, { ...mine, status: "in_progress" })).toBe(true);
+    expect(can("reporter", "edit", me, { ...mine, status: "done" })).toBe(false);
+    expect(can("reporter", "edit", me, theirs)).toBe(false);
+    expect(can("reporter", "cancel", me, mine)).toBe(true);
+    expect(can("reporter", "cancel", me, { ...mine, status: "in_progress" })).toBe(false);
+  });
+
+  it("never lets a reporter work a job: no status, handing off or queue", () => {
+    for (const a of ["status", "assign", "queue"] as const) expect(can("reporter", a, "pat@pasatiempo.com", mine)).toBe(false);
+  });
+
+  it("lets everyone report, follow and comment", () => {
+    for (const a of ["create", "follow", "comment"] as const) expect(can("reporter", a, "pat@pasatiempo.com", theirs)).toBe(true);
   });
 
   it("gives nothing without a role", () => {
@@ -76,7 +96,7 @@ describe("status flow", () => {
   });
 
   it("offers the likely next step", () => {
-    expect(primaryStep("open").label).toBe("Start work");
+    expect(primaryStep("open").label).toBe("Start");
     expect(primaryStep("in_progress").to).toBe("done");
     expect(primaryStep("done").to).toBe("open");
   });
@@ -100,10 +120,12 @@ describe("sorting and filtering", () => {
     expect(isOverdue(wo({ dueOn: "2026-12-01", status: "done" }), today)).toBe(false);
   });
 
-  it("filters mine, unassigned and done", () => {
+  it("filters mine, new, waiting and done", () => {
     const me = "t@pasatiempo.com";
     expect(matchesFilter(wo({ assignee: me }), "mine", me)).toBe(true);
-    expect(matchesFilter(wo({ assignee: "o@x" }), "unassigned", me)).toBe(false);
+    expect(matchesFilter(wo(), "new", me)).toBe(true);
+    expect(matchesFilter(wo({ status: "in_progress" }), "new", me)).toBe(false);
+    expect(matchesFilter(wo({ status: "on_hold" }), "on_hold", me)).toBe(true);
     expect(matchesFilter(wo({ status: "cancelled" }), "done", me)).toBe(true);
   });
 
@@ -126,7 +148,18 @@ describe("display helpers", () => {
     const people = [{ email: "ian@x", name: "Ian Johnson", role: "admin" as const }];
     expect(nameOf("ian@x", people)).toBe("Ian Johnson");
     expect(nameOf("sam@x", people)).toBe("Sam");
-    expect(nameOf(null, people)).toBe("Unassigned");
+    expect(nameOf(null, people)).toBe("Nobody yet");
     expect(initials("Ian Johnson")).toBe("IJ");
+  });
+});
+
+describe("viewRole", () => {
+  it("lets an admin see Fix Me as a tech or a reporter, and nobody else switch", () => {
+    expect(viewRole("admin", "tech")).toBe("tech");
+    expect(viewRole("admin", "reporter")).toBe("reporter");
+    expect(viewRole("admin", undefined)).toBe("admin");
+    expect(viewRole("admin", "super")).toBe("admin");
+    expect(viewRole("reporter", "tech")).toBe("reporter");
+    expect(viewRole("tech", "reporter")).toBe("tech");
   });
 });

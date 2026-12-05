@@ -43,6 +43,8 @@ function describe(r: Row, who: (e: string | null) => string): string {
     case "super.remove": return `removed ${t}'s super admin access`;
     case "password.set": return `set a new password for ${t}`;
     case "password.reset_requested": return `${t} asked for a password reset email`;
+    case "login.link": return `made a sign-in link for ${t}${d.type === "recovery" ? " (password reset)" : " (invite)"}`;
+    case "login.email": return `emailed ${t} ${d.type === "recovery" ? "a password reset" : "an invite"}`;
     case "password.reset_done": return `${t} set a new password from a reset email`;
     case "access.grant": return `gave ${t} ${d.role} in the ${appName(r.app)}`;
     case "access.change": return `changed ${t} from ${d.from} to ${d.role} in the ${appName(r.app)}`;

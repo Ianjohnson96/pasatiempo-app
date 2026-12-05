@@ -1,8 +1,15 @@
+import "@fontsource/barlow/400.css";
+import "@fontsource/barlow/500.css";
+import "@fontsource/barlow/600.css";
+import "@fontsource/barlow/700.css";
+import "@fontsource/barlow-semi-condensed/500.css";
+import "@fontsource/barlow-semi-condensed/600.css";
+import "@fontsource/barlow-semi-condensed/700.css";
 import "./fixme.css";
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata, Viewport } from "next";
-import TabBar from "@/components/fix-me/TabBar";
+import TabBar, { ViewBanner } from "@/components/fix-me/TabBar";
 import { pageCtx } from "@/lib/maintenance/page";
 
 // Fix Me: the staff app for reporting what's broken and tracking it to done.
@@ -16,15 +23,16 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#2f3a20",
+  themeColor: "#1e2916",
   viewportFit: "cover",
 };
 
 export default async function FixMeLayout({ children }: { children: React.ReactNode }) {
-  const ctx = await pageCtx();
+  const ctx = await pageCtx(); // signs the person in and checks they have Fix Me, before any screen renders
   return (
     <div className="fx">
       <header className="fx-top">
+        {ctx.role !== ctx.realRole && ctx.role !== "admin" && <ViewBanner as={ctx.role} />}
         <div className="fx-top-inner">
           <Link href="/admin/fix-me" className="fx-brand">
             <Image src="/logo-mark.png" alt="" width={30} height={30} />
@@ -37,7 +45,7 @@ export default async function FixMeLayout({ children }: { children: React.ReactN
         </div>
       </header>
       {children}
-      <TabBar admin={ctx.admin} />
+      <TabBar />
     </div>
   );
 }

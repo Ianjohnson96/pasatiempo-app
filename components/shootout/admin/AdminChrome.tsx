@@ -4,7 +4,7 @@ import { SEASON_LABEL, type Shootout } from "@/lib/shootout/types";
 
 // The staff screens' top bar and, inside one Shootout, its header and tabs.
 
-export type ShootoutTab = "bracket" | "teams" | "settings";
+export type ShootoutTab = "bracket" | "teams" | "emails" | "settings";
 
 export function AdminBar({ email }: { email: string }) {
   return <StaffBar app="Shootouts" home="/admin/shootout" email={email} />;
@@ -16,6 +16,7 @@ export function ShootoutHead({ s, active, isAdmin, children }: { s: Shootout; ac
     ...(isAdmin
       ? [
           { key: "teams" as const, label: "Teams", href: `/admin/shootout/${s.id}/teams` },
+          { key: "emails" as const, label: "Emails", href: `/admin/shootout/${s.id}/emails` },
           { key: "settings" as const, label: "Settings", href: `/admin/shootout/${s.id}/settings` },
         ]
       : []),

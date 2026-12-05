@@ -3,9 +3,10 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/hub/next";
 
-// Landing for the links in Supabase's auth emails (password reset). Handles
+// Landing for the links in Supabase's auth emails (password reset, invite) and
+// the sign-in links copied from People & access. Handles
 // both link styles:
-//   ?token_hash=…&type=recovery  — works on any device (email template edited
+//   ?token_hash=…&type=recovery|invite — works on any device (email templates edited
 //                                  as described in supabase/auth-email-setup.md)
 //   ?code=…                      — Supabase's default link; works in the same
 //                                  browser that asked for the email
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
 
   const to = new URL(ok ? next : "/login", request.url);
   to.search = "";
-  if (ok && next === "/account/password") to.searchParams.set("reset", "1");
+  if (ok && next === "/account/password") to.searchParams.set("reset", type === "invite" ? "invite" : "1");
   if (!ok) to.searchParams.set("reset", "expired");
   return NextResponse.redirect(to);
 }

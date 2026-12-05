@@ -2,7 +2,8 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { sampleEmail } from "@/lib/events/registration-email";
-import { WORDING_LIMITS, type EventTheme } from "@/lib/events/theme";
+import { ALERT_LABEL, type AlertKind } from "@/lib/events/organiser-email";
+import { DEFAULT_CONTACT, WORDING_LIMITS, type EventTheme, type OrganiserNotify } from "@/lib/events/theme";
 import type { EventRec } from "@/lib/events/types";
 
 const noSubscribe = () => () => {};
@@ -35,6 +36,15 @@ export default function EmailSection({
 
   const mail = sampleEmail(preview, pageUrl);
   const [view, setView] = useState<"designed" | "text">("designed");
+  // The organisers' alerts: typed addresses kept as typed until they're saved.
+  const n: OrganiserNotify = t.notify ?? {};
+  const [toText, setToText] = useState((n.to ?? []).join(", "));
+  const setNotify = (patch: Partial<OrganiserNotify>) => set({ notify: { ...n, ...patch } });
+  const badTo = toText
+    .split(/[\s,;]+/)
+    .filter(Boolean)
+    .filter((e) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+  const contact = preview.contactEmail?.trim() || DEFAULT_CONTACT.email;
   const title = preview.title.trim() || "Your event";
 
   return (
@@ -89,6 +99,33 @@ export default function EmailSection({
           contact are filled in for each person. Waitlisted sign-ups get the
           standard waitlist email.
         </p>
+
+        <fieldset className="email-alerts">
+          <legend>Tell the organisers</legend>
+          <p className="hint">An email to the organisers each time, with who it is and how many are signed up now.</p>
+          {(["signup", "change", "cancel"] as AlertKind[]).map((k) => (
+            <label key={k} className="check">
+              <input type="checkbox" checked={!!n[k]} onChange={(e) => setNotify({ [k]: e.target.checked })} />
+              {ALERT_LABEL[k]}
+            </label>
+          ))}
+          <div className="field">
+            <label htmlFor="em-alert-to">Send them to</label>
+            <input
+              id="em-alert-to"
+              value={toText}
+              placeholder={contact}
+              onChange={(e) => {
+                setToText(e.target.value);
+                setNotify({ to: e.target.value.split(/[\s,;]+/).filter(Boolean) });
+              }}
+            />
+            <p className="hint">
+              Up to five addresses, separated by commas. Blank sends them to the event&apos;s contact ({contact}).
+            </p>
+            {badTo.length > 0 && <p className="field-err">{badTo.join(", ")} {badTo.length === 1 ? "isn't an email address and won't be used." : "aren't email addresses and won't be used."}</p>}
+          </div>
+        </fieldset>
       </div>
 
       <figure className="email-preview" aria-label="Preview of the confirmation email">

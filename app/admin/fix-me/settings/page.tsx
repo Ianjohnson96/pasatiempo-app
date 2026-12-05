@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { AppSettings, AreasEditor, MyAlerts } from "@/components/fix-me/SettingsForms";
+import { AppSettings, AreasEditor, MyAlerts, ViewAs } from "@/components/fix-me/SettingsForms";
 import { db, listAreas } from "@/lib/maintenance/data";
+import { mailProvider } from "@/lib/mail";
 import { vapidPublicKey } from "@/lib/maintenance/notify";
 import { pageCtx } from "@/lib/maintenance/page";
 import { getSettings } from "@/lib/maintenance/run";
@@ -32,21 +33,41 @@ export default async function SettingsPage() {
       </Link>
       <h1 className="fx-h1">Settings</h1>
       <p className="fx-sub">{ctx.admin ? "Your alerts, and how Fix Me runs for everyone." : "How Fix Me reaches you."}</p>
+      {ctx.realRole === "admin" && <ViewAs current={ctx.role} />}
       <MyAlerts vapidKey={vapidPublicKey()} prefs={prefs} />
       {ctx.admin && (
         <>
           <h2 className="fx-h2">For everyone</h2>
+          {(() => {
+            const via = mailProvider();
+            return (
+              <div className={`fx-notice ${via ? "ok" : "err"}`}>
+                {via === "resend"
+                  ? "Email: connected to Resend. Alerts and the summary send from the club's address."
+                  : via === "smtp"
+                    ? "Email: sending through SMTP."
+                    : "Email isn't set up, so alerts and the summary only go out as phone alerts. Connect Resend to the Vercel project (Integrations → Resend), then redeploy."}
+              </div>
+            );
+          })()}
+          <Link href="/admin/fix-me/settings/emails" className="fx-card fx-setlink">
+            <span>
+              <strong>Emails</strong>
+              <small>Change the wording of the urgent alert, &ldquo;It&rsquo;s fixed&rdquo;, the summary and the rest, and see each one as you type.</small>
+            </span>
+            <span aria-hidden="true">›</span>
+          </Link>
           <AppSettings initial={settings} />
           <div style={{ marginTop: 12 }}>
             <AreasEditor areas={areas} />
           </div>
-          <p className="fx-hint" style={{ marginTop: 14 }}>
-            Who can use Fix Me, and as what (admin, maintenance team or reporter), is set in{" "}
-            <Link href="/admin/people" style={{ color: "#4b5a33", fontWeight: 650 }}>
-              People &amp; access
-            </Link>
-            .
-          </p>
+          <Link href="/admin/people" className="fx-card fx-setlink" style={{ marginTop: 12 }}>
+            <span>
+              <strong>People &amp; access</strong>
+              <small>Who can use Fix Me, and as what: admin, maintenance team or reporter. Send someone a sign-in link.</small>
+            </span>
+            <span aria-hidden="true">›</span>
+          </Link>
         </>
       )}
     </main>

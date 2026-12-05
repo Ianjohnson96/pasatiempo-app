@@ -4,19 +4,11 @@ import { revalidatePath } from "next/cache";
 import { assertApp } from "@/lib/hub/access";
 import { logActivity } from "@/lib/hub/log";
 import { buildBracket, fitRounds, teamShort } from "./bracket";
-import { db, getResults, getShootout, getTeams, listShootouts } from "./data";
-import { EMAIL_RE, normalizeScore, slugify } from "./format";
-import {
-  FLIGHT_COUNTS,
-  FLIGHT_SIZES,
-  RESULT_KINDS,
-  SEASON_LABEL,
-  type Player,
-  type ResultKind,
-  type RoundSpec,
-  type Season,
-  type Shootout,
-} from "./types";
+import { mailConfigured, sendMail, type Mail } from "../mail";
+import { db, getNotify, getResults, getShootout, getTeams, listShootouts } from "./data";
+import { cleanNotify, matchMails, resultMails, sampleShootoutEmail, SHOOTOUT_EMAILS, type ShootoutEmailKind } from "./email";
+import { clubToday, EMAIL_RE, normalizeScore, slugify } from "./format";
+import { FLIGHT_COUNTS, FLIGHT_SIZES, RESULT_KINDS, SEASON_LABEL, type Player, type ResultKind, type RoundSpec, type Season, type Shootout } from "./types";
 
 // Every change the shop makes to a Shootout goes through here. Recording a
 // result is open to anyone with Shootout access; setting a Shootout up
@@ -73,8 +65,118 @@ export interface ResultInput {
   note: string;
 }
 
-/** Record (or correct) who won a match. Returns how many later results had to be cleared. */
-export async function recordResult(input: ResultInput): Promise<ActionResult<{ cleared: number }>> {
+// ---------------------------------------------------------------------------
+// Emails to the players (Shootout → Emails sets which go and their words)
+// ---------------------------------------------------------------------------
+
+/** The public bracket the emails link to. */
+function bracketUrl(s: Pick<Shootout, "slug" | "featured">): string {
+  const site = (process.env.NEXT_PUBLIC_SITE_URL || "https://app.pasatiempo.com").replace(/\/$/, "");
+  return s.featured ? `${site}/shootout` : `${site}/shootout/${s.slug}`;
+}
+
+/** Send a batch; returns how many went and the first error, if any. Never throws. */
+async function sendAll(mails: Mail[]): Promise<{ sent: number; error: string | null }> {
+  let sent = 0;
+  let error: string | null = null;
+  for (const m of mails) {
+    try {
+      const err = await sendMail(m);
+      if (err) error ??= err;
+      else sent++;
+    } catch (e) {
+      error ??= e instanceof Error ? e.message : String(e);
+    }
+  }
+  return { sent, error };
+}
+
+/**
+ * After a new result: "You won", "You lost" and "Next match set", as the
+ * Shootout's email settings say. Best effort: a failed email never undoes or
+ * fails the result; it's logged instead.
+ */
+async function emailResult(s: Shootout, matchKey: string, actor: string): Promise<number> {
+  try {
+    if (!mailConfigured()) return 0;
+    const [teams, results, notify] = await Promise.all([getTeams(s.id), getResults(s.id), getNotify(s.id)]);
+    const { mails, kinds } = resultMails(s, teams, results, matchKey, bracketUrl(s), notify);
+    if (!mails.length) return 0;
+    const { sent, error } = await sendAll(mails);
+    if (error) console.error(`Shootout result email (${s.name}, ${matchKey}): ${error}`);
+    await logActivity({
+      actor,
+      app: "shootout",
+      action: "email.result",
+      target: s.name,
+      detail: { match: matchKey, kinds, sent, failed: mails.length - sent },
+    });
+    return sent;
+  } catch (e) {
+    console.error("Shootout result email crashed:", e);
+    return 0;
+  }
+}
+
+/** Save the Shootout's email settings and wording (admins). */
+export async function saveNotify(id: string, raw: unknown): Promise<ActionResult> {
+  try {
+    const me = await assertApp("shootout", ["admin"]);
+    const s = await load(id);
+    const c = cleanNotify(raw);
+    if (!c.ok) throw new Error(c.error);
+    const { error } = await db().from("shootouts").update({ notify: c.value, updated_by: me.email }).eq("id", s.id);
+    if (error) {
+      if (/notify/i.test(error.message))
+        throw new Error("The database needs one update first: run supabase/migration-shootout-2.sql in the Supabase SQL Editor.");
+      throw error;
+    }
+    await logActivity({ actor: me.email, app: "shootout", action: "email.settings", target: s.name, detail: { changed: Object.keys(c.value.words) } });
+    revalidatePath(`/admin/shootout/${s.id}/emails`);
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't save the email settings.");
+  }
+}
+
+/** One email, as the editor has it now (unsaved words included), with a made-up match, to the admin. */
+export async function sendShootoutTest(id: string, kind: ShootoutEmailKind, raw: unknown): Promise<ActionResult<{ to: string }>> {
+  try {
+    const me = await assertApp("shootout", ["admin"]);
+    const s = await load(id);
+    if (!SHOOTOUT_EMAILS.includes(kind)) throw new Error("Pick an email.");
+    if (!mailConfigured()) throw new Error("Email isn't set up on this site yet.");
+    const c = cleanNotify(raw);
+    if (!c.ok) throw new Error(c.error);
+    const msg = sampleShootoutEmail(kind, c.value, bracketUrl(s));
+    const err = await sendMail({ to: me.email, ...msg, subject: `Test: ${msg.subject}` });
+    if (err) throw new Error(`The test didn't go: ${err}`);
+    return { ok: true, value: { to: me.email } };
+  } catch (e) {
+    return fail(e, "Couldn't send the test.");
+  }
+}
+
+/** "Your match" to every team with a match still to play in the current round (admins). */
+export async function sendMatchEmails(id: string): Promise<ActionResult<{ sent: number; matches: number }>> {
+  try {
+    const me = await assertApp("shootout", ["admin"]);
+    const s = await load(id);
+    if (!mailConfigured()) throw new Error("Email isn't set up on this site yet.");
+    const [teams, results, notify] = await Promise.all([getTeams(s.id), getResults(s.id), getNotify(s.id)]);
+    const { mails, matches } = matchMails(s, teams, results, bracketUrl(s), notify, clubToday());
+    if (!matches) throw new Error("No matches are waiting to be played right now.");
+    const { sent, error } = await sendAll(mails);
+    await logActivity({ actor: me.email, app: "shootout", action: "email.matches", target: s.name, detail: { matches, sent, failed: mails.length - sent } });
+    if (!sent && error) throw new Error(`The emails didn't go: ${error}`);
+    return { ok: true, value: { sent, matches } };
+  } catch (e) {
+    return fail(e, "Couldn't send the match emails.");
+  }
+}
+
+/** Record (or correct) who won a match. Returns how many later results had to be cleared, and how many emails went. */
+export async function recordResult(input: ResultInput): Promise<ActionResult<{ cleared: number; emailed: number }>> {
   try {
     const me = await assertApp("shootout");
     const s = await load(input.shootoutId);
@@ -120,7 +222,9 @@ export async function recordResult(input: ResultInput): Promise<ActionResult<{ c
       detail: { match: match.key, winner: teamShort(winner), loser: teamShort(loser), kind: input.kind, score, cleared },
     });
     refresh(s);
-    return { ok: true, value: { cleared } };
+    // A first result emails the players; a correction doesn't send again.
+    const emailed = match.result ? 0 : await emailResult(s, match.key, me.email);
+    return { ok: true, value: { cleared, emailed } };
   } catch (e) {
     return fail(e, "Couldn't save the result.");
   }
@@ -337,7 +441,10 @@ export async function saveFlight(id: string, flight: number, input: TeamInput[])
     // never trips the one-team-per-place rule halfway through.
     const kept = rows.filter((r) => r.id);
     for (const [i, r] of kept.entries()) {
-      const { error } = await supa.from("teams").update({ seed: 1000 + i }).eq("id", r.id!);
+      const { error } = await supa
+        .from("teams")
+        .update({ seed: 1000 + i })
+        .eq("id", r.id!);
       if (error) throw error;
     }
     for (const r of kept) {

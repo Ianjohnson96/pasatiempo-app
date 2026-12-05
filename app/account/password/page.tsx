@@ -10,5 +10,5 @@ export default async function PasswordPage({ searchParams }: { searchParams: Pro
   if (!email) redirect("/login?next=/account/password");
   if (!(await getPerson())) redirect("/auth/not-staff");
   const { reset } = await searchParams;
-  return <PasswordForm email={email} fromReset={reset === "1"} />;
+  return <PasswordForm email={email} fromReset={reset === "1" || reset === "invite"} firstTime={reset === "invite"} />;
 }
