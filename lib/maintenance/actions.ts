@@ -1,5 +1,6 @@
 "use server";
 
+import { isPushSubscription } from "@/lib/push-endpoint";
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { after } from "next/server";
@@ -1003,7 +1004,7 @@ export async function sendSummaryNow(): Promise<ActionResult<{ sent: number }>> 
 export async function subscribePush(keys: { endpoint: string; p256dh: string; auth: string }, userAgent: string | null): Promise<ActionResult> {
   try {
     const { email } = await me();
-    if (!/^https:\/\//.test(keys.endpoint) || !keys.p256dh || !keys.auth) return { ok: false, error: "This browser didn't give a usable subscription." };
+    if (!isPushSubscription(keys)) return { ok: false, error: "This browser didn't give a usable subscription." };
     const { error } = await db()
       .from("push_subscriptions")
       .upsert(

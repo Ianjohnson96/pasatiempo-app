@@ -1,5 +1,6 @@
 "use server";
 
+import { isPushSubscription } from "@/lib/push-endpoint";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { after } from "next/server";
@@ -1310,7 +1311,10 @@ export async function subscribeToPush(keys: {
     if (!caddie) {
       return { ok: false, error: "You are signed out." };
     }
-    const ua = (await headers()).get("user-agent");
+    if (!isPushSubscription(keys)) {
+      return { ok: false, error: "This phone didn't give a usable alert subscription." };
+    }
+    const ua = (await headers()).get("user-agent")?.slice(0, 300) ?? null;
     await savePushSubscription(caddie.id, keys, ua);
     return { ok: true, value: undefined };
   } catch (e) {
@@ -1320,7 +1324,11 @@ export async function subscribeToPush(keys: {
 
 export async function unsubscribeFromPush(endpoint: string): Promise<Result> {
   try {
-    await removePushSubscription(endpoint);
+    const caddie = await getCaddieSession();
+    if (!caddie) {
+      return { ok: false, error: "You are signed out." };
+    }
+    await removePushSubscription(endpoint, caddie.id);
     return { ok: true, value: undefined };
   } catch (e) {
     return fail(e, "Could not turn off job alerts.");

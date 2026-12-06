@@ -1,4 +1,5 @@
 import webpush, { type PushSubscription } from "web-push";
+import { isPushSubscription } from "@/lib/push-endpoint";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   availabilityFor,
@@ -72,9 +73,12 @@ export async function savePushSubscription(
   if (error) throw error;
 }
 
-export async function removePushSubscription(endpoint: string): Promise<void> {
+/** Forget a device. With a caddie, only if it is theirs (the action); without, the send path pruning a dead one. */
+export async function removePushSubscription(endpoint: string, caddieId?: string): Promise<void> {
   const supa = createAdminClient("caddie");
-  await supa.from("push_subscriptions").delete().eq("endpoint", endpoint);
+  let q = supa.from("push_subscriptions").delete().eq("endpoint", endpoint);
+  if (caddieId) q = q.eq("caddie_id", caddieId);
+  await q;
 }
 
 export interface JobAlert {
@@ -110,6 +114,12 @@ async function deliver(
     endpoint: String(row.endpoint),
     keys: { p256dh: String(row.p256dh), auth: String(row.auth) },
   };
+  // Saved before endpoints were checked: never call a host that isn't a push service.
+  if (!isPushSubscription({ endpoint: sub.endpoint, ...sub.keys })) {
+    await removePushSubscription(sub.endpoint);
+    result.pruned += 1;
+    return;
+  }
   try {
     await webpush.sendNotification(sub, JSON.stringify(alert));
     result.sent += 1;

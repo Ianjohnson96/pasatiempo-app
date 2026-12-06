@@ -1,4 +1,5 @@
 import webpush, { type PushSubscription } from "web-push";
+import { isPushSubscription } from "@/lib/push-endpoint";
 import { sendMail } from "@/lib/mail";
 import { db, listPeople, signPaths } from "./data";
 import { alertEmail } from "./email";
@@ -83,6 +84,8 @@ async function sendPush(emails: string[], msg: Message, url: string, tag: string
   await Promise.all(
     (data ?? []).map(async (r) => {
       const sub: PushSubscription = { endpoint: String(r.endpoint), keys: { p256dh: String(r.p256dh), auth: String(r.auth) } };
+      // Saved before endpoints were checked: never call a host that isn't a push service.
+      if (!isPushSubscription({ endpoint: sub.endpoint, ...sub.keys })) return;
       try {
         await webpush.sendNotification(sub, payload, { urgency: msg.urgent ? "high" : "normal", TTL: 60 * 60 * 24 });
         sent += 1;
