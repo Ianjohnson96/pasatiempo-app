@@ -87,15 +87,11 @@ Fix Me photos are private with signed links; Shootout emails stay private.
   someone typing wrong passwords can lock the owner out; and the anon key lets
   an attacker try passwords against Supabase directly. Strong password + MFA
   or CAPTCHA on that login; key the counter by IP.
-- **"Forgot password" throttle.** Public action; each call for a real address
-  sends a reset email and logs a row. Add a per-address and per-IP limit.
-- **Merch page.** No Content-Security-Policy, and ~80 `innerHTML` sites rely on
-  `esc()`. A focused pass on those (staff-writable documents reaching the
-  owner) and a CSP would close stored-XSS risk.
+- **Merch page CSP.** The stored-XSS spots are fixed (second sweep); a
+  nonce Content-Security-Policy would be the backstop. Needs the
+  `onerror="this.remove()"` in `shell.html` moved into the script first.
 - **Caddie texts:** best practice is double opt-in (caddie replies Y to the
   confirmation before texts start), which also settles consent.
-- **Shootout:** clear-then-record re-sends "You won/You lost". Remember a match
-  has been emailed, or make clearing an emailed result admin-only.
 - **Database migrations** that redefine `hub.access`/`hub.sites` check
   constraints are order-dependent (re-running an old one fails or drops
   values); `migration-mhi-schema.sql` deletes the teams before reloading.
@@ -114,3 +110,61 @@ Fix Me photos are private with signed links; Shootout emails stay private.
   event.
 - **Admin-host TODOs:** `admin.pasatiempo.com` and the El Sombrero domain in
   `lib/sections.ts` are placeholders; remove or set them.
+
+## Second sweep (Dec 6)
+
+Four checks run side by side: errors that fail silently, merch page
+script injection, dates and time zones, and performance at a few seasons'
+data. Then accessibility. Health afterwards: TypeScript clean, **1,074 tests
+pass**, production build succeeds.
+
+### Fixed
+
+| Area | What was wrong | Fix |
+| --- | --- | --- |
+| Merch (security) | Text staff can type (order line ids, stock-count figures, vendor lead times, SKU category codes) went into the page as HTML, so a crafted value could run as code on the owner's screen. A stored document could also override its own id. | Escaped or read as numbers; odd line ids replaced; ids always come from the database. |
+| Lesson Book | Supabase stops a select at **1,000 rows** without saying so. Past that the nightly sync couldn't see older lessons and would insert them again; ledger money totals would leave rows out. | `allRows()` pages through (`lib/supabase/all-rows.ts`, tested) for the sync, ledger, billing, payments and client totals. |
+| Lesson Book | From 4 PM Pacific, tomorrow's lessons showed under **Needs payment** (UTC date). | Course days. |
+| Fix Me | The job list was capped at 500 newest-first: past that, the **oldest open jobs vanished**. | Open work read in full; only closed work capped. Photo lookups in chunks. |
+| Fix Me | "Fixed <date>" and the summary email's New / Finished windows used the UTC day (evening jobs in two summaries). | Club days. |
+| Fix Me | Daily run, summary, alerts, photo saves and queue moves failed silently; a failed summary was still marked sent. | Errors checked, logged to Activity (`cron.daily_failed`), the run returns 500; summary marked sent only if it went. |
+| Caddie | A text reply that failed to save still told the caddie it was done; a crash lost the text (Twilio wasn't asked to retry). Daily run stopped at the first failing step. | Honest replies; errors return 500 so Twilio retries; each daily step runs on its own and failures are reported. |
+| Merch | Reminder run: "nobody to remind" and a failed "already sent" marker were silent. | Reported as failed runs. |
+| Shootout | Clearing a result and recording it again re-sent "You won / You lost". | Sent once per match. |
+| Hub | "Forgot password" could send unlimited reset emails to an address. | 3 an hour per address. |
+| Email | Resend allows 2 sends a second; bursts failed. | Paced, with retries on 429. Caddie hand-back alerts one email per person. |
+| Event Planner | The member waited for the confirmation and organiser emails before seeing "You're in". | Sent after the reply. |
+| Event Planner | /admin/events ran one query per event ever made. | One paged read. |
+| Event Planner | Dates rendered in the browser's language (hydration mismatch for UK-English browsers); CSV sign-up times in UTC. | en-US; Pacific. |
+| Accessibility | Event form focus ring nearly invisible; party size, guest names and the manage page's fields had no programmatic labels; sand text in Fix Me was 3.5:1; caddie saved/failed notices weren't announced. | Visible ring; labels; `--sand-text` at 6:1; `role="status"` / `"alert"`. |
+| Performance | The proxy (and its Supabase Auth call) ran on every video, audio and font request. | Skipped for those files. |
+
+### Recommended next (from this sweep)
+
+**Data that will outgrow its reads**
+- **Caddie Jobs page** (`app/admin/caddie/jobs`): 180 days of loops plus a
+  long `.in()` list will hit the row cap and URL length. Embed the crew in one
+  query and page by week. `openWorkFor` has the same pattern.
+- **Dispatch board** sends every caddie's full record for every loop (about
+  1 MB a load at 40 loops × 60 caddies); send ids and flags plus one roster.
+- **Caddie sweep** (if turned back on): `givePriority` reloads the roster and
+  60-day ledger once per loop; `caddieLedger(60)` can pass 1,000 rows.
+- **Lesson sync** sends one UPDATE per calendar event even when nothing
+  changed; skip unchanged rows before it nears the 60 s limit.
+
+**Pages**
+- **/invitational** downloads about 15–20 MB on a first visit (all three
+  flyovers fetched up front, hero film `preload="auto"`, full-size JPGs, Google
+  Fonts via CSS `@import`). Fetch only the first flyover, `preload="metadata"`,
+  use the `-1000.webp` copies with `sizes`, load fonts with `next/font`.
+- **Event photos** are served at full size and all load at once in grid mode:
+  Supabase image transforms or `next/image`, plus `loading="lazy"`.
+- **Auth on every request:** the proxy calls `getUser()` (a network round trip)
+  and admin pages call it again. `getClaims()` verifies locally.
+- **Merch page** inlines about 620 KB of script into uncached HTML on every
+  load; serve it as a cacheable file (and add the CSP above).
+
+**Dates**
+- The event editor reads date-time boxes in the laptop's time zone: an
+  organiser travelling saves the wrong time. Convert from/to Pacific as the
+  Lesson Book does (`courseLocalIso`).
