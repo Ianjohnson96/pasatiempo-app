@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { assertApp } from "@/lib/hub/access";
 import { logActivity } from "@/lib/hub/log";
+import { createHubClient } from "@/lib/supabase/admin";
 import { buildBracket, fitRounds, teamShort } from "./bracket";
 import { mailConfigured, sendMail, type Mail } from "../mail";
 import { db, getNotify, getResults, getShootout, getTeams, listShootouts } from "./data";
@@ -96,6 +97,19 @@ async function sendAll(mails: Mail[]): Promise<{ sent: number; error: string | n
  * Shootout's email settings say. Best effort: a failed email never undoes or
  * fails the result; it's logged instead.
  */
+/** Did this match's result emails already go out (it was cleared and is being recorded again)? */
+async function resultAlreadyEmailed(shootoutId: string, matchKey: string): Promise<boolean> {
+  const { data, error } = await createHubClient()
+    .from("activity")
+    .select("detail")
+    .eq("app", "shootout")
+    .eq("action", "email.result")
+    .contains("detail", { shootout: shootoutId, match: matchKey })
+    .limit(20);
+  if (error) return false; // can't tell: send, as a first result would
+  return (data ?? []).some((r) => Number((r.detail as { sent?: unknown } | null)?.sent) > 0);
+}
+
 async function emailResult(s: Shootout, matchKey: string, actor: string): Promise<number> {
   try {
     if (!mailConfigured()) return 0;
@@ -109,7 +123,7 @@ async function emailResult(s: Shootout, matchKey: string, actor: string): Promis
       app: "shootout",
       action: "email.result",
       target: s.name,
-      detail: { match: matchKey, kinds, sent, failed: mails.length - sent },
+      detail: { shootout: s.id, match: matchKey, kinds, sent, failed: mails.length - sent },
     });
     return sent;
   } catch (e) {
@@ -222,8 +236,9 @@ export async function recordResult(input: ResultInput): Promise<ActionResult<{ c
       detail: { match: match.key, winner: teamShort(winner), loser: teamShort(loser), kind: input.kind, score, cleared },
     });
     refresh(s);
-    // A first result emails the players; a correction doesn't send again.
-    const emailed = match.result ? 0 : await emailResult(s, match.key, me.email);
+    // A first result emails the players; a correction doesn't send again,
+    // and neither does recording a match again after clearing it.
+    const emailed = match.result || (await resultAlreadyEmailed(s.id, match.key)) ? 0 : await emailResult(s, match.key, me.email);
     return { ok: true, value: { cleared, emailed } };
   } catch (e) {
     return fail(e, "Couldn't save the result.");
