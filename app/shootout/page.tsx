@@ -4,7 +4,9 @@ import { publicProps, shootoutMetadata } from "./load";
 
 // The current Men's Club Shootout — the one marked "current" in its settings,
 // else the newest published. Past Shootouts stay at /shootout/<slug>.
-export const dynamic = "force-dynamic";
+// Rebuilt at most every 5 minutes; recording a result, the draw or the
+// settings refreshes it at once (refresh() in lib/shootout/actions.ts).
+export const revalidate = 300;
 
 export async function generateMetadata() {
   return shootoutMetadata(await getCurrentPublished().catch(() => null));

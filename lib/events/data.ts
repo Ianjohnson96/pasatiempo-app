@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { allRows } from "@/lib/supabase/all-rows";
 import { rowToEvent, rowToReg } from "./map";
 import type { EventRec, Registration } from "./types";
 
@@ -48,6 +49,41 @@ export async function registrationsFor(
     .order("created_at", { ascending: true });
   if (error) throw error;
   return (data ?? []).map(rowToReg);
+}
+
+/** Registrations for several events in one read (paged), by event id. */
+export async function registrationsForEvents(
+  eventIds: string[],
+): Promise<Map<string, Registration[]>> {
+  const out = new Map<string, Registration[]>(eventIds.map((id) => [id, []]));
+  if (!eventIds.length) return out;
+  const supa = createAdminClient("events");
+  const { data, error } = await allRows((a, b) =>
+    supa
+      .from("registrations")
+      .select("*")
+      .in("event_id", eventIds)
+      .order("created_at", { ascending: true })
+      .order("id")
+      .range(a, b),
+  );
+  if (error) throw new Error(error.message);
+  for (const row of data) {
+    const r = rowToReg(row);
+    out.get(r.eventId)?.push(r);
+  }
+  return out;
+}
+
+/** How many registrations an event has, without reading them. */
+export async function registrationCount(eventId: string): Promise<number> {
+  const supa = createAdminClient("events");
+  const { count, error } = await supa
+    .from("registrations")
+    .select("id", { count: "exact", head: true })
+    .eq("event_id", eventId);
+  if (error) throw error;
+  return count ?? 0;
 }
 
 export * from "./seats";

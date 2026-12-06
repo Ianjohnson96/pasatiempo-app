@@ -917,15 +917,20 @@ export async function register(input: RegisterInput): Promise<RegisterResult> {
   if (insErr || !inserted) return { ok: false, error: "Could not save your registration." };
 
   const url = await manageLinkFor(ev.slug, inserted.id as string);
-  await sendConfirmations(inserted.id as string, [
-    signupEmail(
-      ev,
-      { name, email, partySize, guestNames, slotIds, answers },
-      status === "waitlist" ? "waitlist" : "confirmed",
-      url,
-    ),
-  ]);
-  await alertOrganisers(inserted.id as string, "signup");
+  const regId = inserted.id as string;
+  // The emails go out after the reply: the member sees "You're in" without
+  // waiting on the mail service (each send still records its outcome).
+  after(async () => {
+    await sendConfirmations(regId, [
+      signupEmail(
+        ev,
+        { name, email, partySize, guestNames, slotIds, answers },
+        status === "waitlist" ? "waitlist" : "confirmed",
+        url,
+      ),
+    ]);
+    await alertOrganisers(regId, "signup");
+  });
 
   revalidatePath(`/events/e/${input.slug}`);
   return { ok: true, status };
@@ -984,8 +989,11 @@ async function registerTeam(
     return { ok: false, error: "Could not save your registration." };
   }
 
-  await sendTeamConfirmation(data.id as string, ev, team, status);
-  await alertOrganisers(data.id as string, "signup");
+  const regId = data.id as string;
+  after(async () => {
+    await sendTeamConfirmation(regId, ev, team, status);
+    await alertOrganisers(regId, "signup");
+  });
 
   revalidatePath(`/events/e/${input.slug}`);
   return { ok: true, status };
@@ -1229,7 +1237,7 @@ export async function updateMyRegistration(
       .update({ ...teamColumns(team), phone: String(input.phone ?? "").trim() })
       .eq("id", regId);
     if (error) return { ok: false, error: "Could not save your changes." };
-    await alertOrganisers(regId, "change");
+    after(() => alertOrganisers(regId, "change"));
 
     revalidatePath(`/events/e/${slug}`);
     await promoteWaitlist(supa, ev.id);
@@ -1290,7 +1298,7 @@ export async function updateMyRegistration(
     })
     .eq("id", regId);
   if (error) return { ok: false, error: "Could not save your changes." };
-  await alertOrganisers(regId, "change");
+  after(() => alertOrganisers(regId, "change"));
 
   revalidatePath(`/events/e/${slug}`);
   await promoteWaitlist(supa, ev.id);
@@ -1322,7 +1330,7 @@ export async function cancelMyRegistration(
     .update({ status: "cancelled" })
     .eq("id", reg.id);
   if (error) return { ok: false, error: "Could not cancel. Please try again." };
-  await alertOrganisers(reg.id, "cancel");
+  after(() => alertOrganisers(reg.id, "cancel"));
   await promoteWaitlist(supa, ev.id);
   revalidatePath(`/events/e/${ev.slug}`);
   return { ok: true };
@@ -1351,7 +1359,8 @@ export async function dropMySlot(
     .update(patch)
     .eq("id", reg.id);
   if (error) return { ok: false, error: "Could not update. Please try again." };
-  await alertOrganisers(reg.id, remaining.length === 0 ? "cancel" : "change");
+  const kind = remaining.length === 0 ? "cancel" : "change";
+  after(() => alertOrganisers(reg.id, kind));
   revalidatePath(`/events/e/${ev.slug}`);
   return { ok: true };
 }
