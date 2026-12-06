@@ -565,6 +565,13 @@
   border-color: var(--club);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--club) 12%, transparent);
 }
+/* A ring that can be seen (the 12% glow alone is too faint for keyboard use). */
+.ep input:focus-visible,
+.ep textarea:focus-visible,
+.ep select:focus-visible {
+  outline: 2px solid var(--club);
+  outline-offset: 1px;
+}
 .ep input::placeholder,
 .ep textarea::placeholder {
   color: #8d928b;
