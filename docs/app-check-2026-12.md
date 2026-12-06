@@ -138,13 +138,12 @@ pass**, production build succeeds.
 | Event Planner | Dates rendered in the browser's language (hydration mismatch for UK-English browsers); CSV sign-up times in UTC. | en-US; Pacific. |
 | Accessibility | Event form focus ring nearly invisible; party size, guest names and the manage page's fields had no programmatic labels; sand text in Fix Me was 3.5:1; caddie saved/failed notices weren't announced. | Visible ring; labels; `--sand-text` at 6:1; `role="status"` / `"alert"`. |
 | Performance | The proxy (and its Supabase Auth call) ran on every video, audio and font request. | Skipped for those files. |
+| Caddie | The Jobs page read half a year of loops in one capped select and sent every loop id in one URL; a caddie's open work loaded every assignment they ever accepted; the ledger could pass 1,000 rows. | Paged; crews 100 loops at a time; open work joins on the loop's date. |
+| Invitational | A first visit downloaded about 26 MB on a desktop and 13 MB on a phone in its first seconds: full-size films everywhere, the hero film loading under the opening reel, 1800px photos in small slots, fonts from Google. | 960px film copies for phones, 1000px WebP photo copies via `srcset`, hero waits for the reel, `next/font`. Measured: about 15 MB and 8.5 MB, most of it the reel's own photographs and films. |
 
 ### Recommended next (from this sweep)
 
 **Data that will outgrow its reads**
-- **Caddie Jobs page** (`app/admin/caddie/jobs`): 180 days of loops plus a
-  long `.in()` list will hit the row cap and URL length. Embed the crew in one
-  query and page by week. `openWorkFor` has the same pattern.
 - **Dispatch board** sends every caddie's full record for every loop (about
   1 MB a load at 40 loops × 60 caddies); send ids and flags plus one roster.
 - **Caddie sweep** (if turned back on): `givePriority` reloads the roster and
@@ -153,10 +152,8 @@ pass**, production build succeeds.
   changed; skip unchanged rows before it nears the 60 s limit.
 
 **Pages**
-- **/invitational** downloads about 15–20 MB on a first visit (all three
-  flyovers fetched up front, hero film `preload="auto"`, full-size JPGs, Google
-  Fonts via CSS `@import`). Fetch only the first flyover, `preload="metadata"`,
-  use the `-1000.webp` copies with `sizes`, load fonts with `next/font`.
+- **El Sombrero** still loads its serif through a CSS `@import` from Google
+  (the Invitational now uses `next/font`).
 - **Event photos** are served at full size and all load at once in grid mode:
   Supabase image transforms or `next/image`, plus `loading="lazy"`.
 - **Auth on every request:** the proxy calls `getUser()` (a network round trip)

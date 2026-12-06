@@ -55,6 +55,17 @@ The opening title sequence on the Invitational page is
 
 The club holds the licence for the Keane recording (confirmed November 2026).
 
+**Smaller copies (Dec 6).** Phones get 960px copies of the films
+(`<name>-960.mp4`: the hero films in `public/invitational/video/`, the reel's
+flyovers in `video/intro/`), picked by `<source media>` (`FilmSources` in
+`Invitational.tsx`, `smallFilm` in `IntroReel.tsx`). Every photo in
+`public/invitational/img/` has a `<name>-1000.webp` copy offered by `srcset`
+(`responsive()` in `Invitational.tsx`). A new film or photo there needs its
+copy too (ffmpeg `scale=960:-2 -crf 26 -an -movflags +faststart`; sharp
+`resize 1000, webp quality 78`). The hero films wait while the opening reel
+plays (`useFilmReel(count, hold)`). The serif is `next/font` in
+`app/invitational/layout.tsx`, read by the CSS as `--disp`.
+
 ## Men's Club Shootouts (Summer and Winter)
 
 Two-man member match play, single elimination in flights, flight winners
