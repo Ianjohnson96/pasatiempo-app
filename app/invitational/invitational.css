@@ -1,6 +1,6 @@
 /* Men's Club Invitational — El Sombrero's serif family, in navy and gold.
    Everything is scoped under .mci so it can never leak into another section. */
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap');
+/* Cormorant Garamond comes from next/font in layout.tsx (--mci-cormorant). */
 
 html:has(.mci){background:#f2eee4;scroll-behavior:smooth;}
 @media (prefers-reduced-motion:reduce){html:has(.mci){scroll-behavior:auto;}}
@@ -15,7 +15,7 @@ body:has(.mci){margin:0;}
   --rule:#d8c8a2; --line:#e4dccb;
   --shadow:0 18px 44px -24px rgba(11,23,41,.55);
   --ease:cubic-bezier(.2,.7,.2,1);
-  --disp:'Cormorant Garamond',Georgia,'Times New Roman',serif;
+  --disp:var(--mci-cormorant),Georgia,'Times New Roman',serif;
   --body:Georgia,Cambria,'Times New Roman',serif;
 
   min-height:100vh;background:var(--bg);color:var(--ink);

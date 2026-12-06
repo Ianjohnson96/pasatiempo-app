@@ -45,6 +45,13 @@ import IntroReel, { INTRO_GATE, allowReplay } from "./IntroReel";
 //     course numbers count up
 
 const IMG = "/invitational/img/";
+/** Every photograph in img/ has a 1000px WebP copy beside it
+ *  (<name>-1000.webp): the browser takes that unless the slot needs more. */
+function responsive(src: string, sizes: string): { src: string; srcSet?: string; sizes?: string } {
+  const m = src.startsWith(IMG) && /^[^/]+\.(?:jpg|avif)$/.test(src.slice(IMG.length));
+  if (!m) return { src };
+  return { src, srcSet: `${src.replace(/\.(?:jpg|avif)$/, "-1000.webp")} 1000w, ${src} 1800w`, sizes };
+}
 const VID = "/invitational/video/";
 const tabMeta = (k: TabKey) => TABS.find((t) => t.key === k)!;
 const stagger = (i: number) => ({ "--i": i }) as CSSProperties;
@@ -171,7 +178,7 @@ export default function Invitational() {
           id={"panel-" + tab}
           aria-labelledby={"tab-" + tab}
         >
-          {tab === "home" ? <Home go={go} /> : <TabView meta={tabMeta(tab)} />}
+          {tab === "home" ? <Home go={go} introOn={intro === "on"} /> : <TabView meta={tabMeta(tab)} />}
         </div>
       </main>
       <Footer
@@ -281,9 +288,9 @@ function Header({
 // Home
 // ---------------------------------------------------------------------------
 
-function Home({ go }: { go: (t: TabKey) => void }) {
+function Home({ go, introOn }: { go: (t: TabKey) => void; introOn: boolean }) {
   const word = "Invitational";
-  const hero = useFilmReel(HERO_FILMS.length);
+  const hero = useFilmReel(HERO_FILMS.length, introOn);
   return (
     <>
       <section className="mci-hero">
@@ -294,16 +301,19 @@ function Home({ go }: { go: (t: TabKey) => void }) {
               key={f.src}
               ref={hero.setRef(k)}
               className={"mci-hero-film" + (k === hero.index ? " is-on" : "")}
-              src={f.src}
               poster={f.poster}
               muted
               playsInline
               loop={HERO_FILMS.length === 1}
-              preload={k === 0 ? "auto" : "none"}
+              // While the opening reel plays, the first film waits (it would
+              // compete with the reel's own films); it loads as the reel lifts.
+              preload={k === 0 && !introOn ? "auto" : "none"}
               disablePictureInPicture
               aria-hidden
               onEnded={hero.next}
-            />
+            >
+              <FilmSources src={f.src} />
+            </video>
           ))}
         </div>
         <div className="mci-hero-veil" />
@@ -442,7 +452,7 @@ function Home({ go }: { go: (t: TabKey) => void }) {
               >
                 <span className="mci-card-photo">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={t.photo} alt="" loading="lazy" style={{ objectPosition: t.focus }} />
+                  <img {...responsive(t.photo, "(max-width: 700px) 100vw, 34vw")} alt="" loading="lazy" style={{ objectPosition: t.focus }} />
                 </span>
                 <span className="mci-card-body">
                   <span className="mci-card-top">
@@ -529,7 +539,7 @@ function ArchiveStrip() {
           {ARCHIVE.map((a) => (
             <figure className="mci-film-frame" key={a.src}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={IMG + a.src} alt={a.alt} loading="lazy" style={{ objectPosition: a.focus }} />
+              <img {...responsive(IMG + a.src, "(max-width: 700px) 85vw, 480px")} alt={a.alt} loading="lazy" style={{ objectPosition: a.focus }} />
               <figcaption>{a.cap}</figcaption>
             </figure>
           ))}
@@ -694,7 +704,7 @@ function Photo({
     <figure className={"mci-photo" + (tall ? " is-tall" : "")} data-reveal style={stagger(i)}>
       <div className="mci-photo-frame">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt={alt} loading="lazy" />
+        <img {...responsive(src, "(max-width: 700px) 100vw, 50vw")} alt={alt} loading="lazy" />
       </div>
       <figcaption>{cap}</figcaption>
     </figure>
@@ -725,7 +735,7 @@ function PhotoBand({
           <LoopVideo videoRef={filmRef} src={video} poster={photo} focus={focus} />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={photo} alt="" loading="lazy" style={{ objectPosition: focus }} />
+          <img {...responsive(photo, "100vw")} alt="" loading="lazy" style={{ objectPosition: focus }} />
         )}
       </div>
       <div className="mci-quote-veil" />
@@ -750,6 +760,25 @@ function PhotoBand({
  * can sit in a parallax layer while its button stays put in the section.
  */
 /** The home page's hero films, played in order and looped. */
+// Phones get 960px copies of the films (<name>-960.mp4, a third of the size);
+// wider screens the 1600px originals. Only films listed here have a copy.
+const PHONE_FILM_MEDIA = "(max-width: 900px)";
+const PHONE_FILMS = new Set([
+  VID + "hole-8-approach.mp4",
+  VID + "hole-4-approach.mp4",
+  VID + "hole-11-approach.mp4",
+]);
+function FilmSources({ src }: { src: string }) {
+  return (
+    <>
+      {PHONE_FILMS.has(src) && (
+        <source src={src.replace(/\.mp4$/, "-960.mp4")} media={PHONE_FILM_MEDIA} type="video/mp4" />
+      )}
+      <source src={src} type="video/mp4" />
+    </>
+  );
+}
+
 const HERO_FILMS = [
   // Up the 8th under the cypresses to the green.
   { src: VID + "hole-8-approach.mp4", poster: IMG + "hole-8-approach-poster.jpg" },
@@ -766,8 +795,11 @@ const HERO_FILMS = [
  * the first still for visitors who ask for reduced motion, and pauses on
  * request.
  */
-function useFilmReel(count: number) {
+/** `hold`: true while the opening reel covers the page. The films don't play
+ *  (or download) under it, so the reel's own films get the connection. */
+function useFilmReel(count: number, hold = false) {
   const vids = useRef<(HTMLVideoElement | null)[]>([]);
+  const holdRef = useRef(hold);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const userPaused = useRef(false);
@@ -784,13 +816,19 @@ function useFilmReel(count: number) {
 
   const playCurrent = useCallback((k: number) => {
     const v = vids.current[k];
-    if (!v || still.current || userPaused.current || !visible.current) return;
+    if (!v || still.current || userPaused.current || !visible.current || holdRef.current) return;
     v.muted = true;
     v.play().catch(() => {});
     // Warm up the next film while this one plays.
     const nxt = vids.current[(k + 1) % vids.current.length];
     if (nxt && nxt !== v && nxt.preload === "none") nxt.preload = "auto";
   }, []);
+
+  // The reel lifts: start the run.
+  useEffect(() => {
+    holdRef.current = hold;
+    if (!hold) playCurrent(indexRef.current);
+  }, [hold, playCurrent]);
 
   // Watch the first film's box: the whole run plays only while it's on screen.
   useEffect(() => {
@@ -904,7 +942,6 @@ function LoopVideo({
     <video
       ref={videoRef}
       className="mci-loop"
-      src={src}
       poster={poster}
       muted
       loop
@@ -913,7 +950,9 @@ function LoopVideo({
       disablePictureInPicture
       aria-hidden
       style={{ objectPosition: focus }}
-    />
+    >
+      <FilmSources src={src} />
+    </video>
   );
 }
 
@@ -1061,7 +1100,7 @@ function TabView({ meta }: { meta: TabMeta }) {
       <div className="mci-band">
         <div className="mci-band-bg" data-parallax="0.1">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={meta.photo} alt="" style={{ objectPosition: meta.focus }} />
+          <img {...responsive(meta.photo, "100vw")} alt="" style={{ objectPosition: meta.focus }} />
         </div>
         <div className="mci-band-veil" />
         <div className="mci-band-inner">

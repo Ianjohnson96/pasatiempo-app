@@ -1,5 +1,17 @@
 import type { Metadata, Viewport } from "next";
+import { Cormorant_Garamond } from "next/font/google";
 import "./invitational.css";
+
+// The display serif, served from this site by next/font (no render-blocking
+// request to Google before the page can draw). invitational.css reads it
+// through --disp.
+const cormorant = Cormorant_Garamond({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  style: ["normal", "italic"],
+  variable: "--mci-cormorant",
+  display: "swap",
+});
 
 // Loads only the Invitational stylesheet (scoped under .mci), for /invitational
 // routes — isolated from the other sections, same as El Sombrero and MHI.
@@ -41,5 +53,9 @@ export default function InvitationalLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return children;
+  return (
+    <div className={cormorant.variable} style={{ display: "contents" }}>
+      {children}
+    </div>
+  );
 }

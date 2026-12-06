@@ -448,6 +448,11 @@ const SONG_CUES = [
 const SONG_TITLE_AT = 29950;
 const SONG_EXIT_AT = 37100; // the title holds about 7 s, as the last chord rings
 const FLY = "/invitational/video/intro/";
+/** Screens up to this wide get the flyovers' 960px copies (<name>-960.mp4,
+ *  about a quarter of the size); the warm-up fetch and the <video> pick the
+ *  same file because both go by this one query. */
+const SMALL_FILM_MEDIA = "(max-width: 900px)";
+const smallFilm = (src: string) => src.replace(/\.mp4$/, "-960.mp4");
 /** A flyover: the film moves on its own, so no zoom on top of it. On a phone
  *  the crop is centred on the green (about 50% across the 4th's film, 53%
  *  across the 8th's). */
@@ -886,7 +891,11 @@ export default function IntroReel({
     const cued = !!VARIANTS[v].cues;
     const first = cued ? [MARK, WORDMARK, ...VARIANTS[v].frames.slice(0, 3).map((f) => f.src)] : [];
     if (cued) void preload([...new Set(srcs)], 60000);
-    for (const f of VARIANTS[v].frames) if (f.video) void fetch(f.video).catch(() => undefined);
+    // Warm the flyovers up front: they're cut to the music and must start on
+    // their beat. The size the <video> will choose, not both.
+    const small = matchMedia(SMALL_FILM_MEDIA).matches;
+    for (const f of VARIANTS[v].frames)
+      if (f.video) void fetch(small ? smallFilm(f.video) : f.video).catch(() => undefined);
     Promise.all([
       cued ? preloadDecoded(first, 12000) : preload([LOGO, ...new Set(srcs)], 3000),
       Promise.race([audioReady, new Promise((r) => setTimeout(r, cued ? 8000 : 3000))]),
@@ -1293,7 +1302,10 @@ function Page({ f, under }: { f: Frame; under?: boolean }) {
         />
       )}
       {f.video && (
-        <video className="mci-page-video" src={f.video} muted autoPlay playsInline preload="auto" aria-hidden />
+        <video className="mci-page-video" muted autoPlay playsInline preload="auto" aria-hidden>
+          <source src={smallFilm(f.video)} media={SMALL_FILM_MEDIA} type="video/mp4" />
+          <source src={f.video} type="video/mp4" />
+        </video>
       )}
       {f.trio ? (
         f.trio.map((p) => (
