@@ -95,7 +95,7 @@ export default function AvailabilityPlanner({
       </div>
 
       {error && (
-        <p className="notice err" style={{ marginTop: 14 }}>
+        <p role="alert" className="notice err" style={{ marginTop: 14 }}>
           {error}
         </p>
       )}

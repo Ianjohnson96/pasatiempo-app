@@ -224,7 +224,7 @@ export default function DispatchBoard({
       )}
 
       {note && (
-        <p className={note.kind === "ok" ? "notice ok" : "notice err"}>
+        <p role={note.kind === "ok" ? "status" : "alert"} className={note.kind === "ok" ? "notice ok" : "notice err"}>
           {note.text}
         </p>
       )}
@@ -1545,13 +1545,13 @@ function QuickAdd({
       </div>
 
       {done && (
-        <p className="notice ok" style={{ marginBottom: 0 }}>
+        <p role="status" className="notice ok" style={{ marginBottom: 0 }}>
           {done}
         </p>
       )}
 
       {err && (
-        <p className="notice err" style={{ marginBottom: 0 }}>
+        <p role="alert" className="notice err" style={{ marginBottom: 0 }}>
           {err}
         </p>
       )}
