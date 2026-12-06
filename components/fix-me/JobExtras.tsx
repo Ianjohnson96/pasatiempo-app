@@ -7,8 +7,6 @@ import { deleteWorkOrder, editWorkOrder, setDueDate, setJobVendor, setPriority, 
 import { can } from "@/lib/maintenance/rules";
 import { shortDate } from "@/lib/maintenance/track";
 import {
-  DEPARTMENT_LABEL,
-  DEPARTMENTS,
   PRIORITIES,
   PRIORITY_LABEL,
   type Area,
@@ -18,6 +16,7 @@ import {
   type Vendor,
   type WorkOrder,
 } from "@/lib/maintenance/types";
+import AreaOptions from "./AreaOptions";
 
 // The quieter parts of a job page: the facts (with urgency and needed-by
 // editable by whoever may change them), Follow, and Cancel / Delete at the
@@ -268,17 +267,7 @@ export function EditDetails({ wo, areas, items }: { wo: WorkOrder; areas: Area[]
             }}
           >
             <option value="">Not given</option>
-            {DEPARTMENTS.map((d) => (
-              <optgroup key={d} label={DEPARTMENT_LABEL[d]}>
-                {areas
-                  .filter((a) => a.department === d && (a.active || a.id === wo.areaId))
-                  .map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-              </optgroup>
-            ))}
+            <AreaOptions areas={areas.filter((a) => a.active || a.id === wo.areaId)} />
           </select>
         </label>
         <label className="fx-field">

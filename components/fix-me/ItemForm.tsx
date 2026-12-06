@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { archiveItem, saveItem } from "@/lib/maintenance/actions";
-import { CATEGORIES, CATEGORY_LABEL, DEPARTMENT_LABEL, DEPARTMENTS, type Area, type Item, type Vendor } from "@/lib/maintenance/types";
+import { CATEGORIES, CATEGORY_LABEL, type Area, type Item, type Vendor } from "@/lib/maintenance/types";
+import AreaOptions from "./AreaOptions";
 
 // Add or edit a piece of equipment. Only the name is required; the rest
 // (warranty, vendor) is what makes the history useful later.
@@ -61,17 +62,7 @@ export default function ItemForm({ item, areas, vendors }: { item?: Item; areas:
             <span className="fx-label">Where it lives</span>
             <select name="areaId" defaultValue={item?.areaId ?? ""}>
               <option value="">No area</option>
-              {DEPARTMENTS.map((d) => (
-                <optgroup key={d} label={DEPARTMENT_LABEL[d]}>
-                  {areas
-                    .filter((a) => a.department === d)
-                    .map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                </optgroup>
-              ))}
+              <AreaOptions areas={areas} />
             </select>
           </label>
         </div>

@@ -42,14 +42,17 @@ export const ACTIVE_STATUSES: readonly Status[] = ["open", "in_progress", "on_ho
 /** Why a job is waiting. The reporter sees the reason, the detail and the expected date. */
 export const HOLD_REASONS = ["Getting parts", "Waiting on a vendor", "Delayed", "Scheduled", "Other"] as const;
 
-export const DEPARTMENTS = ["outside", "shop", "clubhouse"] as const;
-export type Department = (typeof DEPARTMENTS)[number];
+/**
+ * A group of areas ("Hollins House", "Golf shop"). Kept in the app
+ * (maintenance.departments, Settings → Areas); `key` is what areas store.
+ */
+export type Department = string;
 
-export const DEPARTMENT_LABEL: Record<Department, string> = {
-  outside: "Outside services",
-  shop: "Golf shop",
-  clubhouse: "Clubhouse & F&B",
-};
+export interface AreaGroup {
+  key: Department;
+  label: string;
+  sort: number;
+}
 
 export const CATEGORIES = ["cart", "kitchen", "pos_it", "building", "equipment", "other"] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -68,7 +71,11 @@ export type MxRole = "admin" | "tech" | "reporter";
 export interface Area {
   id: string;
   name: string;
+  /** The group's key. */
   department: Department;
+  /** The group's name and place, so pickers can head their lists. */
+  group: string;
+  groupSort: number;
   sort: number;
   active: boolean;
 }

@@ -7,7 +7,8 @@ import { revalidatePath } from "next/cache";
 import { assertApp, roleIn } from "@/lib/hub/access";
 import { logActivity } from "@/lib/hub/log";
 import { sendMail } from "@/lib/mail";
-import { clubToday, db, listPeople, PHOTO_BUCKET, toSchedule, toWorkOrder } from "./data";
+import { canDeleteArea, groupKey, moveSorted, nextSort, describeUse } from "./areas";
+import { areaUse, clubToday, db, listGroups, listPeople, PHOTO_BUCKET, toSchedule, toWorkOrder } from "./data";
 import { checklistSchedules } from "./checklist";
 import { cleanOverrides, EDITABLE, type EmailKind } from "./email-copy";
 import { sampleEmail } from "./email-samples";
@@ -19,7 +20,6 @@ import { addDays, fromCompletion, nextOccurrence, skipOne, validateRule, type Re
 import { withDefaults, type MxSettings } from "./settings";
 import {
   CATEGORIES,
-  DEPARTMENTS,
   PRIORITIES,
   STATUS_LABEL,
   type ActionResult,
@@ -721,24 +721,123 @@ export async function setJobVendor(woId: string, vendorId: string | null): Promi
 // Areas (admins)
 // ---------------------------------------------------------------------------
 
+/** The sorts of the areas in one group, to put a new or moved area after them. */
+async function groupSorts(department: string): Promise<number[]> {
+  const { data } = await db().from("areas").select("sort").eq("department", department);
+  return (data ?? []).map((r) => Number(r.sort));
+}
+
+/**
+ * Add an area, or change one: its name, its group (moving it puts it at the
+ * end of the new group), or whether it shows on the report form.
+ */
 export async function saveArea(input: { id?: string; name: string; department: string; active?: boolean }): Promise<ActionResult> {
   try {
     const { email, role } = await me();
     check(role, "schedules", email);
-    const name = input.name.trim().slice(0, 80);
+    const name = input.name.trim().replace(/\s+/g, " ").slice(0, 80);
     if (!name) return { ok: false, error: "Give the area a name." };
-    if (!(DEPARTMENTS as readonly string[]).includes(input.department)) return { ok: false, error: "Pick a department." };
-    const row = { name, department: input.department, active: input.active !== false };
-    const { error } = input.id
-      ? await db().from("areas").update(row).eq("id", input.id)
-      : await db()
-          .from("areas")
-          .insert({ ...row, sort: 999 });
-    if (error) return { ok: false, error: /duplicate/i.test(error.message) ? "There's already an area with that name." : "Couldn't save the area." };
+    const groups = await listGroups();
+    if (!groups.some((g) => g.key === input.department)) return { ok: false, error: "Pick a group for the area." };
+    let row: { name: string; department: string; active: boolean; sort?: number } = { name, department: input.department, active: input.active !== false };
+    let error;
+    if (input.id) {
+      const { data: was } = await db().from("areas").select("department").eq("id", input.id).maybeSingle();
+      if (!was) return { ok: false, error: "That area is gone. Refresh the page." };
+      if (was.department !== input.department) row = { ...row, sort: nextSort(await groupSorts(input.department)) };
+      ({ error } = await db().from("areas").update(row).eq("id", input.id));
+    } else {
+      ({ error } = await db()
+        .from("areas")
+        .insert({ ...row, sort: nextSort(await groupSorts(input.department)) }));
+    }
+    if (error) return { ok: false, error: /duplicate/i.test(error.message) ? `There's already an area called “${name}”.` : "Couldn't save the area." };
     refresh();
     return { ok: true, value: undefined };
   } catch (e) {
     return fail(e, "Couldn't save the area.");
+  }
+}
+
+/** Delete an area nothing has used. One with jobs, equipment or recurring jobs is hidden instead. */
+export async function deleteArea(id: string): Promise<ActionResult> {
+  try {
+    const { email, role } = await me();
+    check(role, "schedules", email);
+    if (!UUID_RE.test(id)) return { ok: false, error: "That area is gone. Refresh the page." };
+    // Checked here, not only in the screen: the database would quietly unlink
+    // old jobs from a deleted area rather than refuse.
+    const use = (await areaUse())[id];
+    if (!canDeleteArea(use)) return { ok: false, error: `It has ${describeUse(use!)}, so it can only be hidden.` };
+    const { error } = await db().from("areas").delete().eq("id", id);
+    if (error) throw error;
+    refresh();
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't delete the area.");
+  }
+}
+
+/** Add a group of areas, or rename one. A new group goes at the end. */
+export async function saveGroup(input: { key?: string; label: string }): Promise<ActionResult<{ key: string }>> {
+  try {
+    const { email, role } = await me();
+    check(role, "schedules", email);
+    const label = input.label.trim().replace(/\s+/g, " ").slice(0, 60);
+    if (!label) return { ok: false, error: "Give the group a name." };
+    const groups = await listGroups();
+    if (groups.some((g) => g.key !== input.key && g.label.toLowerCase() === label.toLowerCase()))
+      return { ok: false, error: `There's already a group called “${label}”.` };
+    let key = input.key;
+    if (key) {
+      if (!groups.some((g) => g.key === key)) return { ok: false, error: "That group is gone. Refresh the page." };
+      const { error } = await db().from("departments").update({ label }).eq("key", key);
+      if (error) throw error;
+    } else {
+      key = groupKey(label, groups.map((g) => g.key));
+      const { error } = await db()
+        .from("departments")
+        .insert({ key, label, sort: nextSort(groups.map((g) => g.sort)) });
+      if (error) throw error;
+    }
+    refresh();
+    return { ok: true, value: { key } };
+  } catch (e) {
+    return fail(e, "Couldn't save the group.");
+  }
+}
+
+/** Move a group up or down the list (the order it shows on the report form). */
+export async function moveGroup(key: string, dir: "up" | "down"): Promise<ActionResult> {
+  try {
+    const { email, role } = await me();
+    check(role, "schedules", email);
+    const groups = await listGroups();
+    const changes = moveSorted(groups, groups.findIndex((g) => g.key === key), dir, (g) => g.key);
+    for (const c of changes) {
+      const { error } = await db().from("departments").update({ sort: c.sort }).eq("key", c.key);
+      if (error) throw error;
+    }
+    refresh();
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't move the group.");
+  }
+}
+
+/** Delete a group with no areas left in it, hidden ones included. */
+export async function deleteGroup(key: string): Promise<ActionResult> {
+  try {
+    const { email, role } = await me();
+    check(role, "schedules", email);
+    const { count } = await db().from("areas").select("id", { count: "exact", head: true }).eq("department", key);
+    if (count) return { ok: false, error: "Move or delete its areas first, hidden ones too." };
+    const { error } = await db().from("departments").delete().eq("key", key);
+    if (error) throw error;
+    refresh();
+    return { ok: true, value: undefined };
+  } catch (e) {
+    return fail(e, "Couldn't delete the group.");
   }
 }
 

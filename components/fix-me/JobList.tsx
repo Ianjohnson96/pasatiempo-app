@@ -5,7 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { age, compareWorkOrders, FILTER_LABEL, isActive, isOverdue, matchesFilter, matchesSearch, nameOf, type ListFilter } from "@/lib/maintenance/rules";
 import { shortDate } from "@/lib/maintenance/track";
-import { DEPARTMENT_LABEL, PRIORITY_LABEL, STATUS_LABEL, type Area, type Department, type MxPerson, type WorkOrder } from "@/lib/maintenance/types";
+import { groupLabel } from "@/lib/maintenance/areas";
+import { PRIORITY_LABEL, STATUS_LABEL, type Area, type MxPerson, type WorkOrder } from "@/lib/maintenance/types";
+import AreaOptions from "./AreaOptions";
 import { JobRow, standing } from "./bits";
 import SearchBox from "./SearchBox";
 
@@ -92,7 +94,7 @@ export default function JobList({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setParam reads the latest params itself
   }, [q]);
 
-  const areaName = area ? (areas.find((a) => a.id === area)?.name ?? DEPARTMENT_LABEL[area as Department] ?? null) : null;
+  const areaName = area ? (areas.find((a) => a.id === area)?.name ?? groupLabel(areas, area) ?? null) : null;
   const filtering = !!q.trim() || !!area;
 
   // Reporters mostly want their own; the team mostly wants what's new.
@@ -153,18 +155,7 @@ export default function JobList({
         <SearchBox value={q} onChange={setQ} placeholder="What, where, equipment or job number" label="Search jobs" />
         <select value={area} onChange={(e) => setParam("area", e.target.value)} aria-label="Area">
           <option value="">All areas</option>
-          {(Object.keys(DEPARTMENT_LABEL) as Department[]).map((d) => (
-            <optgroup key={d} label={DEPARTMENT_LABEL[d]}>
-              <option value={d}>All of {DEPARTMENT_LABEL[d]}</option>
-              {areas
-                .filter((a) => a.department === d)
-                .map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-            </optgroup>
-          ))}
+          <AreaOptions areas={areas} wholeGroups />
         </select>
       </div>
       {filtering && (

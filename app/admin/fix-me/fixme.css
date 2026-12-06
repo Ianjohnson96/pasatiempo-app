@@ -5533,3 +5533,251 @@
 .fx-glance .c:focus-visible {
   outline-offset: -4px;
 }
+
+/* ==========================================================================
+   Settings → Areas (Ian, Dec 6). Each group is a ruled section heading (its
+   name, the areas showing in a ring, Rename and the up/down arrows), then its
+   areas as hairline rows, the hidden ones folded away under "Hidden (n)", and
+   an add field at the foot. A hidden row mutes its name only: its buttons stay
+   full strength so they never look switched off.
+   ========================================================================== */
+
+.fx-ar-group {
+  margin-bottom: 30px;
+}
+.fx-ar-group:first-child .fx-ar-head {
+  margin-top: 8px;
+}
+.fx-ar .fx-h2.fx-ar-head > h2 {
+  order: 0;
+  margin: 0;
+  font: inherit;
+  color: var(--olive-deep);
+}
+.fx-ar .fx-h2.fx-ar-head > .fx-ar-tools {
+  order: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--sans);
+}
+.fx-ar-tools .fx-linkbtn {
+  margin-right: 6px;
+}
+.fx-ar-arrow {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--olive-deep);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+}
+.fx-ar-arrow:hover:not(:disabled) {
+  border-color: var(--olive);
+  background: var(--hover);
+}
+.fx-ar-arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.fx-ar-rename {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 36px 0 8px;
+}
+.fx-ar-group:first-child .fx-ar-rename {
+  margin-top: 8px;
+}
+.fx-ar-rename input {
+  flex: 1;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.fx-ar-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.fx-ar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.fx-ar-name {
+  font-size: 16px;
+  color: var(--ink);
+  min-width: 0;
+}
+.fx-ar-name small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+.fx-ar-row.off .fx-ar-name {
+  color: var(--muted);
+}
+.fx-ar-tag {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--slate-tint);
+  color: var(--slate);
+  font-size: 12px;
+  font-weight: 650;
+  vertical-align: 2px;
+}
+.fx-ar-actions {
+  display: inline-flex;
+  gap: 16px;
+}
+.fx-ar-row .fx-ar-err {
+  flex-basis: 100%;
+}
+
+.fx-ar-row.editing {
+  display: block;
+  padding: 14px 16px;
+  margin: 6px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--sand-tint);
+}
+.fx-ar-edit {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+}
+.fx-ar-edit .fx-field {
+  margin-bottom: 10px;
+}
+.fx-ar-editbar {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.fx-ar-spacer {
+  flex: 1;
+}
+.fx-ar-note {
+  font-size: 13px;
+  color: var(--muted);
+}
+.fx-ar-edit .fx-ar-err {
+  grid-column: 1 / -1;
+}
+@media (max-width: 560px) {
+  .fx-ar-edit {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fx-ar-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin: 0;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.fx-ar-hidden {
+  border-bottom: 1px solid var(--line);
+}
+.fx-ar-fold {
+  background: none;
+  border: 0;
+  padding: 12px 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--slate);
+  cursor: pointer;
+}
+.fx-ar-hidden .fx-ar-row:last-child {
+  border-bottom: 0;
+}
+
+.fx-ar-addrow {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.fx-ar-addrow input {
+  flex: 1;
+  min-width: 0;
+}
+
+.fx-ar-err {
+  margin: 6px 0 0;
+  color: var(--red);
+  font-size: 14px;
+}
+
+.fx-ar-newgroup {
+  margin-top: 8px;
+  padding: 18px 18px 20px;
+  border-radius: 14px;
+  background: var(--sand-tint);
+  border: 1px solid var(--sand-soft);
+}
+.fx-ar-newgroup-title {
+  margin: 0 0 2px;
+  font-family: var(--display);
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--olive-deep);
+}
+.fx-ar-newgroup .fx-hint {
+  margin: 0;
+}
+
+/* Fields here sit in rows beside their buttons: one height for both. */
+.fx .fx-ar input[type="text"],
+.fx .fx-ar select {
+  box-sizing: border-box;
+  height: 46px;
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.fx-ar-addrow,
+.fx-ar-rename {
+  align-items: center;
+}
+.fx-ar-addrow .fx-btn,
+.fx-ar-rename .fx-btn {
+  height: 46px;
+  min-height: 0;
+  padding: 0 18px;
+}
+.fx-ar-edit > * {
+  min-width: 0;
+}
+@media (max-width: 560px) {
+  /* A phone needs the width for the group's name: drop the rule, keep the tools at the end. */
+  .fx-ar .fx-h2.fx-ar-head::after {
+    display: none;
+  }
+  .fx-ar .fx-h2.fx-ar-head > .fx-ar-tools {
+    margin-left: auto;
+  }
+}

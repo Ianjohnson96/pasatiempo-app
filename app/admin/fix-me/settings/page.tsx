@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { AppSettings, AreasEditor, MyAlerts, ViewAs } from "@/components/fix-me/SettingsForms";
-import { db, listAreas } from "@/lib/maintenance/data";
+import { AppSettings, MyAlerts, ViewAs } from "@/components/fix-me/SettingsForms";
+import { db, listAreas, listGroups } from "@/lib/maintenance/data";
 import { mailProvider } from "@/lib/mail";
 import { vapidPublicKey } from "@/lib/maintenance/notify";
 import { pageCtx } from "@/lib/maintenance/page";
 import { getSettings } from "@/lib/maintenance/run";
 import { DEFAULT_SETTINGS, type MxSettings } from "@/lib/maintenance/settings";
-import type { Area } from "@/lib/maintenance/types";
+import type { Area, AreaGroup } from "@/lib/maintenance/types";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Settings" };
@@ -23,8 +23,13 @@ export default async function SettingsPage() {
   const prefs = { push: prefRow?.push !== false, email: prefRow?.email_alerts !== false, digest: prefRow?.digest !== false };
   let settings: MxSettings = DEFAULT_SETTINGS;
   let areas: Area[] = [];
+  let groups: AreaGroup[] = [];
   if (ctx.admin) {
-    [settings, areas] = await Promise.all([getSettings().catch(() => DEFAULT_SETTINGS), listAreas(true).catch(() => [])]);
+    [settings, areas, groups] = await Promise.all([
+      getSettings().catch(() => DEFAULT_SETTINGS),
+      listAreas().catch(() => []),
+      listGroups().catch(() => []),
+    ]);
   }
   return (
     <main className="fx-page">
@@ -57,10 +62,17 @@ export default async function SettingsPage() {
             </span>
             <span aria-hidden="true">›</span>
           </Link>
+          <Link href="/admin/fix-me/settings/areas" className="fx-card fx-setlink">
+            <span>
+              <strong>Areas</strong>
+              <small>
+                {groups.length} group{groups.length === 1 ? "" : "s"} and {areas.length} area{areas.length === 1 ? "" : "s"} on the report form. Add,
+                rename, move, hide or delete them, and add groups like Hollins House.
+              </small>
+            </span>
+            <span aria-hidden="true">›</span>
+          </Link>
           <AppSettings initial={settings} />
-          <div style={{ marginTop: 12 }}>
-            <AreasEditor areas={areas} />
-          </div>
           <Link href="/admin/people" className="fx-card fx-setlink" style={{ marginTop: 12 }}>
             <span>
               <strong>People &amp; access</strong>
