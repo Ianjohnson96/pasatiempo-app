@@ -18,10 +18,12 @@ export interface ActivityEntry {
 
 export async function logActivity(e: ActivityEntry): Promise<void> {
   try {
-    await createHubClient()
+    const { error } = await createHubClient()
       .from("activity")
       .insert({ actor: e.actor, app: e.app, action: e.action, target: e.target ?? null, detail: e.detail ?? {} });
-  } catch {
-    // see above
+    if (error) console.error(`Activity log entry lost (${e.app} ${e.action}): ${error.message}`);
+  } catch (err) {
+    // Never fails the action being logged (see above), but says so.
+    console.error(`Activity log entry lost (${e.app} ${e.action}):`, err);
   }
 }

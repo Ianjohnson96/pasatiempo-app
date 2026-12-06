@@ -131,9 +131,14 @@ async function savePhotos(woId: string, files: File[], eventId: string | null, a
     if (error) throw new Error("Couldn't save the photo. Check your signal and try again.");
     // The picker names files "photo_<w>x<h>.jpg" so the size is known without decoding.
     const size = f.name.match(/_(\d+)x(\d+)\./);
-    await db()
+    const { error: rowErr } = await db()
       .from("photos")
       .insert({ work_order_id: woId, event_id: eventId, path, width: size ? Number(size[1]) : null, height: size ? Number(size[2]) : null, taken_by: actor });
+    if (rowErr) {
+      // Without its row the photo would never show on the job: take it back out.
+      await db().storage.from(PHOTO_BUCKET).remove([path]);
+      throw new Error("Couldn't save the photo. Check your signal and try again.");
+    }
     saved.push(path);
   }
   return saved;
@@ -187,7 +192,7 @@ export async function createWorkOrder(fd: FormData): Promise<ActionResult<{ numb
     const shots = await savePhotos(id, filesFrom(fd), eventId, email);
     // Urgent goes to the front of the team's queue; Patrick can reorder.
     // Never fails the report (e.g. before the queue column exists).
-    if (priority === "urgent") await applyQueueMove(id, "next").catch(() => undefined);
+    if (priority === "urgent") await applyQueueMove(id, "next").catch((e) => console.error(`Urgent job ${id} not moved to the front of the line:`, e));
     const wo = await load(id);
     refresh(wo);
     after(() => notify({ kind: "created", priority }, wo, email, { photoPaths: shots }));
@@ -256,7 +261,9 @@ async function changeStatus(
         const sch = toSchedule(srow);
         if (sch.rule.basis === "completion" && !sch.nextDueOn) {
           const next = fromCompletion(sch.rule, clubToday());
-          await db().from("schedules").update({ start_on: next.startOn, next_due_on: next.nextDueOn, updated_at: now }).eq("id", sch.id);
+          const { error: nextErr } = await db().from("schedules").update({ start_on: next.startOn, next_due_on: next.nextDueOn, updated_at: now }).eq("id", sch.id);
+          // Without its next date the recurring job never comes round again.
+          if (nextErr) throw new Error(`Marked done, but "${sch.title}" couldn't be set to come round again. Open it in Recurring and save.`);
         }
       }
     }
@@ -300,7 +307,7 @@ async function applyQueueMove(id: string, move: QueueMove): Promise<void> {
   const next = reorder(line, id, move);
   const pos = new Map(next.map((x, i) => [x, i + 1]));
   const changed = [...new Set([...line, ...next])].filter((x) => (line.includes(x) ? line.indexOf(x) + 1 : null) !== (pos.get(x) ?? null));
-  await Promise.all(
+  const results = await Promise.all(
     changed.map((x) =>
       db()
         .from("work_orders")
@@ -308,6 +315,8 @@ async function applyQueueMove(id: string, move: QueueMove): Promise<void> {
         .eq("id", x),
     ),
   );
+  const failed = results.find((r) => r.error);
+  if (failed?.error) throw new Error(`The line didn't save in full. Refresh and try again. (${failed.error.message})`);
 }
 
 /**
@@ -343,7 +352,7 @@ export async function setPriority(id: string, p: Priority): Promise<ActionResult
     await logEvent(id, "priority", email, { from: wo.priority, to: p });
     // Made urgent before anyone started it: it joins the front of the line,
     // as an urgent report does. Never fails the change.
-    if (p === "urgent" && wo.status === "open") await applyQueueMove(id, "next").catch(() => undefined);
+    if (p === "urgent" && wo.status === "open") await applyQueueMove(id, "next").catch((e) => console.error(`Urgent job ${id} not moved to the front of the line:`, e));
     refresh(wo);
     return { ok: true, value: undefined };
   } catch (e) {
@@ -998,6 +1007,7 @@ export async function sendSummaryNow(): Promise<ActionResult<{ sent: number }>> 
     const { email, role } = await me();
     check(role, "schedules", email);
     const r = await sendSummaryIfDue(clubToday(), { force: true });
+    if (!r.sent && r.failed) return { ok: false, error: `The summary didn't send: ${r.error ?? "unknown error"}` };
     return { ok: true, value: { sent: r.sent } };
   } catch (e) {
     return fail(e, "Couldn't send the summary.");
