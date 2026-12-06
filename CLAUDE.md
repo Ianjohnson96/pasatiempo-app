@@ -259,13 +259,21 @@ tech | reporter), screens at `/admin/fix-me`, installable as its own phone app
     names `.fx-seg` and `.fx-board` were already taken (form segmented
     control, old board strip): don't reuse them.
 
-- **Hollins House (Ian, Dec 6):** a fourth group of areas (department
-  `hollins`, label "Hollins House", in `DEPARTMENTS` in `types.ts`) beside
-  Outside services, Golf shop and Clubhouse & F&B, starting with Kitchen,
-  Taproom, Ballroom, Hollins Room, Wedding Lawn, Admin Office and F&B office.
-  `supabase/migration-maintenance-5.sql` widens the department check and adds
-  those areas (applied to the live database Dec 6). A new group means a new
-  value in `DEPARTMENTS` and in that check.
+- **Areas and groups are kept in the app (Ian, Dec 6).** Groups ("Hollins
+  House", "Golf shop") are rows in `maintenance.departments` (key, label,
+  sort), not a list in the code; `areas.department` is the group's key, with
+  a foreign key so a group with areas can't be deleted. Needs
+  `supabase/migration-maintenance-5.sql` (Hollins House and its areas) and
+  `-6.sql` (the departments table); both applied to the live database Dec 6.
+  **Settings → Areas** (`/admin/fix-me/settings/areas`, `AreasEditor.tsx`,
+  admins): groups can be added, renamed, moved up/down and deleted when empty;
+  areas added (per group), edited (name, move to another group), hidden or
+  shown, and deleted only if no job, equipment or recurring job uses them
+  (`deleteArea` re-checks: the database would quietly unlink old jobs).
+  Hidden areas fold under "Hidden (n)". Every area picker gets its group
+  headings from the areas themselves (`listAreas` joins the group's label and
+  sort; `AreaOptions.tsx` for selects, `groupAreas` in
+  `lib/maintenance/areas.ts`, tested).
 
 ## Email
 

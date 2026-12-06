@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { addChecklist } from "@/lib/maintenance/actions";
 import { CHECKLIST, GROUPS, type Group } from "@/lib/maintenance/checklist";
-import { DEPARTMENT_LABEL, DEPARTMENTS, type Area, type MxPerson } from "@/lib/maintenance/types";
+import type { Area, MxPerson } from "@/lib/maintenance/types";
+import AreaOptions from "./AreaOptions";
 
 // Tick the upkeep that applies, check where each happens, pick who does them
 // and when they start, and every ticked task becomes a recurring job. Tasks
@@ -123,17 +124,7 @@ export default function ChecklistPicker({
                         <span className="sr">Where: {t.title}</span>
                         <select value={where[t.key] ?? ""} onChange={(e) => setWhere((w) => ({ ...w, [t.key]: e.target.value || null }))}>
                           <option value="">No area</option>
-                          {DEPARTMENTS.map((d) => (
-                            <optgroup key={d} label={DEPARTMENT_LABEL[d]}>
-                              {areas
-                                .filter((a) => a.department === d)
-                                .map((a) => (
-                                  <option key={a.id} value={a.id}>
-                                    {a.name}
-                                  </option>
-                                ))}
-                            </optgroup>
-                          ))}
+                          <AreaOptions areas={areas} />
                         </select>
                       </label>
                     )}

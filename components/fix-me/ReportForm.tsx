@@ -6,8 +6,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { addComment, createWorkOrder } from "@/lib/maintenance/actions";
 import { age } from "@/lib/maintenance/rules";
 import {
-  DEPARTMENT_LABEL,
-  DEPARTMENTS,
   PRIORITIES,
   PRIORITY_HINT,
   PRIORITY_LABEL,
@@ -16,6 +14,7 @@ import {
   type Priority,
   type WorkOrder,
 } from "@/lib/maintenance/types";
+import { groupAreas } from "@/lib/maintenance/areas";
 import { WHEN_LABEL, whenDate, type WhenKey } from "@/lib/maintenance/when";
 import PhotoPicker, { type Shot } from "./PhotoPicker";
 
@@ -262,18 +261,14 @@ export default function ReportForm({
             </div>
           </>
         )}
-        {DEPARTMENTS.map((d) => {
-          const list = areas.filter((a) => a.department === d && !recent.includes(a.id));
-          if (!list.length) return null;
-          return (
-            <div key={d}>
-              <div className="fx-pick-group">{DEPARTMENT_LABEL[d]}</div>
-              <div className="fx-pick" role="group" aria-label={DEPARTMENT_LABEL[d]}>
-                {list.map(areaChip)}
-              </div>
+        {groupAreas(areas.filter((a) => !recent.includes(a.id))).map(({ group, areas: list }) => (
+          <div key={group.key}>
+            <div className="fx-pick-group">{group.label}</div>
+            <div className="fx-pick" role="group" aria-label={group.label}>
+              {list.map(areaChip)}
             </div>
-          );
-        })}
+          </div>
+        ))}
 
         {chipItems ? (
           <div className="fx-field" style={{ marginTop: 16 }}>

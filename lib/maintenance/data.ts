@@ -4,7 +4,8 @@ import { places } from "./queue";
 import { compareWorkOrders, isOverdue } from "./rules";
 import type { RepeatRule } from "./schedule";
 export { toSchedule };
-import type { Area, Category, Department, Item, MxPerson, MxRole, Photo, Priority, Schedule, Status, Vendor, WoEvent, WorkOrder } from "./types";
+import type { AreaUse } from "./areas";
+import type { Area, AreaGroup, Category, Department, Item, MxPerson, MxRole, Photo, Priority, Schedule, Status, Vendor, WoEvent, WorkOrder } from "./types";
 
 // Reads for Fix Me. Everything goes through the service-role
 // client pinned to the `maintenance` schema (supabase/migration-maintenance.sql);
@@ -161,17 +162,49 @@ export async function listPeople(): Promise<MxPerson[]> {
 // ---------------------------------------------------------------------------
 
 export async function listAreas(includeInactive = false): Promise<Area[]> {
-  let q = db().from("areas").select("*").order("sort").order("name");
+  let q = db().from("areas").select("*, grp:departments(label, sort)").order("sort").order("name");
   if (!includeInactive) q = q.eq("active", true);
   const { data, error } = await q;
   if (error) throw error;
-  return (data ?? []).map((r) => ({
-    id: String(r.id),
-    name: String(r.name),
-    department: r.department as Department,
-    sort: Number(r.sort),
-    active: r.active !== false,
-  }));
+  return (data ?? []).map((r) => {
+    const g = (Array.isArray(r.grp) ? r.grp[0] : r.grp) as { label?: string; sort?: number } | null;
+    return {
+      id: String(r.id),
+      name: String(r.name),
+      department: String(r.department) as Department,
+      group: String(g?.label ?? r.department),
+      groupSort: Number(g?.sort ?? 0),
+      sort: Number(r.sort),
+      active: r.active !== false,
+    };
+  });
+}
+
+/** Every group of areas, empty ones included (Settings → Areas). */
+export async function listGroups(): Promise<AreaGroup[]> {
+  const { data, error } = await db().from("departments").select("key, label, sort").order("sort").order("label");
+  if (error) throw error;
+  return (data ?? []).map((r) => ({ key: String(r.key), label: String(r.label), sort: Number(r.sort) }));
+}
+
+/** How many jobs, pieces of equipment and recurring jobs point at each area. */
+export async function areaUse(): Promise<Record<string, AreaUse>> {
+  const [jobs, items, schedules] = await Promise.all(
+    (["work_orders", "items", "schedules"] as const).map(async (t) => {
+      const { data, error } = await db().from(t).select("area_id").not("area_id", "is", null);
+      if (error) throw error;
+      return (data ?? []).map((r) => String(r.area_id));
+    }),
+  );
+  const out: Record<string, AreaUse> = {};
+  const bump = (id: string, k: keyof AreaUse) => {
+    out[id] ??= { jobs: 0, items: 0, schedules: 0 };
+    out[id][k] += 1;
+  };
+  jobs.forEach((id) => bump(id, "jobs"));
+  items.forEach((id) => bump(id, "items"));
+  schedules.forEach((id) => bump(id, "schedules"));
+  return out;
 }
 
 // ---------------------------------------------------------------------------

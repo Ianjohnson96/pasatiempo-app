@@ -2,10 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { saveArea, savePrefs, saveSettings, sendSummaryNow, setView } from "@/lib/maintenance/actions";
+import { savePrefs, saveSettings, sendSummaryNow, setView } from "@/lib/maintenance/actions";
 import { WEEKDAY_LONG } from "@/lib/maintenance/schedule";
 import { INCLUDE_LABEL, RECIPIENTS_LABEL, type MxSettings, type SummaryFrequency, type SummaryRecipients } from "@/lib/maintenance/settings";
-import { DEPARTMENT_LABEL, DEPARTMENTS, PRIORITIES, PRIORITY_LABEL, type Area, type Department, type MxRole } from "@/lib/maintenance/types";
+import { PRIORITIES, PRIORITY_LABEL, type MxRole } from "@/lib/maintenance/types";
 import { usePush } from "./InstallCard";
 
 // Settings: your own alerts (everyone), and for admins, the summary email,
@@ -268,98 +268,5 @@ export function AppSettings({ initial }: { initial: MxSettings }) {
         </button>
       </div>
     </>
-  );
-}
-
-export function AreasEditor({ areas }: { areas: Area[] }) {
-  const router = useRouter();
-  const [name, setName] = useState("");
-  const [dept, setDept] = useState<Department>("clubhouse");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function run(fn: () => ReturnType<typeof saveArea>) {
-    setBusy(true);
-    setError(null);
-    const r = await fn();
-    setBusy(false);
-    if (!r.ok) return setError(r.error);
-    router.refresh();
-  }
-
-  return (
-    <div className="fx-card">
-      <h2 className="fx-card-title">Areas</h2>
-      <p className="fx-hint" style={{ marginTop: 0 }}>
-        The places people pick on the report form. Hiding one keeps its old jobs.
-      </p>
-      {DEPARTMENTS.map((d) => (
-        <div key={d}>
-          <div className="fx-pick-group">{DEPARTMENT_LABEL[d]}</div>
-          {areas
-            .filter((a) => a.department === d)
-            .map((a) => (
-              <div key={a.id} className="fx-toggle" style={{ cursor: "default", opacity: a.active ? 1 : 0.55 }}>
-                <span>{a.name}</span>
-                <span className="fx-btns">
-                  <button
-                    className="fx-linkbtn"
-                    disabled={busy}
-                    onClick={() => {
-                      const n = prompt("Rename area", a.name);
-                      if (n && n.trim() && n !== a.name) run(() => saveArea({ id: a.id, name: n, department: a.department, active: a.active }));
-                    }}
-                  >
-                    Rename
-                  </button>
-                  <button
-                    className="fx-linkbtn"
-                    disabled={busy}
-                    onClick={() => run(() => saveArea({ id: a.id, name: a.name, department: a.department, active: !a.active }))}
-                  >
-                    {a.active ? "Hide" : "Show"}
-                  </button>
-                </span>
-              </div>
-            ))}
-        </div>
-      ))}
-      <div className="fx-row2" style={{ marginTop: 14 }}>
-        <input
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="New area, e.g. Halfway house"
-          maxLength={80}
-          aria-label="New area name"
-        />
-        <select value={dept} onChange={(e) => setDept(e.target.value as Department)} aria-label="Which group the new area goes in">
-          {DEPARTMENTS.map((d) => (
-            <option key={d} value={d}>
-              {DEPARTMENT_LABEL[d]}
-            </option>
-          ))}
-        </select>
-      </div>
-      <button
-        className="fx-btn small"
-        style={{ marginTop: 10 }}
-        disabled={busy || !name.trim()}
-        onClick={() =>
-          run(async () => {
-            const r = await saveArea({ name, department: dept });
-            if (r.ok) setName("");
-            return r;
-          })
-        }
-      >
-        Add area
-      </button>
-      {error && (
-        <p className="fx-hint" style={{ color: "var(--red)" }}>
-          {error}
-        </p>
-      )}
-    </div>
   );
 }

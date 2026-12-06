@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { deleteSchedule, runScheduleNow, saveSchedule, setScheduleActive, skipNextDate } from "@/lib/maintenance/actions";
 import { addDays, describeRule, MONTH_SHORT, nextOccurrence, PRESETS, WEEKDAY_LONG, WEEKDAY_SHORT, type Freq, type RepeatRule } from "@/lib/maintenance/schedule";
-import { DEPARTMENT_LABEL, DEPARTMENTS, PRIORITIES, PRIORITY_LABEL, type Area, type Item, type MxPerson, type Priority, type Schedule } from "@/lib/maintenance/types";
+import { PRIORITIES, PRIORITY_LABEL, type Area, type Item, type MxPerson, type Priority, type Schedule } from "@/lib/maintenance/types";
+import AreaOptions from "./AreaOptions";
 
 // A recurring job and its repeat rule. Quick picks cover most upkeep ("every 2
 // weeks" for the septic, "every 3 months" for filters); the builder below
@@ -173,17 +174,7 @@ export default function ScheduleForm({
             <span className="fx-label">Where</span>
             <select value={areaId} onChange={(e) => setAreaId(e.target.value)}>
               <option value="">No area</option>
-              {DEPARTMENTS.map((d) => (
-                <optgroup key={d} label={DEPARTMENT_LABEL[d]}>
-                  {areas
-                    .filter((a) => a.department === d)
-                    .map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                </optgroup>
-              ))}
+              <AreaOptions areas={areas} />
             </select>
           </label>
           <label className="fx-field">
