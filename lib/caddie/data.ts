@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { allRows } from "@/lib/supabase/all-rows";
 import {
   summariseLedger,
   type LedgerEvent,
@@ -621,28 +622,47 @@ export async function loopsWithCrewBetween(
 ): Promise<LoopWithCrew[]> {
   const supa = createAdminClient("caddie");
 
-  const { data: loopRows, error: loopErr } = await supa
-    .from("loops")
-    .select("*")
-    .gte("tee_time", from)
-    .lt("tee_time", to)
-    .order("tee_time", { ascending: true });
-  if (loopErr) throw loopErr;
+  // Paged, and the crews read 100 loops at a time: half a year of loops is
+  // past Supabase's 1000-row cap, and every loop id in one .in() list would
+  // be a URL too long to send.
+  const { data: loopRows, error: loopErr } = await allRows((a, b) =>
+    supa
+      .from("loops")
+      .select("*")
+      .gte("tee_time", from)
+      .lt("tee_time", to)
+      .order("tee_time", { ascending: true })
+      .order("id")
+      .range(a, b),
+  );
+  if (loopErr) throw new Error(loopErr.message);
 
-  const loops = (loopRows ?? []).map(rowToLoop);
+  const loops = loopRows.map(rowToLoop);
   if (loops.length === 0) return [];
 
-  const { data: asgRows, error: asgErr } = await supa
-    .from("assignments")
-    .select("*")
-    .in(
-      "loop_id",
-      loops.map((l) => l.id),
-    )
-    .order("offered_at", { ascending: true });
-  if (asgErr) throw asgErr;
+  const ids = loops.map((l) => l.id);
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100));
+  const [crews, caddies] = await Promise.all([
+    Promise.all(
+      chunks.map((c) =>
+        allRows((a, b) =>
+          supa
+            .from("assignments")
+            .select("*")
+            .in("loop_id", c)
+            .order("offered_at", { ascending: true })
+            .order("id")
+            .range(a, b),
+        ),
+      ),
+    ),
+    listCaddies(),
+  ]);
+  const failed = crews.find((r) => r.error);
+  if (failed?.error) throw new Error(failed.error.message);
+  const asgRows = crews.flatMap((r) => r.data);
 
-  const caddies = await listCaddies();
   const byId = new Map(caddies.map((c) => [c.id, c]));
 
   const crewByLoop = new Map<string, CrewMember[]>();
@@ -939,30 +959,27 @@ export interface OpenWork {
 export async function openWorkFor(caddieId: string): Promise<OpenWork[]> {
   const supa = createAdminClient("caddie");
 
+  // Accepted assignments stay Accepted after the loop is played, so the
+  // loop's date is filtered in the same query (a join), not by fetching every
+  // one the caddie has ever had.
+  const cutoff = new Date(Date.now() - 6 * 3_600_000).toISOString();
   const { data: rows, error } = await supa
     .from("assignments")
-    .select("*")
+    .select("*, loops!inner(*)")
     .eq("caddie_id", caddieId)
     .in("confirmation_status", ["Pending", "Accepted"])
+    .neq("loops.status", "Cancelled")
+    .gte("loops.tee_time", cutoff)
     .order("offered_at", { ascending: false });
   if (error) throw error;
 
   const assignments = (rows ?? []).map(rowToAssignment);
-  const loopIds = [...new Set(assignments.map((a) => a.loopId))];
-  if (loopIds.length === 0) return [];
-
-  const cutoff = new Date(Date.now() - 6 * 3_600_000).toISOString();
-  const { data: loopRows, error: loopErr } = await supa
-    .from("loops")
-    .select("*")
-    .in("id", loopIds)
-    .neq("status", "Cancelled")
-    .gte("tee_time", cutoff)
-    .order("tee_time", { ascending: true });
-  if (loopErr) throw loopErr;
-
+  if (assignments.length === 0) return [];
   const loopsById = new Map(
-    (loopRows ?? []).map((r) => [String(r.id), rowToLoop(r)]),
+    (rows ?? []).map((r) => {
+      const loop = rowToLoop(r.loops as unknown as Parameters<typeof rowToLoop>[0]);
+      return [loop.id, loop];
+    }),
   );
 
   const now = Date.now();
@@ -1095,15 +1112,19 @@ export async function caddieLedger(days = 60): Promise<Map<string, LedgerRow>> {
   const since = new Date(Date.now() - days * 86_400_000).toISOString();
 
   const [{ data: rows, error }, settings] = await Promise.all([
-    supa
-      .from("assignments")
-      .select(
-        "caddie_id, confirmation_status, dropped_at, loops!inner(tee_time, loop_type, status)",
-      )
-      .gte("loops.tee_time", since),
+    allRows((a, b) =>
+      supa
+        .from("assignments")
+        .select(
+          "id, caddie_id, confirmation_status, dropped_at, loops!inner(tee_time, loop_type, status)",
+        )
+        .gte("loops.tee_time", since)
+        .order("id")
+        .range(a, b),
+    ),
     getSettings(),
   ]);
-  if (error) throw error;
+  if (error) throw new Error(error.message);
 
   const events: LedgerEvent[] = (rows ?? []).map((r) => {
     const loop = r.loops as unknown as {
