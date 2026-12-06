@@ -259,6 +259,14 @@ tech | reporter), screens at `/admin/fix-me`, installable as its own phone app
     names `.fx-seg` and `.fx-board` were already taken (form segmented
     control, old board strip): don't reuse them.
 
+- **Hollins House (Ian, Dec 6):** a fourth group of areas (department
+  `hollins`, label "Hollins House", in `DEPARTMENTS` in `types.ts`) beside
+  Outside services, Golf shop and Clubhouse & F&B, starting with Kitchen,
+  Taproom, Ballroom, Hollins Room, Wedding Lawn, Admin Office and F&B office.
+  `supabase/migration-maintenance-5.sql` widens the department check and adds
+  those areas (applied to the live database Dec 6). A new group means a new
+  value in `DEPARTMENTS` and in that check.
+
 ## Email
 
 `lib/mail.ts` sends through **Resend's API** when `RESEND_API_KEY` is set

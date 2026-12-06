@@ -42,13 +42,14 @@ export const ACTIVE_STATUSES: readonly Status[] = ["open", "in_progress", "on_ho
 /** Why a job is waiting. The reporter sees the reason, the detail and the expected date. */
 export const HOLD_REASONS = ["Getting parts", "Waiting on a vendor", "Delayed", "Scheduled", "Other"] as const;
 
-export const DEPARTMENTS = ["outside", "shop", "clubhouse"] as const;
+export const DEPARTMENTS = ["outside", "shop", "clubhouse", "hollins"] as const;
 export type Department = (typeof DEPARTMENTS)[number];
 
 export const DEPARTMENT_LABEL: Record<Department, string> = {
   outside: "Outside services",
   shop: "Golf shop",
   clubhouse: "Clubhouse & F&B",
+  hollins: "Hollins House",
 };
 
 export const CATEGORIES = ["cart", "kitchen", "pos_it", "building", "equipment", "other"] as const;
