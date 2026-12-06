@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { cronAuthorised } from "@/lib/hub/cron-auth";
 import { syncLessons } from "@/lib/lessons/sync";
 import { logActivity } from "@/lib/hub/log";
 
@@ -15,9 +16,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 function authorised(request: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  return request.headers.get("authorization") === `Bearer ${secret}`;
+  return cronAuthorised(request.headers.get("authorization"));
 }
 
 export async function GET(request: NextRequest) {

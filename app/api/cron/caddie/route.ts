@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { cronAuthorised } from "@/lib/hub/cron-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { caddieIsOn } from "@/lib/hub/sites";
 import { getSettings } from "@/lib/caddie/data";
@@ -20,9 +21,7 @@ export const dynamic = "force-dynamic";
 // set the route stays closed rather than silently running for anyone who finds
 // the URL — this endpoint mutates rows.
 function authorised(request: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  return request.headers.get("authorization") === `Bearer ${secret}`;
+  return cronAuthorised(request.headers.get("authorization"));
 }
 
 export async function GET(request: NextRequest) {

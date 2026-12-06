@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { cronAuthorised } from "@/lib/hub/cron-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logActivity } from "@/lib/hub/log";
 import { mailConfigured, sendMail } from "@/lib/mail";
@@ -16,9 +17,7 @@ import { refreshReceivingLog } from "@/lib/merch/receiving-log-server";
 export const dynamic = "force-dynamic";
 
 function authorised(request: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  return request.headers.get("authorization") === `Bearer ${secret}`;
+  return cronAuthorised(request.headers.get("authorization"));
 }
 
 function siteUrl(): string {
@@ -63,6 +62,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ today, sent, failed: failed.length, periods: due.map((d) => d.period.key) }, { status: failed.length && !sent ? 502 : 200 });
   } catch (e) {
     console.error("merch reminder", e);
-    return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    return NextResponse.json({ error: "The reminder run failed. See the function logs." }, { status: 500 });
   }
 }

@@ -33,13 +33,20 @@ async function target(email: string) {
   return { person, apps: Object.keys(roles) as AppKey[], roles };
 }
 
-/** May the actor manage this person's sign-in (password)? Only if every app they use is one the actor runs. */
-async function mayManageLogin(actor: Person, email: string): Promise<boolean> {
+/**
+ * May the actor manage this person's sign-in (password)? Only if every app they use is one the actor runs.
+ * `adding` is the apps the same request is granting (addPerson), so a new person can be given a role and a
+ * sign-in at once. Someone with no apps at all is the super admin's: otherwise any app admin (or, before
+ * this check, anyone signed in) could set the password of a person who has no access yet and keep it.
+ */
+async function mayManageLogin(actor: Person, email: string, adding: AppKey[] = []): Promise<boolean> {
   if (actor.isSuper) return true;
+  const mine = new Set(adminApps(actor));
+  if (!mine.size) return false;
   const t = await target(email);
   if (t.person?.super_admin) return false;
-  const mine = new Set(adminApps(actor));
-  return t.apps.every((a) => mine.has(a));
+  const apps = new Set([...t.apps, ...adding]);
+  return apps.size > 0 && [...apps].every((a) => mine.has(a));
 }
 
 async function authUserId(email: string): Promise<string | null> {
@@ -89,7 +96,7 @@ export async function addPerson(input: {
   const existing = t.person;
   if (existing && !existing.active && !actor.isSuper) return deny("This person was removed. Ask the super admin to restore them.");
   if (grants.length && existing?.super_admin && !actor.isSuper) return deny("Only the super admin can change a super admin's access.");
-  if (input.password && existing && !(await mayManageLogin(actor, email)))
+  if (input.password && existing && !(await mayManageLogin(actor, email, grants.map(([app]) => app))))
     return deny("Only the super admin can change this person's password.");
   if (!existing) {
     const { error } = await hub.from("people").insert({ email, name, created_by: actor.email });
@@ -147,7 +154,7 @@ export async function setAccess(email: string, app: AppKey, role: string | null)
 /** Set a new password for someone (e.g. they forgot theirs). */
 export async function resetPassword(email: string, password: string): Promise<Result> {
   const actor = await getPerson();
-  if (!actor) return deny();
+  if (!actor || (!actor.isSuper && !adminApps(actor).length)) return deny();
   email = email.trim().toLowerCase();
   if (password.length < 8) return deny("Passwords need at least 8 characters.");
   if (!(await target(email)).person) return deny("Add this person first.");
