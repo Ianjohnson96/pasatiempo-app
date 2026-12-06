@@ -65,4 +65,12 @@ describe("safeNext", () => {
     expect(safeNext("/login")).toBeNull();
     expect(safeNext(null)).toBeNull();
   });
+
+  it("refuses control characters browsers strip (tab, newline) that turn a path into another site", () => {
+    expect(safeNext("/\t/evil.example")).toBeNull();
+    expect(safeNext("/\n/evil.example")).toBeNull();
+    expect(safeNext("/\r/evil.example")).toBeNull();
+    expect(safeNext("/admin\u0000")).toBeNull();
+    expect(safeNext("/admin/events?tab=1#top")).toBe("/admin/events?tab=1#top");
+  });
 });

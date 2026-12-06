@@ -115,7 +115,7 @@ export default function RosterManager({ caddies, tiers, reach }: Props) {
       </div>
 
       {note && (
-        <p className={note.kind === "ok" ? "notice ok" : "notice err"}>
+        <p role={note.kind === "ok" ? "status" : "alert"} className={note.kind === "ok" ? "notice ok" : "notice err"}>
           {note.text}
         </p>
       )}

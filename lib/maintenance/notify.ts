@@ -1,4 +1,5 @@
 import webpush, { type PushSubscription } from "web-push";
+import { isPushSubscription } from "@/lib/push-endpoint";
 import { sendMail } from "@/lib/mail";
 import { db, listPeople, signPaths } from "./data";
 import { alertEmail } from "./email";
@@ -83,6 +84,8 @@ async function sendPush(emails: string[], msg: Message, url: string, tag: string
   await Promise.all(
     (data ?? []).map(async (r) => {
       const sub: PushSubscription = { endpoint: String(r.endpoint), keys: { p256dh: String(r.p256dh), auth: String(r.auth) } };
+      // Saved before endpoints were checked: never call a host that isn't a push service.
+      if (!isPushSubscription({ endpoint: sub.endpoint, ...sub.keys })) return;
       try {
         await webpush.sendNotification(sub, payload, { urgency: msg.urgent ? "high" : "normal", TTL: 60 * 60 * 24 });
         sent += 1;
@@ -109,7 +112,10 @@ async function sendEmail(emails: string[], ev: AlertEvent, wo: WorkOrder, actorN
   const copy = withDefaults(data?.data).emails;
   const mail = alertEmail(ev, wo, { site: siteUrl(), actor: actorName, reporter, note, photos: photoPaths.length, photo, copy });
   if (!mail) return;
-  await Promise.all(emails.map((to) => sendMail({ to, subject: mail.subject, text: mail.text, html: mail.html })));
+  const errors = await Promise.all(emails.map((to) => sendMail({ to, subject: mail.subject, text: mail.text, html: mail.html })));
+  errors.forEach((err, i) => {
+    if (err) console.error(`Fix Me alert (#${wo.number}, ${ev.kind}) to ${emails[i]} failed: ${err}`);
+  });
 }
 
 /**
@@ -141,7 +147,8 @@ export async function notify(ev: AlertEvent, wo: WorkOrder, actor: string | null
         opts.photoPaths,
       ),
     ]);
-  } catch {
-    // see above
+  } catch (e) {
+    // Never thrown on (see above), but never hidden either.
+    console.error(`Fix Me alerts for #${wo.number} (${ev.kind}) crashed:`, e);
   }
 }

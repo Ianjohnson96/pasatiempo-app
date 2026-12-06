@@ -50,7 +50,7 @@ export default function SettingsEditor({
 
   return (
     <div style={{ display: "grid", gap: 18, marginTop: 14 }}>
-      {note && <p className={note.kind === "ok" ? "notice ok" : "notice err"}>{note.text}</p>}
+      {note && <p role={note.kind === "ok" ? "status" : "alert"} className={note.kind === "ok" ? "notice ok" : "notice err"}>{note.text}</p>}
 
       <Section
         title="Fair share"
@@ -174,7 +174,7 @@ export default function SettingsEditor({
             When a caddie hands a loop back, the shop is emailed.
           </div>
           {!mailReady && (
-            <p className="notice err" style={{ margin: "8px 0 0" }}>
+            <p role="alert" className="notice err" style={{ margin: "8px 0 0" }}>
               Email isn&apos;t set up for this app yet, so these alerts can&apos;t go out. It needs
               the SMTP settings in Vercel — the same mailbox the password reset emails use.
             </p>
@@ -208,7 +208,7 @@ export default function SettingsEditor({
             this is connected and switched on.
           </p>
         ) : (
-          <p className="notice ok" style={{ margin: 0 }}>
+          <p role="status" className="notice ok" style={{ margin: 0 }}>
             Connected to Twilio{texting.fromNumber ? ` — texts come from ${texting.fromNumber}` : ""}.
           </p>
         )}

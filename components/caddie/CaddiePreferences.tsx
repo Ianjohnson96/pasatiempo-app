@@ -62,7 +62,7 @@ export default function CaddiePreferences({
       <h1 style={{ fontSize: 24, margin: "10px 0 4px" }}>Your preferences</h1>
 
       {msg && (
-        <p className={msg.kind === "ok" ? "notice ok" : "notice err"} style={{ marginTop: 12 }}>
+        <p role={msg.kind === "ok" ? "status" : "alert"} className={msg.kind === "ok" ? "notice ok" : "notice err"} style={{ marginTop: 12 }}>
           {msg.text}
         </p>
       )}

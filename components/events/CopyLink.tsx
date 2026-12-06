@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+
+const noSubscribe = () => () => {};
 
 // Renders the public event link and a one-click Copy button.
 // The full URL is built client-side from window.location so it works on
@@ -12,12 +14,9 @@ export default function CopyLink({
   slug: string;
   compact?: boolean;
 }) {
-  const [origin, setOrigin] = useState("");
+  // "" on the server, this page's origin in the browser (no hydration mismatch).
+  const origin = useSyncExternalStore(noSubscribe, () => window.location.origin, () => "");
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    setOrigin(window.location.origin);
-  }, []);
 
   const url = `${origin}/events/e/${slug}`;
 

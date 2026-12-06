@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { cronAuthorised } from "@/lib/hub/cron-auth";
 import { logActivity } from "@/lib/hub/log";
 import { runDueSchedules, sendSummaryIfDue } from "@/lib/maintenance/run";
 
@@ -11,9 +12,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 function authorised(request: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  return request.headers.get("authorization") === `Bearer ${secret}`;
+  return cronAuthorised(request.headers.get("authorization"));
 }
 
 export async function GET(request: NextRequest) {
@@ -21,9 +20,16 @@ export async function GET(request: NextRequest) {
   try {
     const schedules = await runDueSchedules();
     const summary = await sendSummaryIfDue();
-    if (schedules.created || schedules.failed || summary.sent)
-      await logActivity({ actor: null, app: "maintenance", action: "cron.daily", detail: { ...schedules, summarySent: summary.sent } });
-    return NextResponse.json({ ok: true, schedules, summary });
+    const failed = schedules.failed > 0 || summary.failed > 0;
+    if (schedules.created || failed || summary.sent)
+      await logActivity({
+        actor: null,
+        app: "maintenance",
+        action: failed ? "cron.daily_failed" : "cron.daily",
+        detail: { ...schedules, summarySent: summary.sent, summaryFailed: summary.failed, summaryError: summary.error },
+      });
+    // 500 when anything failed, so it shows as a failed run in Vercel.
+    return NextResponse.json({ ok: !failed, schedules, summary }, { status: failed ? 500 : 200 });
   } catch (e) {
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 500 });
   }

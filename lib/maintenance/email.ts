@@ -1,6 +1,6 @@
 import { copyFor, fill, type EmailCopy, type EmailCopyOverrides, type EmailKind } from "./email-copy";
 import type { AlertEvent } from "./recipients";
-import { shortDate, stamp } from "./track";
+import { clubDay, shortDate, stamp } from "./track";
 import { PRIORITY_LABEL, type WorkOrder } from "./types";
 
 // Every Fix Me email, built in one place so they all look like the app: the
@@ -350,7 +350,7 @@ export interface SummaryPart {
 }
 
 function summaryLine(w: WorkOrder, names: (e: string | null) => string, today: string): { text: string; tone: Tone } {
-  if (w.status === "done") return { text: w.doneAt ? `Fixed ${shortDate(w.doneAt.slice(0, 10))}` : "Fixed", tone: "done" };
+  if (w.status === "done") return { text: w.doneAt ? `Fixed ${shortDate(clubDay(w.doneAt))}` : "Fixed", tone: "done" };
   if (w.status === "on_hold") {
     const r = (w.holdReason ?? "Waiting").replace(/:.*/, "");
     return {

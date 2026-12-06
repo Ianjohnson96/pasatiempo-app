@@ -65,4 +65,48 @@ describe("sendMail", () => {
     process.env.MAIL_FROM = "Pasatiempo <noreply@app.pasatiempo.com>";
     expect(mailConfigured()).toBe(true);
   });
+
+  describe("Resend's rate limit (2 requests a second)", () => {
+    beforeEach(() => {
+      vi.resetModules(); // fresh pacing for each test
+      vi.useFakeTimers();
+      process.env.RESEND_API_KEY = "re_test";
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("spaces sends out instead of firing them all at once", async () => {
+      const fetchMock = vi.fn().mockImplementation(async () => new Response("{}", { status: 200 }));
+      vi.stubGlobal("fetch", fetchMock);
+      const { sendMail } = await import("./mail");
+      const all = Promise.all([sendMail(mail), sendMail(mail), sendMail(mail)]);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(600);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(600);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(await all).toEqual([null, null, null]);
+    });
+
+    it("waits and tries again when Resend says too many requests", async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(new Response(JSON.stringify({ message: "Too many requests" }), { status: 429, headers: { "retry-after": "1" } }))
+        .mockResolvedValueOnce(new Response("{}", { status: 200 }));
+      vi.stubGlobal("fetch", fetchMock);
+      const { sendMail } = await import("./mail");
+      const sent = sendMail(mail);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(await sent).toBeNull();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("gives up after a few tries and says why", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => new Response(JSON.stringify({ message: "Too many requests" }), { status: 429 })));
+      const { sendMail } = await import("./mail");
+      const sent = sendMail(mail);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(await sent).toBe("Resend refused the email (429): Too many requests");
+    });
+  });
 });

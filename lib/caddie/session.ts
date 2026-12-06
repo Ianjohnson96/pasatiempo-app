@@ -52,7 +52,9 @@ export async function mintInvite(
 
   // Every earlier link for this caddie, spent or not. A caddie has exactly one
   // live invite, so a new one always supersedes whatever came before.
-  await supa.from("invites").delete().eq("caddie_id", caddieId);
+  const { error: clearErr } = await supa.from("invites").delete().eq("caddie_id", caddieId);
+  // Otherwise the old link would keep working beside the new one.
+  if (clearErr) throw new Error(`Couldn't retire the earlier link: ${clearErr.message}`);
 
   const token = newToken();
   const expiresAt = new Date(Date.now() + minutes * 60_000).toISOString();
@@ -218,10 +220,12 @@ export async function signOutCaddie(): Promise<void> {
   const token = jar.get(CADDIE_COOKIE)?.value;
   if (token) {
     const supa = createAdminClient("caddie");
-    await supa
+    const { error } = await supa
       .from("sessions")
       .update({ revoked_at: new Date().toISOString() })
       .eq("token_hash", hash(token));
+    // The cookie still goes below; the session row expires on its own.
+    if (error) console.error(`Caddie sign-out: session not revoked: ${error.message}`);
   }
   jar.delete(CADDIE_COOKIE);
 }

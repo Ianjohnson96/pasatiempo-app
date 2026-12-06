@@ -69,7 +69,17 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   const intent = parseReply(body);
-  const { reply, outcome, caddieId, assignmentId } = await handle(from, intent);
+  let handled: Handled;
+  try {
+    handled = await handle(from, intent);
+  } catch (e) {
+    // Couldn't read or record it (database trouble). Forget this message so
+    // Twilio's retry is handled afresh rather than skipped as a duplicate,
+    // and answer 500 so Twilio does retry.
+    await supa.from("inbound_messages").delete().eq("id", inbound.id);
+    throw e;
+  }
+  const { reply, outcome, caddieId, assignmentId } = handled;
 
   await supa
     .from("inbound_messages")
@@ -97,11 +107,13 @@ interface Handled {
 
 async function handle(from: string, intent: Intent): Promise<Handled> {
   const supa = createAdminClient("caddie");
-  const { data: caddie } = await supa
+  const { data: caddie, error: caddieErr } = await supa
     .from("caddies")
     .select("id, status")
     .eq("phone", from)
     .maybeSingle();
+  // Not "this number isn't on the roster": we couldn't look.
+  if (caddieErr) throw caddieErr;
 
   const none = (reply: string | null, outcome: string): Handled => ({
     reply,
@@ -114,16 +126,18 @@ async function handle(from: string, intent: Intent): Promise<Handled> {
   // after STOP would be refused anyway. The app only records what happened.
   if (intent === "stop") {
     if (caddie) {
-      await supa
+      // Must stick: texting someone after STOP breaks the carriers' rules.
+      const { error } = await supa
         .from("caddies")
         .update({ sms_opt_in: false, sms_opt_out_at: new Date().toISOString() })
         .eq("id", caddie.id);
+      if (error) throw error;
     }
     return none(null, "opted out");
   }
   if (intent === "start") {
     if (caddie) {
-      await supa
+      const { error } = await supa
         .from("caddies")
         .update({
           sms_opt_in: true,
@@ -132,6 +146,7 @@ async function handle(from: string, intent: Intent): Promise<Handled> {
           sms_consent: "Replied START by text.",
         })
         .eq("id", caddie.id);
+      if (error) throw error;
     }
     return none(null, "opted back in");
   }
@@ -151,7 +166,7 @@ async function handle(from: string, intent: Intent): Promise<Handled> {
   const tz = settings.courseTimezone;
   const nowMs = Date.now();
 
-  const { data: rows } = await supa
+  const { data: rows, error: rowsErr } = await supa
     .from("assignments")
     .select(
       "id, offered_at, offer_expires_at, loops!inner(id, tee_time, player_name, loop_type, status, booking_id)",
@@ -159,6 +174,8 @@ async function handle(from: string, intent: Intent): Promise<Handled> {
     .eq("caddie_id", caddie.id)
     .eq("confirmation_status", "Pending")
     .order("offered_at", { ascending: false });
+  // Not "nothing is waiting on you": we couldn't look.
+  if (rowsErr) throw rowsErr;
 
   type Offer = {
     id: string;
@@ -223,17 +240,31 @@ async function handle(from: string, intent: Intent): Promise<Handled> {
 
   if (intent === "decline") {
     let declined: string | null = null;
+    let failed = false;
     for (const o of batch) {
-      const { data } = await supa.rpc("respond_to_offer", {
+      const { data, error } = await supa.rpc("respond_to_offer", {
         p_assignment_id: o.id,
         p_accept: false,
         p_channel: "sms",
       });
-      if ((data as { ok?: boolean } | null)?.ok) declined ??= o.id;
+      if (error) failed = true;
+      else if ((data as { ok?: boolean } | null)?.ok) declined ??= o.id;
+    }
+    // Only say they've passed if it was recorded: otherwise they'd think the
+    // loop was handed back while the offer still waits on them.
+    if (!declined && failed) {
+      return {
+        reply: "We couldn't record your answer just now. Please call the Pro Shop to pass on this loop.",
+        outcome: "decline failed",
+        caddieId: String(caddie.id),
+        assignmentId: null,
+      };
     }
     return {
-      reply: `Passed on ${label(batch[0])}. Thanks for letting us know.${tail}`,
-      outcome: declined ? "declined" : "decline failed",
+      reply: declined
+        ? `Passed on ${label(batch[0])}. Thanks for letting us know.${tail}`
+        : `That offer had already closed, so there's nothing to pass on.${tail}`,
+      outcome: declined ? "declined" : "decline: offer closed",
       caddieId: String(caddie.id),
       assignmentId: declined,
     };
@@ -245,8 +276,17 @@ async function handle(from: string, intent: Intent): Promise<Handled> {
       p_accept: true,
       p_channel: "sms",
     });
-    // An error here is the guard refusing a clash with another loop they hold.
-    if (error) continue;
+    // P0001 / 23505: the guard refusing (a clash with another loop they hold,
+    // or the loop already filled). Anything else means we couldn't record it.
+    if (error) {
+      if (error.code === "P0001" || error.code === "23505") continue;
+      return {
+        reply: "We couldn't record your answer just now. Please call the Pro Shop to take this loop.",
+        outcome: "accept failed",
+        caddieId: String(caddie.id),
+        assignmentId: null,
+      };
+    }
     if ((data as { ok?: boolean } | null)?.ok) {
       return {
         reply: `You're on: ${label(o)}. See you there. Can't make it? Hand it back at ${link}`,

@@ -43,13 +43,14 @@ const FILTER_LABEL: Record<Filter, string> = {
 
 const METHODS: PayMethod[] = ["venmo", "member_charge", "cash", "other"];
 
+/** Today at the course (from 4 PM Pacific the UTC date is already tomorrow). */
 function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  return courseDay(new Date().toISOString());
 }
 
 /** Past, on no bill, and not written off: the work. */
 function needsMoney(r: LedgerRow): boolean {
-  return !r.pack && r.status !== "cancelled" && r.startsAt.slice(0, 10) <= today();
+  return !r.pack && r.status !== "cancelled" && courseDay(r.startsAt) <= today();
 }
 
 /** "Fri 6 Nov 2026" - the heading a day's lessons sit under. */

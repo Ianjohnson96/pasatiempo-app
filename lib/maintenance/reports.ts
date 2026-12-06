@@ -270,7 +270,7 @@ const CSV_HEAD = [
 function cell(v: string | number | null | undefined): string {
   const s = v == null ? "" : String(v);
   // Quote anything with a comma, quote or line break; defuse a leading =, +, - or @ so a spreadsheet never runs it as a formula.
-  const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
+  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildBracket } from "./bracket";
 import type { Result, ResultKind, RoundSpec, Season, Shootout, Team } from "./types";
@@ -120,15 +121,15 @@ export async function getNotify(id: string): Promise<ShootoutNotify> {
   return notifyFrom((data as { notify: unknown }).notify);
 }
 
-/** A published Shootout by its public address. */
-export async function getPublishedBySlug(slug: string): Promise<Shootout | null> {
+/** A published Shootout by its public address. Once per render (metadata and page share it). */
+export const getPublishedBySlug = cache(async function getPublishedBySlug(slug: string): Promise<Shootout | null> {
   const { data, error } = await db().from("shootouts").select(SHOOTOUT_COLS).eq("slug", slug).eq("published", true).maybeSingle();
   if (error) throw error;
   return data ? toShootout(data as ShootoutRow) : null;
-}
+});
 
-/** What /shootout shows: the featured one, else the newest published. */
-export async function getCurrentPublished(): Promise<Shootout | null> {
+/** What /shootout shows: the featured one, else the newest published. Once per render. */
+export const getCurrentPublished = cache(async function getCurrentPublished(): Promise<Shootout | null> {
   const { data, error } = await db()
     .from("shootouts")
     .select(SHOOTOUT_COLS)
@@ -138,7 +139,7 @@ export async function getCurrentPublished(): Promise<Shootout | null> {
     .limit(1);
   if (error) throw error;
   return data?.[0] ? toShootout(data[0] as ShootoutRow) : null;
-}
+});
 
 export async function getTeams(shootoutId: string): Promise<Team[]> {
   const { data, error } = await db()

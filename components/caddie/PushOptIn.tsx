@@ -195,7 +195,7 @@ export default function PushOptIn({ vapidKey }: { vapidKey: string | null }) {
         before anyone else.
       </p>
       {error && (
-        <p className="notice err" style={{ marginTop: 0 }}>
+        <p role="alert" className="notice err" style={{ marginTop: 0 }}>
           {error}
         </p>
       )}

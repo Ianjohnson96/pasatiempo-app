@@ -304,3 +304,17 @@ server action (`confirmSignInLink` in `lib/hub/confirm-actions.ts`,
 `confirmLessonLink` in `lib/lessons/session-actions.ts`) uses the token.
 Parameter checks and where each link goes: `lib/hub/confirm-link.ts` (tested).
 Never make a one-time link act on GET.
+
+## App check (Dec 6) and security rules
+
+The full check is `docs/app-check-2026-12.md` (what's set up, what was fixed,
+what's left). Run `supabase/migration-security-hardening.sql` if it hasn't been.
+Rules it set, to keep:
+- Every `"use server"` export is a public endpoint: re-check the caller in it.
+- Redirect targets go through `safeNext`; cron routes through `cronAuthorised`;
+  push subscriptions through `isPushSubscription` (`lib/push-endpoint.ts`);
+  uploads to a public bucket are stored as what `sniffImage` says they are.
+- Public sign-up input is cleaned by `lib/events/signup-input.ts` and
+  `coerceAnswers` (bounded) on every path, including edits.
+- Security headers are in `next.config.ts`; a new private area joins
+  `PRIVATE_PATHS` there so it can't be framed.

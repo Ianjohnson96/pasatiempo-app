@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { age, initials, isOverdue, nameOf } from "@/lib/maintenance/rules";
 import { placeText } from "@/lib/maintenance/queue";
-import { shortDate, trackSteps } from "@/lib/maintenance/track";
+import { clubDay, shortDate, trackSteps } from "@/lib/maintenance/track";
 import { PRIORITY_LABEL, STATUS_LABEL, type Item, type MxPerson, type Priority, type Status, type WorkOrder } from "@/lib/maintenance/types";
 
 // Small pieces every Fix Me screen shares. Server components (no state).
@@ -75,7 +75,7 @@ export function standing(wo: WorkOrder, people: MxPerson[]): { tone: Tone; text:
       return { tone: urgent ? "urgent" : "waiting", text: `${reason}${wo.expectedOn ? `, expected ${shortDate(wo.expectedOn)}` : ""}` };
     }
     case "done":
-      return { tone: "done", text: wo.doneAt ? `Fixed ${shortDate(wo.doneAt.slice(0, 10))}` : "Fixed" };
+      return { tone: "done", text: wo.doneAt ? `Fixed ${shortDate(clubDay(wo.doneAt))}` : "Fixed" };
     case "cancelled":
       return { tone: "cancelled", text: "Cancelled" };
   }

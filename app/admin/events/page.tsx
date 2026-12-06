@@ -1,7 +1,7 @@
 import Link from "next/link";
 import AppBar from "@/components/events/AppBar";
 import EventCard from "@/components/events/EventCard";
-import { availability, listEvents, registrationsFor } from "@/lib/events/data";
+import { availability, listEvents, registrationsForEvents } from "@/lib/events/data";
 import { canManageEvent, requireEventsViewer } from "@/lib/events/auth";
 
 export const dynamic = "force-dynamic";
@@ -10,16 +10,16 @@ export default async function AdminHome() {
   const viewer = await requireEventsViewer();
   const all = await listEvents();
   const events = all.filter((e) => canManageEvent(viewer, e));
-  const withCounts = await Promise.all(
-    events.map(async (e) => {
-      const regs = await registrationsFor(e.id);
-      return {
-        ev: e,
-        taken: availability(e, regs).taken,
-        waitlist: regs.filter((r) => r.status === "waitlist").length,
-      };
-    }),
-  );
+  // One read for every event's sign-ups, not one per event.
+  const regsBy = await registrationsForEvents(events.map((e) => e.id));
+  const withCounts = events.map((e) => {
+    const regs = regsBy.get(e.id) ?? [];
+    return {
+      ev: e,
+      taken: availability(e, regs).taken,
+      waitlist: regs.filter((r) => r.status === "waitlist").length,
+    };
+  });
 
   return (
     <>

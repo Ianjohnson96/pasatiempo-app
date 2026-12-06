@@ -14,6 +14,9 @@ function openOrder(id, preset){
   if (!D.lines) D.lines = [];
   if (!D.vendorId && D.vendorName){ const v = VENDORS.find(x => x.name.toLowerCase() === String(D.vendorName).toLowerCase()); if (v) D.vendorId = v.id; }
   if (preset) Object.assign(D, preset);
+  // Line ids go into HTML attributes and selectors unescaped: a stored order is staff-written data, so any id that
+  // isn't the short code uid() makes is replaced (the id only ties the line's inputs together while the drawer is open).
+  D.lines = D.lines.map(l => { const x = {...l, qty: l.qty && typeof l.qty === 'object' ? l.qty : {}}; if (!/^[a-z0-9]{1,24}$/i.test(String(x.id ?? ''))) x.id = uid(); return x; });
   const ro = !canAct();
   $('#overlay').innerHTML = `<div class="scrim" data-close="1"></div>
   <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle">
@@ -60,7 +63,7 @@ function renderVendorBox(){
   const ro = !canAct(), v = VENDORS.find(x => x.id === D.vendorId);
   let info = '';
   if (v){ const bits = [v.rep && 'Rep: ' + esc(v.rep), v.phone && esc(v.phone), v.email && esc(v.email), v.terms && 'Terms: ' + esc(v.terms)].filter(Boolean);
-    if (v.leadWeeks){ const eta = new Date(Date.now() + v.leadWeeks * 7 * 864e5); bits.push(`Lead time ${v.leadWeeks} wks → ordered today, arrives about ${MN[eta.getMonth()]} ${eta.getFullYear()}`); }
+    if (num(v.leadWeeks) > 0){ const lw = num(v.leadWeeks), eta = new Date(Date.now() + lw * 7 * 864e5); bits.push(`Lead time ${lw} wks → ordered today, arrives about ${MN[eta.getMonth()]} ${eta.getFullYear()}`); }
     info = bits.length ? `<div class="vinfo">${bits.join(' · ')}</div>` : `<div class="vinfo">No contact details yet — add them under <b>Vendors</b>.</div>`; }
   $('#dVendorBox').innerHTML = `<div class="f" id="wVendor"><label for="dVendor">Vendor</label>
     <select id="dVendor" ${ro ? 'disabled' : ''}><option value="">Choose a vendor…</option>${activeVendors().map(x => `<option value="${esc(x.id)}" ${x.id === D.vendorId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}

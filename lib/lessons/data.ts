@@ -1,4 +1,5 @@
 import { lessonBookClient } from "./db";
+import { allRows } from "@/lib/supabase/all-rows";
 import { billingDefaults, courseDay, matchExisting } from "./calc";
 import { catchUpGaps, paidTotals } from "./catchup";
 import { hintSummary, readTitle } from "./sync-plan";
@@ -84,9 +85,13 @@ export async function listClientSummaries(): Promise<ClientSummary[]> {
   // the bills themselves, by the same rule the client page uses.
   const [{ data, error }, bills] = await Promise.all([
     supa.from("lesson_client_summary").select("*").order("name"),
-    supa
-      .from("lesson_packages")
-      .select("client_id, price_cents, payment_status, payment_method"),
+    allRows((a, b) =>
+      supa
+        .from("lesson_packages")
+        .select("client_id, price_cents, payment_status, payment_method")
+        .order("id")
+        .range(a, b),
+    ),
   ]);
   if (error) throw new Error(error.message);
   if (bills.error) throw new Error(bills.error.message);
@@ -430,11 +435,15 @@ export async function billingData(): Promise<BillingData> {
     listPackages(),
     singleRates(),
     // When each bill's lessons start: a series counts as paid on its first.
-    supa
-      .from("lessons")
-      .select("id, package_id, starts_at")
-      .not("package_id", "is", null)
-      .neq("status", "cancelled"),
+    allRows((a, b) =>
+      supa
+        .from("lessons")
+        .select("id, package_id, starts_at")
+        .not("package_id", "is", null)
+        .neq("status", "cancelled")
+        .order("id")
+        .range(a, b),
+    ),
   ]);
   if (lessonsRes.error) throw new Error(lessonsRes.error.message);
   if (clientsRes.error) throw new Error(clientsRes.error.message);
@@ -542,19 +551,32 @@ export async function billingData(): Promise<BillingData> {
 export async function lessonLedger(): Promise<LedgerData> {
   const supa = await lessonBookClient();
   const [lessonsRes, clientsRes, packagesRes, paymentsRes] = await Promise.all([
-    supa
-      .from("lessons")
-      .select("id, client_id, package_id, starts_at, status, title_raw")
-      .order("starts_at", { ascending: false }),
-    supa.from("lesson_clients").select("id, name, is_member"),
-    supa
-      .from("lesson_packages")
-      .select(
-        "id, client_id, kind, size, price_cents, payment_status, payment_method, sold_on, paid_on",
-      ),
-    supa
-      .from("lesson_payments")
-      .select("id, payer_name, note, amount_cents, paid_on, package_id, lesson_id, kind"),
+    // Every row, paged: the ledger adds up money, and a plain select stops at 1000.
+    allRows((a, b) =>
+      supa
+        .from("lessons")
+        .select("id, client_id, package_id, starts_at, status, title_raw")
+        .order("starts_at", { ascending: false })
+        .order("id")
+        .range(a, b),
+    ),
+    allRows((a, b) => supa.from("lesson_clients").select("id, name, is_member").order("id").range(a, b)),
+    allRows((a, b) =>
+      supa
+        .from("lesson_packages")
+        .select(
+          "id, client_id, kind, size, price_cents, payment_status, payment_method, sold_on, paid_on",
+        )
+        .order("id")
+        .range(a, b),
+    ),
+    allRows((a, b) =>
+      supa
+        .from("lesson_payments")
+        .select("id, payer_name, note, amount_cents, paid_on, package_id, lesson_id, kind")
+        .order("id")
+        .range(a, b),
+    ),
   ]);
   for (const r of [lessonsRes, clientsRes, packagesRes, paymentsRes]) {
     if (r.error) throw new Error(r.error.message);
@@ -701,12 +723,13 @@ export async function lessonLedger(): Promise<LedgerData> {
     };
   });
 
-  const today = new Date().toISOString().slice(0, 10);
+  // Course days, not UTC days: from 4 PM Pacific the UTC date is already tomorrow.
   const now = new Date().toISOString();
+  const today = courseDay(now);
   return {
     rows,
     unbilledCount: rows.filter(
-      (r) => !r.pack && r.startsAt.slice(0, 10) <= today && r.status !== "cancelled",
+      (r) => !r.pack && courseDay(r.startsAt) <= today && r.status !== "cancelled",
     ).length,
     loose: loose
       .slice()
@@ -732,10 +755,14 @@ function nameWords(s: unknown): string[] {
  */
 export async function listPayments(): Promise<import("./types").PaymentRec[]> {
   const supa = await lessonBookClient();
-  const { data, error } = await supa
-    .from("lesson_payments")
-    .select("*, lesson_clients(name)")
-    .order("paid_on", { ascending: false });
+  const { data, error } = await allRows((a, b) =>
+    supa
+      .from("lesson_payments")
+      .select("*, lesson_clients(name)")
+      .order("paid_on", { ascending: false })
+      .order("id")
+      .range(a, b),
+  );
   if (error) throw new Error(error.message);
 
   const rows = (data ?? []).map((r) => ({
@@ -777,10 +804,14 @@ export async function listPackageOptions(): Promise<
       supa
         .from("lesson_packages")
         .select("id, client_id, kind, size, price_cents, payment_status, sold_on"),
-      supa
-        .from("lessons")
-        .select("package_id, starts_at, status")
-        .not("package_id", "is", null),
+      allRows((a, b) =>
+        supa
+          .from("lessons")
+          .select("package_id, starts_at, status")
+          .not("package_id", "is", null)
+          .order("id")
+          .range(a, b),
+      ),
     ]);
   if (pErr) throw new Error(pErr.message);
   if (lErr) throw new Error(lErr.message);

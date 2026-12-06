@@ -181,6 +181,14 @@ describe("coerceAnswers", () => {
     expect(coerceAnswers([1, 2])).toEqual({});
   });
 
+  it("bounds what one public sign-up can store", () => {
+    const many = Object.fromEntries(Array.from({ length: 500 }, (_, i) => [`k${i}`, "x"]));
+    expect(Object.keys(coerceAnswers(many))).toHaveLength(60);
+    expect((coerceAnswers({ a: "y".repeat(100_000) }).a as string).length).toBe(2000);
+    expect(coerceAnswers({ a: Array(1000).fill("z") }).a).toHaveLength(50);
+    expect(coerceAnswers({ ["k".repeat(200)]: "x" })).toEqual({});
+  });
+
   it("makes missingRequired safe on hostile answers", () => {
     const fields = [field("q", "Dietary needs", "team")];
     expect(missingRequired(fields, coerceAnswers({ q: 42 }), "all")?.label).toBe(

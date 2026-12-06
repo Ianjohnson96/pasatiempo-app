@@ -296,18 +296,18 @@ export default function ManageRegistration({
 
               <div className="row">
                 <div className="field">
-                  <label>Name</label>
-                  <input value={dName} onChange={(e) => setDName(e.target.value)} />
+                  <label htmlFor="mr-name">Name</label>
+                  <input id="mr-name" autoComplete="name" value={dName} onChange={(e) => setDName(e.target.value)} />
                 </div>
                 <div className="field">
-                  <label>Phone</label>
-                  <input value={dPhone} onChange={(e) => setDPhone(e.target.value)} />
+                  <label htmlFor="mr-phone">Phone</label>
+                  <input id="mr-phone" type="tel" autoComplete="tel" value={dPhone} onChange={(e) => setDPhone(e.target.value)} />
                 </div>
               </div>
 
               {event.allowGuests && (
                 <div className="field">
-                  <label>
+                  <label htmlFor="mr-party">
                     Total in your party (including you)
                     {event.maxGuests != null && (
                       <span className="hint" style={{ display: "inline", marginLeft: 6 }}>
@@ -316,6 +316,7 @@ export default function ManageRegistration({
                     )}
                   </label>
                   <input
+                    id="mr-party"
                     type="number"
                     min={1}
                     max={event.maxGuests != null ? event.maxGuests + 1 : undefined}
@@ -334,6 +335,7 @@ export default function ManageRegistration({
                       key={i}
                       style={{ marginBottom: 6 }}
                       placeholder={`Guest ${i + 1}`}
+                      aria-label={`Guest ${i + 1} name`}
                       value={dGuests[i] ?? ""}
                       onChange={(e) => {
                         const next = [...dGuests];
@@ -376,8 +378,9 @@ export default function ManageRegistration({
                 <div className="field">
                   {event.customFields.map((f) => (
                     <div key={f.id} style={{ marginBottom: 8 }}>
-                      <label>{f.label}</label>
+                      <label htmlFor={`mr-q-${f.id}`}>{f.label}</label>
                       <input
+                        id={`mr-q-${f.id}`}
                         value={dAnswers[f.id] ?? ""}
                         onChange={(e) =>
                           setDAnswers({ ...dAnswers, [f.id]: e.target.value })

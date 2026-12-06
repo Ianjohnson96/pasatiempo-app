@@ -1,5 +1,5 @@
 import { createAdminClient, createHubClient } from "@/lib/supabase/admin";
-import { mailConfigured, sendMail } from "@/lib/mail";
+import { mailConfigured, mailProvider, sendMail } from "@/lib/mail";
 import { formatTee, getSettings } from "./data";
 import { dropLateness } from "./ledger";
 
@@ -94,25 +94,27 @@ export async function alertShopOfDrop(assignmentId: string): Promise<void> {
       "Offer it from the Dispatch board, or see it on the Jobs tab.",
     ];
 
-    const error = await sendMail({
-      to: to.join(", "),
-      subject,
-      text: lines.join("\n"),
-      html: lines
-        .map((l) => (l ? `<p style="margin:0 0 4px">${escapeHtml(l)}</p>` : "<br>"))
-        .join(""),
-    });
-
-    await supa.from("notification_logs").insert({
-      loop_id: loop.id,
-      channel: "Email",
-      template_key: "drop_alert",
-      to_address: to.join(", "),
-      payload: { assignmentId, subject },
-      status: error ? "Failed" : "Sent",
-      provider: "smtp",
-      sent_at: new Date().toISOString(),
-    });
+    // One email per person: Resend takes a list of addresses, not one
+    // "a@x, b@y" string, and refused the joined form whenever more than one
+    // person was to hear. Each send is logged on its own, so a failure shows
+    // against the address it failed for.
+    const html = lines
+      .map((l) => (l ? `<p style="margin:0 0 4px">${escapeHtml(l)}</p>` : "<br>"))
+      .join("");
+    for (const address of to) {
+      const error = await sendMail({ to: address, subject, text: lines.join("\n"), html });
+      await supa.from("notification_logs").insert({
+        loop_id: loop.id,
+        channel: "Email",
+        template_key: "drop_alert",
+        to_address: address,
+        payload: { assignmentId, subject },
+        status: error ? "Failed" : "Sent",
+        error: error ? error.slice(0, 500) : null,
+        provider: mailProvider() ?? "none",
+        sent_at: new Date().toISOString(),
+      });
+    }
   } catch {
     // The drop has already been recorded; news of it failing is not a reason
     // to tell the caddie something went wrong.

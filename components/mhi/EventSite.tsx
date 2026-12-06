@@ -64,6 +64,9 @@ export default function EventSite({ teams }: { teams: Team[] }) {
 
   useEffect(() => {
     const initial = (window.location.hash || "#home").slice(1);
+    // The hash only exists in the browser, so the tab it names is applied
+    // after hydration; the server always renders Home.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     go(initial, false);
     const onPop = () => go((window.location.hash || "#home").slice(1), false);
     window.addEventListener("popstate", onPop);

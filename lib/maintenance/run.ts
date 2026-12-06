@@ -5,6 +5,7 @@ import { notify } from "./notify";
 import { isActive, isOverdue } from "./rules";
 import { addDays, advance, isDue, nextOccurrence, weekdayOf } from "./schedule";
 import { INCLUDE_LABEL, summaryDue, withDefaults, type MxSettings } from "./settings";
+import { clubDay } from "./track";
 import type { WorkOrder } from "./types";
 
 // The daily run (app/api/cron/maintenance, early morning Pacific): turn due
@@ -64,30 +65,35 @@ export async function runSchedule(id: string, opts: { force?: boolean; actor?: s
   }
   if (insErr) throw insErr;
 
-  await db().from("events").insert({ work_order_id: wo!.id, kind: "created", actor: opts.actor ?? null, body: "Created from a recurring schedule" });
-  await db()
+  const { error: evErr } = await db().from("events").insert({ work_order_id: wo!.id, kind: "created", actor: opts.actor ?? null, body: "Created from a recurring schedule" });
+  if (evErr) console.error(`Recurring job #${wo!.number}: its "created" entry wasn't saved: ${evErr.message}`);
+  const { error: advErr } = await db()
     .from("schedules")
     .update({ next_due_on: nextDueOn, last_created_on: today, updated_at: new Date().toISOString() })
     .eq("id", s.id);
+  // The job exists; the unique index stops a second one tomorrow, but say so.
+  if (advErr) console.error(`Recurring "${s.title}": next date not moved on: ${advErr.message}`);
   await notify({ kind: "scheduled" }, toWorkOrder(wo!), opts.actor ?? null);
   return Number(wo!.number);
 }
 
-export async function runDueSchedules(today = clubToday()): Promise<{ created: number; failed: number }> {
+export async function runDueSchedules(today = clubToday()): Promise<{ created: number; failed: number; errors: string[] }> {
   const { data, error } = await db().from("schedules").select("*").eq("active", true).not("next_due_on", "is", null);
   if (error) throw error;
   let created = 0;
   let failed = 0;
+  const errors: string[] = [];
   for (const row of data ?? []) {
     const s = toSchedule(row);
     if (!isDue({ rule: s.rule, startOn: s.startOn, nextDueOn: s.nextDueOn, leadDays: s.leadDays, active: s.active }, today)) continue;
     try {
       if (await runSchedule(s.id, { today })) created += 1;
-    } catch {
+    } catch (e) {
       failed += 1;
+      errors.push(`${s.title}: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300));
     }
   }
-  return { created, failed };
+  return { created, failed, errors };
 }
 
 // ---------------------------------------------------------------------------
@@ -109,7 +115,8 @@ export interface SummarySection {
 export function buildSummary(all: WorkOrder[], settings: MxSettings, today: string): SummarySection[] {
   const s = settings.summary;
   const periodStart = addDays(today, s.frequency === "daily" ? -1 : -7);
-  const inPeriod = (iso: string | null) => !!iso && iso.slice(0, 10) >= periodStart;
+  // Club days (Pacific), not UTC days, or the evening's jobs land in two summaries.
+  const inPeriod = (iso: string | null) => !!iso && clubDay(iso) >= periodStart;
   const sections: SummarySection[] = [
     { key: "overdue", title: INCLUDE_LABEL.overdue, jobs: all.filter((w) => isOverdue(w, today)) },
     { key: "urgent", title: INCLUDE_LABEL.urgent, jobs: all.filter((w) => isActive(w.status) && w.priority === "urgent") },
@@ -118,7 +125,7 @@ export function buildSummary(all: WorkOrder[], settings: MxSettings, today: stri
     {
       key: "onHold",
       title: INCLUDE_LABEL.onHold,
-      jobs: all.filter((w) => w.status === "on_hold" && (w.expectedOn ? w.expectedOn < today : w.updatedAt.slice(0, 10) <= addDays(today, -s.holdDays))),
+      jobs: all.filter((w) => w.status === "on_hold" && (w.expectedOn ? w.expectedOn < today : clubDay(w.updatedAt) <= addDays(today, -s.holdDays))),
     },
     { key: "newWork", title: INCLUDE_LABEL.newWork, jobs: all.filter((w) => inPeriod(w.createdAt)) },
     { key: "finished", title: INCLUDE_LABEL.finished, jobs: all.filter((w) => w.status === "done" && inPeriod(w.doneAt)) },
@@ -126,9 +133,12 @@ export function buildSummary(all: WorkOrder[], settings: MxSettings, today: stri
   return sections.filter((x) => s.include[x.key]);
 }
 
-export async function sendSummaryIfDue(today = clubToday(), opts: { force?: boolean } = {}): Promise<{ sent: number; skipped?: string }> {
+export async function sendSummaryIfDue(
+  today = clubToday(),
+  opts: { force?: boolean } = {},
+): Promise<{ sent: number; failed: number; error?: string; skipped?: string }> {
   const settings = await getSettings();
-  if (!opts.force && !summaryDue(settings.summary, today, weekdayOf(today))) return { sent: 0, skipped: "not due" };
+  if (!opts.force && !summaryDue(settings.summary, today, weekdayOf(today))) return { sent: 0, failed: 0, skipped: "not due" };
   const [people, all] = await Promise.all([listPeople(), listWorkOrders({ closedDays: 14 })]);
   const want = settings.summary.recipients;
   const to = people
@@ -139,16 +149,28 @@ export async function sendSummaryIfDue(today = clubToday(), opts: { force?: bool
   const sections = buildSummary(all, settings, today);
   const names = (e: string | null) => (e ? people.find((p) => p.email === e)?.name || e.split("@")[0] : "Unassigned");
   const mail = summaryEmail(sections, today, names, siteUrl(), settings.summary.frequency === "daily" ? "daily" : "weekly", settings.emails);
+  const list = to.filter((e) => !optedOut.has(e));
   let sent = 0;
-  for (const email of to.filter((e) => !optedOut.has(e))) {
+  let error: string | undefined;
+  for (const email of list) {
     const err = await sendMail({ to: email, subject: mail.subject, html: mail.html, text: mail.text });
     if (!err) sent += 1;
+    else error ??= err;
   }
-  if (!opts.force) {
-    await db()
+  const failed = list.length - sent;
+  // Marked as sent only if it reached someone (or there was no one to send
+  // to): when every send failed, tomorrow's run tries again.
+  if (!opts.force && (sent > 0 || list.length === 0)) {
+    // Re-read, so an admin's settings change since the start isn't undone.
+    const { data: fresh } = await db().from("settings").select("data").eq("id", 1).maybeSingle();
+    const data = (fresh?.data ?? {}) as Record<string, unknown>;
+    const summary = (data.summary ?? {}) as Record<string, unknown>;
+    const { error: stampErr } = await db()
       .from("settings")
-      .update({ data: { ...settings, summary: { ...settings.summary, lastSentOn: today } }, updated_at: new Date().toISOString() })
+      .update({ data: { ...data, summary: { ...summary, lastSentOn: today } }, updated_at: new Date().toISOString() })
       .eq("id", 1);
+    if (stampErr) console.error(`Fix Me summary went out but wasn't marked sent: ${stampErr.message}`);
   }
-  return { sent };
+  if (error) console.error(`Fix Me summary: ${failed} of ${list.length} failed: ${error}`);
+  return { sent, failed, error };
 }

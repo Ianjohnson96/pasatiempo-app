@@ -302,8 +302,9 @@ function StandardForm({ event, seats }: { event: EventRec; seats: SeatInfo }) {
 
       {event.allowGuests && maxParty > 1 && (
         <div className="field">
-          <label>How many total in your party? (including you)</label>
+          <label htmlFor="reg-party">How many total in your party? (including you)</label>
           <select
+            id="reg-party"
             value={partySize}
             onChange={(e) => changeParty(parseInt(e.target.value, 10))}
           >
@@ -317,11 +318,12 @@ function StandardForm({ event, seats }: { event: EventRec; seats: SeatInfo }) {
       )}
       {event.allowGuests && event.collectGuestNames && partySize > 1 && (
         <div className="field">
-          <label>Guest names</label>
+          <label id="reg-guests-label">Guest names</label>
           {Array.from({ length: partySize - 1 }, (_, i) => (
             <input
               key={i}
               type="text"
+              aria-label={`Guest ${i + 1} name`}
               value={guestNames[i] ?? ""}
               onChange={(e) => setGuest(i, e.target.value)}
               placeholder={`Guest ${i + 1}`}

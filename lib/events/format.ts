@@ -33,14 +33,14 @@ export function formatWhen(
 ): string {
   if (!startsAt) return "Date TBD";
   const start = new Date(startsAt);
-  const dateStr = start.toLocaleDateString(undefined, {
+  const dateStr = start.toLocaleDateString("en-US", {
     timeZone: CLUB_TIME_ZONE,
     weekday: "short",
     month: "short",
     day: "numeric",
     year: "numeric",
   });
-  const timeStr = start.toLocaleTimeString(undefined, {
+  const timeStr = start.toLocaleTimeString("en-US", {
     timeZone: CLUB_TIME_ZONE,
     hour: "numeric",
     minute: "2-digit",
@@ -48,13 +48,13 @@ export function formatWhen(
   if (endsAt) {
     const end = new Date(endsAt);
     const sameDay = clubDateKey(start) === clubDateKey(end);
-    const endTime = end.toLocaleTimeString(undefined, {
+    const endTime = end.toLocaleTimeString("en-US", {
       timeZone: CLUB_TIME_ZONE,
       hour: "numeric",
       minute: "2-digit",
     });
     if (sameDay) return `${dateStr} · ${timeStr} – ${endTime}`;
-    return `${dateStr} ${timeStr} – ${end.toLocaleDateString(undefined, {
+    return `${dateStr} ${timeStr} – ${end.toLocaleDateString("en-US", {
       timeZone: CLUB_TIME_ZONE,
       month: "short",
       day: "numeric",
@@ -99,7 +99,7 @@ export function formatSlot(slot: Slot): string {
     const [y, mo, d] = slot.date.split("-").map(Number);
     const dt = new Date(y, mo - 1, d);
     parts.push(
-      dt.toLocaleDateString(undefined, {
+      dt.toLocaleDateString("en-US", {
         weekday: "short",
         month: "short",
         day: "numeric",
@@ -122,7 +122,7 @@ export function formatSlot(slot: Slot): string {
 export function formatSlotShort(slot: Slot): string {
   if (slot.date) {
     const [y, mo, d] = slot.date.split("-").map(Number);
-    return new Date(y, mo - 1, d).toLocaleDateString(undefined, {
+    return new Date(y, mo - 1, d).toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
     });

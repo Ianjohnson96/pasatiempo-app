@@ -1,5 +1,6 @@
 "use server";
 
+import { isPushSubscription } from "@/lib/push-endpoint";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { after } from "next/server";
@@ -1310,7 +1311,10 @@ export async function subscribeToPush(keys: {
     if (!caddie) {
       return { ok: false, error: "You are signed out." };
     }
-    const ua = (await headers()).get("user-agent");
+    if (!isPushSubscription(keys)) {
+      return { ok: false, error: "This phone didn't give a usable alert subscription." };
+    }
+    const ua = (await headers()).get("user-agent")?.slice(0, 300) ?? null;
     await savePushSubscription(caddie.id, keys, ua);
     return { ok: true, value: undefined };
   } catch (e) {
@@ -1320,7 +1324,11 @@ export async function subscribeToPush(keys: {
 
 export async function unsubscribeFromPush(endpoint: string): Promise<Result> {
   try {
-    await removePushSubscription(endpoint);
+    const caddie = await getCaddieSession();
+    if (!caddie) {
+      return { ok: false, error: "You are signed out." };
+    }
+    await removePushSubscription(endpoint, caddie.id);
     return { ok: true, value: undefined };
   } catch (e) {
     return fail(e, "Could not turn off job alerts.");
@@ -1835,6 +1843,8 @@ export async function saveMyPreferences(prefs: JobPrefs): Promise<Result> {
  * sends the confirmation text the carriers expect after an opt-in. Off takes
  * effect at once. The shop has no way to switch texts on for someone.
  */
+const OPT_IN_COOLDOWN_MS = 5 * 60 * 1000;
+
 export async function setMyTexts(input: {
   on: boolean;
   phone: string;
@@ -1862,6 +1872,23 @@ export async function setMyTexts(input: {
     const phone = normalisePhone(input.phone);
     if (!phone) {
       return { ok: false, error: "That number does not look right. Use 10 digits, e.g. 831 459 9155." };
+    }
+
+    // The confirmation text goes to whatever number is typed, so it is sent
+    // once per sign-up, not on every save: an unchanged sign-up sends nothing,
+    // and a new number can be tried once every few minutes. Otherwise a
+    // signed-in caddie could have the club text any number over and over.
+    const { data: before } = await supa
+      .from("caddies")
+      .select("phone, sms_opt_in, sms_opt_in_at")
+      .eq("id", caddie.id)
+      .maybeSingle();
+    if (before?.sms_opt_in && before.phone === phone) {
+      return { ok: true, value: { confirmed: true } };
+    }
+    const lastAt = before?.sms_opt_in_at ? Date.parse(String(before.sms_opt_in_at)) : NaN;
+    if (Number.isFinite(lastAt) && Date.now() - lastAt < OPT_IN_COOLDOWN_MS) {
+      return { ok: false, error: "You just signed up. Wait a few minutes before changing the number." };
     }
 
     const { error } = await supa

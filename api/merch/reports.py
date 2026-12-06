@@ -20,11 +20,13 @@ only a signed-in owner can run a refresh.
 import base64
 import hashlib
 import hmac
+import io
 import json
 import os
 import sys
 import time
 import traceback
+import zipfile
 from http.server import BaseHTTPRequestHandler
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -84,14 +86,35 @@ def fetch_prior():
 
 
 def prior_docs(req):
-    """The documents a request builds on: the page's copy if it sent one (older pages), else the database's."""
-    if isinstance(req.get('prior'), dict):
-        return req['prior']
+    """The documents a request builds on: always the database's. A copy sent by the page (older pages did)
+    is ignored, so a request can't build on documents it made up."""
     try:
         return fetch_prior() or {}
     except Exception:
         traceback.print_exc()
         raise PriorUnavailable()
+
+
+# Excel files are zip archives: a few MB can unpack to gigabytes and take the function down. The POS
+# exports unpack to a few MB at most.
+MAX_UNPACKED = 150 * 1024 * 1024
+MAX_RATIO = 200
+
+
+def unpacks_too_big(data):
+    """True if this is a zip (an .xlsx) that would unpack to far more than any real report."""
+    if not data.startswith(b'PK'):
+        return False
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            total = 0
+            for i in z.infolist():
+                total += i.file_size
+                if total > MAX_UNPACKED or (i.file_size > 10 * 1024 * 1024 and i.file_size / max(i.compress_size, 1) > MAX_RATIO):
+                    return True
+    except zipfile.BadZipFile:
+        return False  # not really a zip: the reader reports it couldn't be opened
+    return False
 
 
 class PriorUnavailable(Exception):
@@ -125,6 +148,8 @@ def run(req):
             decoded.append((f['name'][:200], base64.b64decode(f['data'], validate=True)))
         except ValueError:
             return 400, {'error': f"{f['name'][:200]} didn't upload cleanly. Try again."}
+        if unpacks_too_big(decoded[-1][1]):
+            return 400, {'error': f"{f['name'][:200]} isn't a POS report (it unpacks far too large)."}
     docs = prior_docs(req)
     prior = refresh.prior_from_docs(docs)
     note = req.get('note')

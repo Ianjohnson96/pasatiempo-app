@@ -415,7 +415,7 @@ render(); applyMode();
   db = d;
   const live = () => { if (dbState !== 'live'){ dbState = 'live'; applyMode(); } else schedule(); };
   const onErr = name => err => { if (err.code === 'revoked'){ readOnly = true; } if (err.code === 'unavailable'){ setTimeout(() => subs[name] && subs[name](), 2000); return; } if (dbState !== 'live'){ dbState = 'unavailable'; } applyMode(); };
-  const coll = (path, set, name) => db.collection(path).onSnapshot(s => { set(s.docs.map(x => ({id: x.id, ...x.data()}))); live(); }, onErr(name));
+  const coll = (path, set, name) => db.collection(path).onSnapshot(s => { set(s.docs.map(x => ({...x.data(), id: x.id}))); live(); }, onErr(name));
   const subs = {
     pos: () => coll('pos', v => POS = v, 'pos'),
     vendors: () => coll('vendors', v => VENDORS = v, 'vendors'),

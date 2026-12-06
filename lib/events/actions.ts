@@ -49,6 +49,8 @@ import {
   type TeamInput,
 } from "./tournament";
 import { teamEmails } from "./tournament-email";
+import { sniffImage } from "@/lib/image-sniff";
+import { cleanGuestNames, cleanText, guestProblem, NAME_MAX, PHONE_MAX, tooManySignups } from "./signup-input";
 import { signupEmail, manageLinksEmail } from "./registration-email";
 import { manageUrl, verifyManageToken } from "./manage-link";
 import { sendMail, type Mail } from "@/lib/mail";
@@ -412,17 +414,19 @@ export async function uploadPhoto(
   if (file.size > 8 * 1024 * 1024)
     return { ok: false, error: "Please use an image under 8 MB." };
 
-  const supa = createAdminClient("events");
-  const ext = (file.name.split(".").pop() || "jpg")
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
-  const objectPath = `${eventId}/${newId()}.${ext || "jpg"}`;
   const buf = Buffer.from(await file.arrayBuffer());
+  // Stored as what the bytes are, not what the browser called them: this
+  // bucket is public, and an "image" that is really HTML would be a web page.
+  const kind = sniffImage(buf);
+  if (!kind) return { ok: false, error: "Please use a JPEG, PNG, WebP or GIF image." };
+
+  const supa = createAdminClient("events");
+  const objectPath = `${eventId}/${newId()}.${kind.ext}`;
 
   const { error: upErr } = await supa.storage
     .from(PHOTO_BUCKET)
     .upload(objectPath, buf, {
-      contentType: file.type || "image/jpeg",
+      contentType: kind.type,
       upsert: false,
     });
   if (upErr) return { ok: false, error: upErr.message };
@@ -457,14 +461,17 @@ export async function uploadLogo(
   if (!(file instanceof File)) return { ok: false, error: "No file received." };
   const checked = logoUploadCheck(file.type, file.size);
   if (!checked.ok) return checked;
-  const ext = checked.ext;
+  const buf = Buffer.from(await file.arrayBuffer());
+  const kind = sniffImage(buf);
+  if (!kind || (kind.ext !== "png" && kind.ext !== "jpg"))
+    return { ok: false, error: "That file isn't a PNG or JPG image." };
 
   const supa = createAdminClient("events");
-  const objectPath = `${eventId}/logo-${newId()}.${ext}`;
+  const objectPath = `${eventId}/logo-${newId()}.${kind.ext}`;
   const { error } = await supa.storage
     .from(PHOTO_BUCKET)
-    .upload(objectPath, Buffer.from(await file.arrayBuffer()), {
-      contentType: file.type,
+    .upload(objectPath, buf, {
+      contentType: kind.type,
       upsert: false,
     });
   if (error) return { ok: false, error: error.message };
@@ -749,8 +756,24 @@ async function sendTeamConfirmation(
   await sendConfirmations(regId, teamEmails(event, team.players, team.teamAnswers, status, url));
 }
 
+// How many sign-ups this address made in the last hour, across every event.
+// Fails open: a counting error must never turn a member away.
+async function signupsFloodingEmail(
+  supa: ReturnType<typeof createAdminClient>,
+  email: string,
+): Promise<boolean> {
+  const since = new Date(Date.now() - 3600_000).toISOString();
+  const { count, error } = await supa
+    .from("registrations")
+    .select("id", { count: "exact", head: true })
+    .eq("email", email)
+    .gte("created_at", since);
+  if (error) return false;
+  return tooManySignups(count ?? 0);
+}
+
 export async function register(input: RegisterInput): Promise<RegisterResult> {
-  const name = String(input.name ?? "").trim();
+  const name = cleanText(input.name, NAME_MAX);
   const email = String(input.email ?? "").trim().toLowerCase();
   // Tournament entries carry their names and emails in `team` instead.
   if (input.team === undefined) {
@@ -796,13 +819,17 @@ export async function register(input: RegisterInput): Promise<RegisterResult> {
   );
   if (missing) return { ok: false, error: `Please answer: ${missing.label}` };
 
+  const partySize = Math.max(1, Math.floor(Number(input.partySize) || 1));
+  const guests = guestProblem(ev, partySize);
+  if (guests) return { ok: false, error: guests };
+  if (await signupsFloodingEmail(supa, email))
+    return { ok: false, error: "That email has signed up a lot in the last hour. Please try again later." };
+
   const { data: regRows } = await supa
     .from("registrations")
     .select("*")
     .eq("event_id", ev.id);
   const regs: Registration[] = (regRows ?? []).map(rowToReg);
-
-  const partySize = Math.max(1, Math.floor(input.partySize || 1));
 
   // Program roster cap — counts unique people (registrant + guests) across the
   // whole event. Someone already on the roster may keep adding dates; a NEW
@@ -819,7 +846,7 @@ export async function register(input: RegisterInput): Promise<RegisterResult> {
 
   let slotIds: string[] = [];
   if (ev.scheduleMode === "slots") {
-    const chosen = input.slotIds.filter((id) =>
+    const chosen = (Array.isArray(input.slotIds) ? input.slotIds : []).filter((id) =>
       ev.slots.some((s) => s.id === id),
     );
     if (chosen.length === 0)
@@ -870,10 +897,7 @@ export async function register(input: RegisterInput): Promise<RegisterResult> {
       };
   }
 
-  const guestNames = input.guestNames
-    .map((g) => g.trim())
-    .filter(Boolean)
-    .slice(0, Math.max(0, partySize - 1));
+  const guestNames = cleanGuestNames(input.guestNames, partySize);
   const answers = coerceAnswers(input.answers);
   const { data: inserted, error: insErr } = await supa
     .from("registrations")
@@ -881,11 +905,11 @@ export async function register(input: RegisterInput): Promise<RegisterResult> {
       event_id: ev.id,
       name,
       email,
-      phone: input.phone.trim(),
+      phone: cleanText(input.phone, PHONE_MAX),
       party_size: partySize,
       guest_names: guestNames,
       slot_ids: slotIds,
-      answers: input.answers,
+      answers,
       status,
     })
     .select("id")
@@ -893,15 +917,20 @@ export async function register(input: RegisterInput): Promise<RegisterResult> {
   if (insErr || !inserted) return { ok: false, error: "Could not save your registration." };
 
   const url = await manageLinkFor(ev.slug, inserted.id as string);
-  await sendConfirmations(inserted.id as string, [
-    signupEmail(
-      ev,
-      { name, email, partySize, guestNames, slotIds, answers },
-      status === "waitlist" ? "waitlist" : "confirmed",
-      url,
-    ),
-  ]);
-  await alertOrganisers(inserted.id as string, "signup");
+  const regId = inserted.id as string;
+  // The emails go out after the reply: the member sees "You're in" without
+  // waiting on the mail service (each send still records its outcome).
+  after(async () => {
+    await sendConfirmations(regId, [
+      signupEmail(
+        ev,
+        { name, email, partySize, guestNames, slotIds, answers },
+        status === "waitlist" ? "waitlist" : "confirmed",
+        url,
+      ),
+    ]);
+    await alertOrganisers(regId, "signup");
+  });
 
   revalidatePath(`/events/e/${input.slug}`);
   return { ok: true, status };
@@ -924,6 +953,8 @@ async function registerTeam(
         ev.inviteOnlyMessage ||
         "This event is invite-only and that email isn't on the list.",
     };
+  if (await signupsFloodingEmail(supa, member.email))
+    return { ok: false, error: "That email has signed up a lot in the last hour. Please try again later." };
 
   const { data: regRows, error: regErr } = await supa
     .from("registrations")
@@ -958,8 +989,11 @@ async function registerTeam(
     return { ok: false, error: "Could not save your registration." };
   }
 
-  await sendTeamConfirmation(data.id as string, ev, team, status);
-  await alertOrganisers(data.id as string, "signup");
+  const regId = data.id as string;
+  after(async () => {
+    await sendTeamConfirmation(regId, ev, team, status);
+    await alertOrganisers(regId, "signup");
+  });
 
   revalidatePath(`/events/e/${input.slug}`);
   return { ok: true, status };
@@ -1203,7 +1237,7 @@ export async function updateMyRegistration(
       .update({ ...teamColumns(team), phone: String(input.phone ?? "").trim() })
       .eq("id", regId);
     if (error) return { ok: false, error: "Could not save your changes." };
-    await alertOrganisers(regId, "change");
+    after(() => alertOrganisers(regId, "change"));
 
     revalidatePath(`/events/e/${slug}`);
     await promoteWaitlist(supa, ev.id);
@@ -1213,11 +1247,9 @@ export async function updateMyRegistration(
   }
   if (!name) return { ok: false, error: "Please enter your name." };
 
-  const partySize = Math.max(1, Math.floor(input.partySize || 1));
-  if (ev.allowGuests === false && partySize > 1)
-    return { ok: false, error: "Guests aren't allowed for this event." };
-  if (ev.maxGuests != null && partySize - 1 > ev.maxGuests)
-    return { ok: false, error: `You can bring at most ${ev.maxGuests} guest(s).` };
+  const partySize = Math.max(1, Math.floor(Number(input.partySize) || 1));
+  const guests = guestProblem(ev, partySize);
+  if (guests) return { ok: false, error: guests };
 
   // Only the chosen slots that actually exist on the event.
   const slotIds = input.slotIds.filter((id) => ev.slots.some((s) => s.id === id));
@@ -1258,18 +1290,15 @@ export async function updateMyRegistration(
     .from("registrations")
     .update({
       name,
-      phone: input.phone.trim(),
+      phone: cleanText(input.phone, PHONE_MAX),
       party_size: partySize,
-      guest_names: input.guestNames
-        .map((g) => g.trim())
-        .filter(Boolean)
-        .slice(0, Math.max(0, partySize - 1)),
+      guest_names: cleanGuestNames(input.guestNames, partySize),
       slot_ids: slotIds,
-      answers: input.answers,
+      answers: coerceAnswers(input.answers),
     })
     .eq("id", regId);
   if (error) return { ok: false, error: "Could not save your changes." };
-  await alertOrganisers(regId, "change");
+  after(() => alertOrganisers(regId, "change"));
 
   revalidatePath(`/events/e/${slug}`);
   await promoteWaitlist(supa, ev.id);
@@ -1301,7 +1330,7 @@ export async function cancelMyRegistration(
     .update({ status: "cancelled" })
     .eq("id", reg.id);
   if (error) return { ok: false, error: "Could not cancel. Please try again." };
-  await alertOrganisers(reg.id, "cancel");
+  after(() => alertOrganisers(reg.id, "cancel"));
   await promoteWaitlist(supa, ev.id);
   revalidatePath(`/events/e/${ev.slug}`);
   return { ok: true };
@@ -1330,7 +1359,8 @@ export async function dropMySlot(
     .update(patch)
     .eq("id", reg.id);
   if (error) return { ok: false, error: "Could not update. Please try again." };
-  await alertOrganisers(reg.id, remaining.length === 0 ? "cancel" : "change");
+  const kind = remaining.length === 0 ? "cancel" : "change";
+  after(() => alertOrganisers(reg.id, kind));
   revalidatePath(`/events/e/${ev.slug}`);
   return { ok: true };
 }
@@ -1451,14 +1481,11 @@ export async function updateRegistration(
     .update({
       name,
       email,
-      phone: input.phone.trim(),
+      phone: cleanText(input.phone, PHONE_MAX),
       party_size: partySize,
-      guest_names: input.guestNames
-        .map((g) => g.trim())
-        .filter(Boolean)
-        .slice(0, Math.max(0, partySize - 1)),
+      guest_names: cleanGuestNames(input.guestNames, partySize),
       slot_ids: input.slotIds,
-      answers: input.answers,
+      answers: coerceAnswers(input.answers),
       status: input.status,
     })
     .eq("id", input.id)

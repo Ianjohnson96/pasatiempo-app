@@ -126,6 +126,7 @@ export default function CaddiePortal({
 
       {note && (
         <p
+          role={note.kind === "ok" ? "status" : "alert"}
           className={note.kind === "ok" ? "notice ok" : "notice err"}
           style={{ marginTop: 16 }}
         >
