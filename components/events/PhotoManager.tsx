@@ -157,7 +157,7 @@ export default function PhotoManager({
       <input
         ref={fileRef}
         type="file"
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp,image/gif"
         multiple
         style={{ display: "none" }}
         onChange={(e) => onFiles(e.target.files)}

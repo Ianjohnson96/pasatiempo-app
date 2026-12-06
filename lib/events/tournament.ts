@@ -102,13 +102,25 @@ function cleanAnswers(
 
 // Server actions receive client data. Keep only string or string[] answers so
 // the trim-based checks below can't throw on null, numbers or objects.
+// Answers come from the public form: bounded so one sign-up can't store
+// megabytes or thousands of keys.
+const ANSWER_KEYS_MAX = 60;
+const ANSWER_KEY_LEN = 100;
+const ANSWER_TEXT_MAX = 2000;
+const ANSWER_CHOICES_MAX = 50;
+const ANSWER_CHOICE_LEN = 300;
+
 export function coerceAnswers(raw: unknown): Answers {
   const out: Answers = {};
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
-  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    if (typeof v === "string") out[k] = v;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>).slice(0, ANSWER_KEYS_MAX)) {
+    if (k.length > ANSWER_KEY_LEN) continue;
+    if (typeof v === "string") out[k] = v.slice(0, ANSWER_TEXT_MAX);
     else if (Array.isArray(v))
-      out[k] = v.filter((x): x is string => typeof x === "string");
+      out[k] = v
+        .filter((x): x is string => typeof x === "string")
+        .slice(0, ANSWER_CHOICES_MAX)
+        .map((x) => x.slice(0, ANSWER_CHOICE_LEN));
   }
   return out;
 }
