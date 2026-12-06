@@ -38,22 +38,48 @@ export function mailProvider(): "resend" | "smtp" | null {
   return resendOn() ? "resend" : mailConfigured() ? "smtp" : null;
 }
 
+// Resend allows 2 requests a second for the whole account; past that it
+// answers 429 and the email is lost. Alerts go to several people at once
+// (Fix Me sends them in parallel), so sends from this server are spaced out
+// and a 429 is waited out and tried again.
+const RESEND_GAP_MS = 550;
+const RESEND_TRIES = 4;
+let nextResendSlot = 0;
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Wait for this send's turn: at most one Resend request every RESEND_GAP_MS. */
+async function resendTurn(): Promise<void> {
+  const now = Date.now();
+  const at = Math.max(now, nextResendSlot);
+  nextResendSlot = at + RESEND_GAP_MS;
+  if (at > now) await wait(at - now);
+}
+
 /** Send through Resend's HTTP API (https://resend.com/docs/api-reference/emails/send-email). */
 async function sendWithResend(m: Mail, from: string): Promise<string | null> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 15_000); // a slow API must not stall a registration
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: [m.to], subject: m.subject, text: m.text, html: m.html }),
-      signal: ctrl.signal,
-    });
-    if (res.ok) return null;
-    const body = (await res.json().catch(() => null)) as { message?: string } | null;
-    return `Resend refused the email (${res.status})${body?.message ? `: ${body.message}` : ""}`;
-  } finally {
-    clearTimeout(timer);
+  for (let attempt = 1; ; attempt++) {
+    await resendTurn();
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15_000); // a slow API must not stall a registration
+    try {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from, to: [m.to], subject: m.subject, text: m.text, html: m.html }),
+        signal: ctrl.signal,
+      });
+      if (res.ok) return null;
+      if (res.status === 429 && attempt < RESEND_TRIES) {
+        const after = Number(res.headers.get("retry-after"));
+        await wait(Number.isFinite(after) && after > 0 ? Math.min(after, 5) * 1000 : 1000 * attempt);
+        continue;
+      }
+      const body = (await res.json().catch(() => null)) as { message?: string } | null;
+      return `Resend refused the email (${res.status})${body?.message ? `: ${body.message}` : ""}`;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 }
 
