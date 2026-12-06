@@ -1,4 +1,5 @@
 import { createClient as createSbClient } from "@supabase/supabase-js";
+import { allRows } from "@/lib/supabase/all-rows";
 import { fetchCalendarEvents, graphConfigured } from "./graph";
 import { courseDay, normName, singleRate } from "./calc";
 import {
@@ -122,11 +123,17 @@ export async function syncLessons(opts?: {
       { data: settings },
     ] = await Promise.all([
       supa.from("lesson_clients").select("id, name, aliases, is_member"),
-      supa
-        .from("lessons")
-        .select("id, client_id, starts_at, calendar_uid, package_id, status"),
-      supa.from("lesson_review").select("calendar_uid, dismissed"),
-      supa.from("lesson_packages").select("id, client_id, size, kind"),
+      // Every lesson, paged: past 1000 rows a plain select stops short and the
+      // sync would insert lessons it couldn't see as duplicates.
+      allRows((a, b) =>
+        supa
+          .from("lessons")
+          .select("id, client_id, starts_at, calendar_uid, package_id, status")
+          .order("id")
+          .range(a, b),
+      ),
+      allRows((a, b) => supa.from("lesson_review").select("calendar_uid, dismissed").order("calendar_uid").range(a, b)),
+      allRows((a, b) => supa.from("lesson_packages").select("id, client_id, size, kind").order("id").range(a, b)),
       supa
         .from("lesson_settings")
         .select("single_rates")
