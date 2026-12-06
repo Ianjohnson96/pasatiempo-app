@@ -27,7 +27,7 @@ function cell(v: string | number): string {
   let s = String(v);
   // A cell starting =, +, - or @ is run as a formula by Excel and Sheets;
   // a client name has no business doing that.
-  if (/^[=+\-@]/.test(s)) s = `'${s}`;
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

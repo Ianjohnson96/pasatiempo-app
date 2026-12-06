@@ -341,6 +341,9 @@ export async function setPriority(id: string, p: Priority): Promise<ActionResult
     if (wo.priority === p) return { ok: true, value: undefined };
     await touch(id, { priority: p });
     await logEvent(id, "priority", email, { from: wo.priority, to: p });
+    // Made urgent before anyone started it: it joins the front of the line,
+    // as an urgent report does. Never fails the change.
+    if (p === "urgent" && wo.status === "open") await applyQueueMove(id, "next").catch(() => undefined);
     refresh(wo);
     return { ok: true, value: undefined };
   } catch (e) {

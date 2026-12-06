@@ -444,12 +444,14 @@ export async function saveFlight(id: string, flight: number, input: TeamInput[])
       const { error } = await supa
         .from("teams")
         .update({ seed: 1000 + i })
-        .eq("id", r.id!);
+        .eq("id", r.id!)
+        .eq("shootout_id", s.id);
       if (error) throw error;
     }
     for (const r of kept) {
       const { id: teamId, ...fields } = r;
-      const { error } = await supa.from("teams").update(fields).eq("id", teamId!);
+      // Only this Shootout's teams: an id from another one changes nothing.
+      const { error } = await supa.from("teams").update(fields).eq("id", teamId!).eq("shootout_id", s.id);
       if (error) throw error;
     }
     const fresh = rows.filter((r) => !r.id).map((r) => ({ ...r, id: undefined }));
