@@ -1,6 +1,6 @@
 // Pure CSV builders for the registrations export (no React / Supabase).
 
-import { answerText, formatSlot } from "./format";
+import { answerText, CLUB_TIME_ZONE, formatSlot } from "./format";
 import { normalizeGhin } from "./tournament";
 import type { EventRec, Player, Registration } from "./types";
 
@@ -51,7 +51,7 @@ export function signupRows(event: EventRec, regs: Registration[]): string[][] {
     ...(event.slots.length ? [slotLabels(event, r.slotIds)] : []),
     ...(event.collectGuestNames ? [r.guestNames.join("; ")] : []),
     ...event.customFields.map((f) => answerText(r.answers[f.id])),
-    new Date(r.createdAt).toLocaleString(),
+    new Date(r.createdAt).toLocaleString("en-US", { timeZone: CLUB_TIME_ZONE }),
   ]);
   return [cols, ...rows];
 }
@@ -96,7 +96,7 @@ export function tournamentRows(event: EventRec, regs: Registration[]): string[][
     const players: Player[] = r.players?.length
       ? r.players
       : [{ role: "member", name: r.name, email: r.email, ghin: "", answers: {} }];
-    const when = new Date(r.createdAt).toLocaleString();
+    const when = new Date(r.createdAt).toLocaleString("en-US", { timeZone: CLUB_TIME_ZONE });
     for (const p of players) {
       rows.push([
         teamNo,

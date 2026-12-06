@@ -5,6 +5,7 @@ import { notify } from "./notify";
 import { isActive, isOverdue } from "./rules";
 import { addDays, advance, isDue, nextOccurrence, weekdayOf } from "./schedule";
 import { INCLUDE_LABEL, summaryDue, withDefaults, type MxSettings } from "./settings";
+import { clubDay } from "./track";
 import type { WorkOrder } from "./types";
 
 // The daily run (app/api/cron/maintenance, early morning Pacific): turn due
@@ -114,7 +115,8 @@ export interface SummarySection {
 export function buildSummary(all: WorkOrder[], settings: MxSettings, today: string): SummarySection[] {
   const s = settings.summary;
   const periodStart = addDays(today, s.frequency === "daily" ? -1 : -7);
-  const inPeriod = (iso: string | null) => !!iso && iso.slice(0, 10) >= periodStart;
+  // Club days (Pacific), not UTC days, or the evening's jobs land in two summaries.
+  const inPeriod = (iso: string | null) => !!iso && clubDay(iso) >= periodStart;
   const sections: SummarySection[] = [
     { key: "overdue", title: INCLUDE_LABEL.overdue, jobs: all.filter((w) => isOverdue(w, today)) },
     { key: "urgent", title: INCLUDE_LABEL.urgent, jobs: all.filter((w) => isActive(w.status) && w.priority === "urgent") },
@@ -123,7 +125,7 @@ export function buildSummary(all: WorkOrder[], settings: MxSettings, today: stri
     {
       key: "onHold",
       title: INCLUDE_LABEL.onHold,
-      jobs: all.filter((w) => w.status === "on_hold" && (w.expectedOn ? w.expectedOn < today : w.updatedAt.slice(0, 10) <= addDays(today, -s.holdDays))),
+      jobs: all.filter((w) => w.status === "on_hold" && (w.expectedOn ? w.expectedOn < today : clubDay(w.updatedAt) <= addDays(today, -s.holdDays))),
     },
     { key: "newWork", title: INCLUDE_LABEL.newWork, jobs: all.filter((w) => inPeriod(w.createdAt)) },
     { key: "finished", title: INCLUDE_LABEL.finished, jobs: all.filter((w) => w.status === "done" && inPeriod(w.doneAt)) },

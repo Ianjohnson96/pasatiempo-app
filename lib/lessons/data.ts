@@ -701,12 +701,13 @@ export async function lessonLedger(): Promise<LedgerData> {
     };
   });
 
-  const today = new Date().toISOString().slice(0, 10);
+  // Course days, not UTC days: from 4 PM Pacific the UTC date is already tomorrow.
   const now = new Date().toISOString();
+  const today = courseDay(now);
   return {
     rows,
     unbilledCount: rows.filter(
-      (r) => !r.pack && r.startsAt.slice(0, 10) <= today && r.status !== "cancelled",
+      (r) => !r.pack && courseDay(r.startsAt) <= today && r.status !== "cancelled",
     ).length,
     loose: loose
       .slice()
