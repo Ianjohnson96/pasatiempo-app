@@ -1,3 +1,4 @@
+import { allRows } from "@/lib/supabase/all-rows";
 import { createAdminClient, createHubClient } from "@/lib/supabase/admin";
 import { pacificToday } from "@/lib/merch/schedule";
 import { places } from "./queue";
@@ -181,17 +182,17 @@ export async function listAreas(includeInactive = false): Promise<Area[]> {
 /** First photo of each work order, signed, for list thumbnails. */
 async function attachThumbs(list: WorkOrder[]): Promise<WorkOrder[]> {
   if (!list.length) return list;
-  const { data } = await db()
-    .from("photos")
-    .select("work_order_id, path, created_at")
-    .in(
-      "work_order_id",
-      list.map((w) => w.id),
-    )
-    .order("created_at");
+  // 100 jobs a read: keeps the id list well inside a URL and each answer
+  // under Supabase's 1000-row cap.
+  const ids = list.map((w) => w.id);
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100));
+  const reads = await Promise.all(
+    chunks.map((c) => db().from("photos").select("work_order_id, path, created_at").in("work_order_id", c).order("created_at")),
+  );
   const first = new Map<string, string>();
   const count = new Map<string, number>();
-  for (const p of data ?? []) {
+  for (const p of reads.flatMap((r) => r.data ?? [])) {
     const id = String(p.work_order_id);
     if (!first.has(id)) first.set(id, String(p.path));
     count.set(id, (count.get(id) ?? 0) + 1);
@@ -210,14 +211,29 @@ async function attachThumbs(list: WorkOrder[]): Promise<WorkOrder[]> {
  */
 export async function listWorkOrders(opts: { closedDays?: number } = {}): Promise<WorkOrder[]> {
   const since = new Date(Date.now() - (opts.closedDays ?? 60) * 86400000).toISOString();
-  const { data, error } = await db()
-    .from("work_orders")
-    .select(WO_SELECT)
-    .or(`status.in.(open,in_progress,on_hold),updated_at.gte.${since}`)
-    .order("created_at", { ascending: false })
-    .limit(500);
-  if (error) throw error;
-  const list = (data ?? []).map(toWorkOrder).sort(compareWorkOrders(clubToday()));
+  // Open work is read in full (paged), so the oldest open job can never be
+  // the one that drops off; recently closed work is capped.
+  const [open, closed] = await Promise.all([
+    allRows((a, b) =>
+      db()
+        .from("work_orders")
+        .select(WO_SELECT)
+        .in("status", ["open", "in_progress", "on_hold"])
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(a, b),
+    ),
+    db()
+      .from("work_orders")
+      .select(WO_SELECT)
+      .not("status", "in", "(open,in_progress,on_hold)")
+      .gte("updated_at", since)
+      .order("updated_at", { ascending: false })
+      .limit(500),
+  ]);
+  if (open.error) throw new Error(open.error.message);
+  if (closed.error) throw closed.error;
+  const list = [...open.data, ...(closed.data ?? [])].map(toWorkOrder).sort(compareWorkOrders(clubToday()));
   const place = places(list);
   for (const w of list) w.queuePlace = place.get(w.id) ?? null;
   return attachThumbs(list);
