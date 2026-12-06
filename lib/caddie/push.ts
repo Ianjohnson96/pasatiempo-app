@@ -248,10 +248,12 @@ export async function remindUpcomingLoops(): Promise<{
     // Stamped whether or not a device answered. A caddie with no phone signed
     // up cannot be reminded, and retrying them every night for ever would just
     // grind against dead endpoints.
-    await supa
+    const { error: stampErr } = await supa
       .from("assignments")
       .update({ reminder_sent_at: new Date().toISOString() })
       .eq("id", row.id);
+    // Unstamped, the caddie would be reminded again on every run.
+    if (stampErr) throw new Error(`Reminder sent but not recorded for assignment ${row.id}: ${stampErr.message}`);
   }
 
   return { reminded: due.length, devices };

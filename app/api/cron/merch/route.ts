@@ -48,18 +48,33 @@ export async function GET(request: NextRequest) {
 
     const mail = reminderEmail(today, due, `${siteUrl()}/merch#reports`);
     const people = await merchPeople();
+    if (!people.length) {
+      console.error("merch reminder: reports are due but nobody is set to get the reminder");
+      return NextResponse.json({ today, sent: 0, reason: "nobody to remind" }, { status: 500 });
+    }
     const failed: string[] = [];
     for (const p of people) {
       const err = await sendMail({ to: p.name ? `"${p.name.replace(/"/g, "")}" <${p.email}>` : p.email, ...mail });
       if (err) failed.push(`${p.email}: ${err}`);
     }
     const sent = people.length - failed.length;
+    let markerError: string | null = null;
     if (sent) {
-      await supa.rpc("put_doc", { p_path: marker, p_data: { at: new Date().toISOString(), to: sent, periods: due.map((d) => d.period.key) }, p_by: "reminders", p_if_version: null });
+      const { error: markErr } = await supa.rpc("put_doc", { p_path: marker, p_data: { at: new Date().toISOString(), to: sent, periods: due.map((d) => d.period.key) }, p_by: "reminders", p_if_version: null });
+      // Without the marker a retried run would email everyone again.
+      if (markErr) {
+        markerError = markErr.message;
+        console.error("merch reminder: sent, but not marked as sent today:", markErr.message);
+      }
       await logActivity({ actor: null, app: "merch", action: "merch.reminder_sent", detail: { to: sent, periods: due.map((d) => d.period.label).join(", "), failed: failed.length } });
     }
     if (failed.length) console.error("merch reminder: some emails failed", failed);
-    return NextResponse.json({ today, sent, failed: failed.length, periods: due.map((d) => d.period.key) }, { status: failed.length && !sent ? 502 : 200 });
+    // Anything short of everyone reminded and recorded is a failed run.
+    const bad = failed.length > 0 || markerError !== null;
+    return NextResponse.json(
+      { today, sent, failed: failed.length, markerError, periods: due.map((d) => d.period.key) },
+      { status: bad ? (sent ? 500 : 502) : 200 },
+    );
   } catch (e) {
     console.error("merch reminder", e);
     return NextResponse.json({ error: "The reminder run failed. See the function logs." }, { status: 500 });
